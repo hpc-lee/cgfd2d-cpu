@@ -77,7 +77,7 @@ Supported:
   utilities already migrated in `CGFD2D-elastic/python`)
 - CUDA backend (separate `cgfd2d-cuda` repository)
 
-## 3. Proposed Repository Layout
+## 3. Repository Layout (Implemented)
 
 ```text
 cgfd2d-cpu/
@@ -88,16 +88,15 @@ cgfd2d-cpu/
 ├── cgfd2d/
 │   ├── __init__.py
 │   ├── __main__.py          # CLI: python -m cgfd2d config.json
-│   ├── config.py            # JSON config parser (ignores '#' comment keys)
-│   ├── grid.py              # grid setup/import + NetCDF coord/metric export
-│   ├── medium.py            # medium input dispatch + media NetCDF export
-│   ├── source.py            # source file reading and wavelet helpers
-│   ├── solver.py            # driver around C++ extension, snapshot/SAC output
-│   ├── io_netcdf.py         # NetCDF read/write helpers
-│   ├── sac.py               # SAC binary read/write compatible with sacLib
-│   └── post/                # optional post-processing/plotting helpers (later)
+│   ├── config.py            # JSON config parser/validator ('#' keys dropped)
+│   ├── media_io.py          # .md2lay/.md2grd ASCII parsers
+│   ├── source_io.py         # .src parser (analytic/discrete STF)
+│   ├── solver.py            # orchestration, time-step logic, SAC output
+│   ├── io_netcdf.py         # NetCDF coord/metric/media/snapshot I/O
+│   └── sac.py               # SAC writer compatible with sacLib.c
 ├── src_cpp/
 │   ├── include/
+│   │   ├── constants.hpp
 │   │   ├── grid.hpp
 │   │   ├── medium.hpp
 │   │   ├── source.hpp
@@ -113,14 +112,24 @@ cgfd2d-cpu/
 │   └── pybind_module.cpp
 ├── tests/
 │   ├── test_config.py
-│   ├── test_grid.py
-│   ├── test_medium.py
-│   ├── test_source.py
-│   ├── test_solver_baselines.py
+│   ├── test_media_io.py
+│   ├── test_source_io.py
+│   ├── test_sac.py
+│   ├── test_grid_medium.py
+│   ├── test_solver_smoke.py
 │   └── compare_baselines.py
-└── benchmark/
-    └── README.md            # optional copied baseline configs/assets for CI
+├── benchmark/
+│   ├── README.md
+│   ├── cases/               # 9 baseline configs (copied from CGFD2D-elastic)
+│   └── assets/              # baseline source/station/media inputs
+└── example/
+    └── grid_import/         # imported topographic grid for baselines
 ```
+
+Note: grid/metric/medium/source numerical kernels live in C++ (following
+the plan's component mapping); Python handles JSON/ASCII parsing, NetCDF/SAC
+I/O, and orchestration. `grid.py`/`medium.py`/`source.py` from the original
+proposal were replaced by `media_io.py`/`source_io.py` plus C++ kernels.
 
 ## 4. Component Design and Mapping from Original Code
 
@@ -427,3 +436,9 @@ Reference implementation: `src/forward/bdry_t.c`,
 | Date | Stage | Changes | Verification |
 |---|---|---|---|
 | 2026-12-20 | Planning | Created `REFACTOR_PLAN.md` with architecture, scope, milestones, verification plan | Documentation only; no code changes yet |
+| 2026-12-20 | M0 Scaffold | Added `setup.py`, `pyproject.toml`, `cgfd2d` package skeleton, CLI, pybind11 extension module scaffold, `.gitignore` | `python3 setup.py build_ext --inplace` builds `cgfd2d_cpu` |
+| 2026-12-20 | M1 Grid & Metric | Added `Grid` C++ class: Cartesian/import coordinates, geometric symmetry, min/max, centered DRP metric, coordinate lookup (`coord_to_local_indx`, 100x100 sampling), depth-to-axis, NetCDF export | Unit tests in `tests/test_grid_medium.py`; b01/b03 exported coord & metric bitwise identical to C reference |
+| 2026-12-20 | M2 Medium | Added `Medium` C++ class: code/import/layer/grid elastic_iso, `loc` interpolation, rho-to-slowness, dtmax estimate; Python `.md2lay`/`.md2grd` parsers | b01/b06/b07/b08 media bitwise identical; uniform layer/grid tests match code medium; dtmax=0.003064 matches C |
+| 2026-12-20 | M3 Source | Added source parser + C++ source builder: analytic wavelets, discrete STF with piecewise Lagrange order-3, Gaussian 7x7 spatial kernel, source RHS | Source location (`(403,303)`, `(403,296)` inc `-0.160004`) matches C logs; b01/b05/b09 traces bitwise identical |
+| 2026-12-20 | M4 Boundaries & Solver | Added DRP/MacCormack FD tables, RK4 driver, free-surface `timg`/`vlow`, CFSPML (incl. free-surface correction), ABLEXP, receiver/line/snapshot sampling, strain conversion | b01 and smoke tests pass; all outputs bitwise identical to C reference |
+| 2026-12-20 | M5 Baselines & Tests | Added all 9 baseline fixtures/configs under `benchmark/` and `example/grid_import`, comparison tool `tests/compare_baselines.py`, 21 unit/smoke tests; updated README | All 9 baselines: NetCDF values/attrs/dims and all 228 SAC headers/traces per case bitwise identical to original C outputs (`/tmp/cgtest_*` vs `CGFD2D-elastic/benchmark/output/*`); `python3 -m unittest discover -s tests -v`: 21 tests OK |
