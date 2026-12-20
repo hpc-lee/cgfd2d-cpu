@@ -67,10 +67,37 @@ class TestConfig(unittest.TestCase):
         self.assertLess(cfg["size_of_time_step"], 0.0)
         self.assertAlmostEqual(cfg["time_window_length"], 0.1, places=7)
 
-    def test_unsupported_medium(self):
+    def test_supported_media_types(self):
         raw = _minimal_raw()
         raw["medium"]["type"] = "elastic_vti"
-        with self.assertRaises(NotImplementedError):
+        cfg = config.parse_config(raw)
+        self.assertEqual(cfg["medium"]["kind"], 3)
+        raw["medium"]["type"] = "elastic_aniso"
+        cfg = config.parse_config(raw)
+        self.assertEqual(cfg["medium"]["kind"], 4)
+        raw["medium"]["type"] = "acoustic_iso"
+        cfg = config.parse_config(raw)
+        self.assertEqual(cfg["medium"]["kind"], 1)
+        raw["medium"]["type"] = "elastic_viscoelastic_iso"
+        raw["visco_config"] = {
+            "visco_type": "gmb",
+            "Qs_freq": 1.0,
+            "number_of_maxwell": 2,
+            "refer_freq": 1.0,
+            "min_freq": 0.2,
+            "max_freq": 5.0,
+        }
+        cfg = config.parse_config(raw)
+        self.assertEqual(cfg["medium"]["kind"], 5)
+        self.assertEqual(cfg["visco_config"]["kind"], 2)
+        raw["visco_config"] = {
+            "type": "graves_Qs",
+            "Qs_freq": 1.0,
+        }
+        cfg = config.parse_config(raw)
+        self.assertEqual(cfg["visco_config"]["kind"], 1)
+        raw["medium"]["type"] = "unknown_media"
+        with self.assertRaises(ValueError):
             config.parse_config(raw)
 
     def test_keep_three_digits(self):

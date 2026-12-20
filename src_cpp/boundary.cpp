@@ -144,7 +144,8 @@ void matmul2x2(float A[2][2], float B[2][2], float C[2][2]) {
 
 } // namespace
 
-void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt) {
+void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
+                    int aux_ncmp) {
   nx = gd.nx;
   nz = gd.nz;
   is_enable_pml = 0;
@@ -234,8 +235,9 @@ void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt) {
       ps.aux_nz = az;
       ps.aux_siz_iz = static_cast<size_t>(ax);
       ps.aux_siz_icmp = static_cast<size_t>(ax) * static_cast<size_t>(az);
-      ps.aux_siz_ilevel = ps.aux_siz_icmp * NCMP;
-      for (int icmp = 0; icmp < NCMP; icmp++) {
+      ps.aux_ncmp = aux_ncmp;
+      ps.aux_siz_ilevel = ps.aux_siz_icmp * aux_ncmp;
+      for (int icmp = 0; icmp < 5; icmp++) {
         ps.aux_pos[icmp] = static_cast<size_t>(icmp) * ps.aux_siz_icmp;
       }
       ps.aux_var.assign(4 * ps.aux_siz_ilevel, 0.0f);
@@ -349,6 +351,7 @@ void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt) {
   //--- Free surface setup ---
   if (is_enable_free == 1) {
     vecVx2Vz.assign(static_cast<size_t>(gd.siz_iz) * 4, 0.0f);
+    vecA.assign(static_cast<size_t>(gd.siz_iz) * 4, 0.0f);
   }
 }
 
@@ -367,28 +370,68 @@ void Boundary::calc_free_matrix(const Grid& gd, const Medium& md) {
     float e21 = gd.zeta_x[iptr];
     float e22 = gd.zeta_z[iptr];
 
-    float lam = md.lambda[iptr];
-    float miu = md.mu[iptr];
-    float lam2mu = lam + 2.0f * miu;
+    float sign = 1.0f;
+    bool store_A = false;
 
-    A[0][0] = lam2mu * e21 * e21 + miu * e22 * e22;
-    A[0][1] = lam * e21 * e22 + miu * e22 * e21;
-    A[1][0] = lam * e22 * e21 + miu * e21 * e22;
-    A[1][1] = lam2mu * e22 * e22 + miu * e21 * e21;
+    if (md.kind == MediumKind::ElasticVti) {
+      float c11 = md.c11[iptr], c13 = md.c13[iptr];
+      float c33 = md.c33[iptr], c55 = md.c55[iptr];
+      A[0][0] = (c11 * e21) * e21 + (c55 * e22) * e22;
+      A[1][0] = (c55 * e22) * e21 + (c13 * e21) * e22;
+      A[0][1] = (c13 * e22) * e21 + (c55 * e21) * e22;
+      A[1][1] = (c55 * e21) * e21 + (c33 * e22) * e22;
+      invert2x2(A);
+      B[0][0] = (c11 * e11) * e21 + (c55 * e12) * e22;
+      B[1][0] = (c55 * e12) * e21 + (c13 * e11) * e22;
+      B[0][1] = (c13 * e12) * e21 + (c55 * e11) * e22;
+      B[1][1] = (c55 * e11) * e21 + (c33 * e12) * e22;
+      matmul2x2(A, B, AB);
+      sign = -1.0f;
+    } else if (md.kind == MediumKind::ElasticAniso) {
+      float c11 = md.c11[iptr], c13 = md.c13[iptr], c15 = md.c15[iptr];
+      float c33 = md.c33[iptr], c35 = md.c35[iptr], c55 = md.c55[iptr];
+      A[0][0] = (c11 * e21 + c15 * e22) * e21 + (c15 * e21 + c55 * e22) * e22;
+      A[1][0] = (c15 * e21 + c55 * e22) * e21 + (c13 * e21 + c35 * e22) * e22;
+      A[0][1] = (c15 * e21 + c13 * e22) * e21 + (c55 * e21 + c35 * e22) * e22;
+      A[1][1] = (c55 * e21 + c35 * e22) * e21 + (c35 * e21 + c33 * e22) * e22;
+      invert2x2(A);
+      B[0][0] = (c11 * e11 + c15 * e12) * e21 + (c15 * e11 + c55 * e12) * e22;
+      B[1][0] = (c15 * e11 + c55 * e12) * e21 + (c13 * e11 + c35 * e12) * e22;
+      B[0][1] = (c15 * e11 + c13 * e12) * e21 + (c55 * e11 + c35 * e12) * e22;
+      B[1][1] = (c55 * e11 + c35 * e12) * e21 + (c35 * e11 + c33 * e12) * e22;
+      matmul2x2(A, B, AB);
+      sign = -1.0f;
+    } else {
+      float lam = md.lambda[iptr];
+      float miu = md.mu[iptr];
+      float lam2mu = lam + 2.0f * miu;
 
-    invert2x2(A);
+      A[0][0] = lam2mu * e21 * e21 + miu * e22 * e22;
+      A[0][1] = lam * e21 * e22 + miu * e22 * e21;
+      A[1][0] = lam * e22 * e21 + miu * e21 * e22;
+      A[1][1] = lam2mu * e22 * e22 + miu * e21 * e21;
 
-    B[0][0] = -lam2mu * e21 * e11 - miu * e22 * e12;
-    B[0][1] = -lam * e21 * e12 - miu * e22 * e11;
-    B[1][0] = -lam * e22 * e11 - miu * e21 * e12;
-    B[1][1] = -lam2mu * e22 * e12 - miu * e21 * e11;
+      invert2x2(A);
 
-    matmul2x2(A, B, AB);
+      B[0][0] = -lam2mu * e21 * e11 - miu * e22 * e12;
+      B[0][1] = -lam * e21 * e12 - miu * e22 * e11;
+      B[1][0] = -lam * e22 * e11 - miu * e21 * e12;
+      B[1][1] = -lam2mu * e22 * e12 - miu * e21 * e11;
+
+      matmul2x2(A, B, AB);
+      if (md.kind == MediumKind::ViscoelasticIso &&
+          md.visco_kind == ViscoKind::GMB) {
+        store_A = true;
+      }
+    }
 
     size_t ij = static_cast<size_t>(i) * 4;
     for (int irow = 0; irow < 2; irow++) {
       for (int jcol = 0; jcol < 2; jcol++) {
-        vecVx2Vz[ij + irow * 2 + jcol] = AB[irow][jcol];
+        vecVx2Vz[ij + irow * 2 + jcol] = sign * AB[irow][jcol];
+        if (store_A) {
+          vecA[ij + irow * 2 + jcol] = A[irow][jcol];
+        }
       }
     }
   }

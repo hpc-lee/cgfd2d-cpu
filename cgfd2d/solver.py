@@ -212,42 +212,64 @@ def run_config(cfg: Dict[str, Any], verbose: bool = True) -> Dict[str, Any]:
     # Medium
     #------------------------------------------------------------------------
     _log(verbose, "allocate media vars ...")
-    md = cpu.Medium(gd)
     med_cfg = cfg["medium"]
+    visco_cfg = cfg.get("visco_config", {})
+    medium_kind = int(med_cfg["kind"])
+    visco_kind = int(med_cfg.get("visco_kind", 0))
+    nmaxwell = int(med_cfg.get("nmaxwell", 0))
+    md = cpu.Medium(gd, medium_kind, visco_kind, nmaxwell)
+    if medium_kind == 5:
+        md.set_visco_Qs_freq(float(visco_cfg.get("Qs_freq", 0.0)))
     way = med_cfg["input_way"]
     if way == "code":
         _log(verbose, "generate simple medium in code ...")
-        md.set_code_el_iso()
+        md.set_code()
     elif way == "import":
         _log(verbose, "import discrete medium file ...")
-        rho, lam, mu = io_netcdf.read_media_file(med_cfg["import_dir"])
-        if rho.shape != (nk, ni):
-            raise ValueError(
-                f"Imported media shape {rho.shape} does not match ({nk},{ni})"
-            )
-        md.import_el_iso(gd, rho, lam, mu)
+        names = list(md.component_names())
+        comps = io_netcdf.read_media_components(
+            med_cfg["import_dir"], names
+        )
+        for name in names:
+            arr = comps[name]
+            if arr.shape != (nk, ni):
+                raise ValueError(
+                    f"Imported media component {name} shape {arr.shape} does "
+                    f"not match ({nk},{ni})"
+                )
+            md.set_component_physical(gd, name, arr)
     elif way == "infile_layer":
         _log(verbose, "read and discretize layer medium file ...")
         lm = media_io.parse_layer_file(med_cfg["infile_layer"])
-        md.set_layer_el_iso(gd, lm)
+        md.set_layer(
+            gd, lm, med_cfg.get("equivalent_medium_method", "loc")
+        )
     elif way == "infile_grid":
         _log(verbose, "read and discretize grid medium file ...")
         gm = media_io.parse_grid_file(
             med_cfg["infile_grid"], float(gd.xmin), float(gd.xmax)
         )
-        md.set_grid_el_iso(gd, gm)
+        md.set_grid(
+            gd, gm, med_cfg.get("equivalent_medium_method", "loc")
+        )
     else:
         raise ValueError(f"Unsupported medium input_way: {way}")
 
+    if medium_kind == 5 and visco_kind == 2:
+        md.cal_gmb_coeffs(
+            float(visco_cfg.get("refer_freq", 0.0)),
+            float(visco_cfg.get("min_freq", 0.0)),
+            float(visco_cfg.get("max_freq", 0.0)),
+        )
+
     if int(cfg["is_export_media"]) == 1:
         _log(verbose, "export discrete medium to file ...")
+        components = {
+            name: md.export_component(name)
+            for name in md.component_names()
+        }
         io_netcdf.write_media_file(
-            cfg["media_export_dir"],
-            md.export_rho(),
-            md.export_lambda(),
-            md.export_mu(),
-            ni,
-            nk,
+            cfg["media_export_dir"], components, ni, nk
         )
     else:
         _log(verbose, "do not export medium")
@@ -297,7 +319,7 @@ def run_config(cfg: Dict[str, Any], verbose: bool = True) -> Dict[str, Any]:
         io_netcdf.write_snapshot_file(out_dir, snap)
 
     evtnm = src_dict["evtnm"]
-    cmp_names = ["Vx", "Vz", "Txx", "Tzz", "Txz"]
+    cmp_names = list(result.get("cmp_names", ["Vx", "Vz", "Txx", "Tzz", "Txz"]))
 
     for recv in result["receivers"]:
         seismo = np.asarray(recv["seismo"], dtype=np.float32)
@@ -315,20 +337,23 @@ def run_config(cfg: Dict[str, Any], verbose: bool = True) -> Dict[str, Any]:
                 stel=lz,
                 npts=int(nt_total),
             )
-        # Elastic isotropic strain components Txx,Tzz,Txz -> Exx,Ezz,Exz
-        Exx, Ezz, Exz = _compute_strain_traces(
-            seismo, float(recv["lam0"]), float(recv["mu0"])
-        )
-        for name, trace in (("Exx", Exx), ("Ezz", Ezz), ("Exz", Exz)):
-            fn = os.path.join(out_dir, f"{evtnm}.{recv['name']}.{name}.sac")
-            sac.write_sac(
-                fn,
-                trace,
-                delta=float(dt),
-                stla=lx,
-                stel=lz,
-                npts=int(nt_total),
+        if int(result.get("medium_type", 2)) == 2:
+            # Elastic isotropic strain components Txx,Tzz,Txz -> Exx,Ezz,Exz
+            Exx, Ezz, Exz = _compute_strain_traces(
+                seismo, float(recv["lam0"]), float(recv["mu0"])
             )
+            for name, trace in (("Exx", Exx), ("Ezz", Ezz), ("Exz", Exz)):
+                fn = os.path.join(
+                    out_dir, f"{evtnm}.{recv['name']}.{name}.sac"
+                )
+                sac.write_sac(
+                    fn,
+                    trace,
+                    delta=float(dt),
+                    stla=lx,
+                    stel=lz,
+                    npts=int(nt_total),
+                )
 
     for line in result["lines"]:
         seismo = np.asarray(line["seismo"], dtype=np.float32)

@@ -62,14 +62,60 @@ class TestMediaIO(unittest.TestCase):
         # value at x=0 should come from original ix=1 (all uniform)
         self.assertEqual(float(gm["rho"][0]), 1500.0)
 
-    def test_unsupported_media_type(self):
-        content = "acoustic_isotropic\n1\n2\n0 0 1000 0 1 1500 0 1\n"
+    def test_acoustic_layer_parse(self):
+        content = (
+            "acoustic_isotropic\n1\n2\n"
+            "0 0 1000 0 1 1500 0 1\n"
+            "100 0 1000 0 1 1500 0 1\n"
+        )
         with tempfile.TemporaryDirectory() as td:
             path = os.path.join(td, "m.md2lay")
             with open(path, "w") as f:
                 f.write(content)
-            with self.assertRaises(NotImplementedError):
+            lm = media_io.parse_layer_file(path)
+        self.assertEqual(lm["media_type_code"], 10)
+        self.assertEqual(lm["interfaces"][0]["npoint"], 2)
+        self.assertEqual(float(lm["interfaces"][0]["vp"][0]), 1500.0)
+
+    def test_unknown_media_type(self):
+        content = "bogus_type\n1\n2\n0 0 1 1\n0 1 1 1\n"
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "m.md2lay")
+            with open(path, "w") as f:
+                f.write(content)
+            with self.assertRaises(ValueError):
                 media_io.parse_layer_file(path)
+
+    def test_parse_vti_thomsen_layer(self):
+        content = (
+            "elastic_vti_thomsen\n1\n2\n"
+            "0 0 1500 0 1 3000 0 1 1700 0 1 0.15 0 1 0.05 0 1\n"
+            "100 0 1500 0 1 3000 0 1 1700 0 1 0.15 0 1 0.05 0 1\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "vti.md2lay")
+            with open(path, "w") as f:
+                f.write(content)
+            lm = media_io.parse_layer_file(path)
+        self.assertEqual(lm["media_type_code"], 23)
+        self.assertAlmostEqual(
+            float(lm["interfaces"][0]["delta"][1]), 0.05, places=6
+        )
+
+    def test_parse_aniso_cij_grid(self):
+        lines = ["elastic_aniso_cij", "1", "1", "5 -10 10"]
+        for ix in range(5):
+            lines.append(
+                "0 1500 20e9 6e9 1e9 15e9 0.5e9 4.5e9"
+            )
+        content = "\n".join(lines) + "\n"
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "a.md2grd")
+            with open(path, "w") as f:
+                f.write(content)
+            gm = media_io.parse_grid_file(path, 0.0, 20.0)
+        self.assertEqual(gm["media_type_code"], 27)
+        self.assertEqual(float(gm["c15"][0]), 1.0e9)
 
 
 if __name__ == "__main__":

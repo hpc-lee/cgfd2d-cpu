@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import glob
 import math
 import os
@@ -194,8 +195,7 @@ def _compare_sac_files(ref_dir: str, new_dir: str):
 
     header_diff_files = 0
     for group in ("station", "line"):
-        comps = [c for c in SAC_COMPONENTS
-                 if (group, c) in groups]
+        comps = sorted({c for (g, c) in groups if g == group})
         for comp in comps:
             info = groups[(group, comp)]
             stats = Stats()
@@ -343,7 +343,7 @@ def _fmt(val: float) -> str:
 def write_markdown_report(results, path: str, ref_root: str, new_root: str,
                           target: float, limit: float) -> None:
     lines = []
-    lines.append("# Baseline Numerical Comparison (cgfd2d vs CGFD2D-elastic C)")
+    lines.append("# Numerical Comparison (cgfd2d vs CGFD2D-elastic C)")
     lines.append("")
     lines.append(
         f"- Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
@@ -424,7 +424,7 @@ def write_markdown_report(results, path: str, ref_root: str, new_root: str,
         f.write("\n".join(lines) + "\n")
 
 
-def _discover_cases(ref_root: str, new_root: str):
+def _discover_cases(ref_root: str, new_root: str, pattern: str = None):
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cases_dir = os.path.join(repo_root, "benchmark", "cases")
     cases = []
@@ -439,7 +439,20 @@ def _discover_cases(ref_root: str, new_root: str):
             if os.path.isdir(os.path.join(ref_root, name))
             and os.path.isdir(os.path.join(new_root, name))
         )
+    if pattern:
+        cases = [name for name in cases if fnmatch.fnmatch(name, pattern)]
     return cases
+
+
+def _resolve_ref_dir(ref_root: str, case: str) -> str:
+    ref_dir = os.path.join(ref_root, case)
+    if os.path.isdir(ref_dir):
+        return ref_dir
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    local_dir = os.path.join(repo_root, "benchmark", "reference_output", case)
+    if os.path.isdir(local_dir):
+        return local_dir
+    return ref_dir
 
 
 def main(argv=None) -> int:
@@ -455,6 +468,8 @@ def main(argv=None) -> int:
     parser.add_argument("--new-root", default="benchmark/output")
     parser.add_argument("--report", default=None,
                         help="Write markdown comparison report to this path")
+    parser.add_argument("--pattern", default=None,
+                        help="Only compare cases matching this glob pattern")
     parser.add_argument("--target", type=float, default=DEFAULT_TARGET)
     parser.add_argument("--limit", type=float, default=DEFAULT_LIMIT)
     parser.add_argument(
@@ -468,11 +483,11 @@ def main(argv=None) -> int:
         args.limit = args.rtol
 
     if args.all:
-        cases = _discover_cases(args.ref_root, args.new_root)
+        cases = _discover_cases(args.ref_root, args.new_root, args.pattern)
         results = []
         all_ok = True
         for case in cases:
-            ref_dir = os.path.join(args.ref_root, case)
+            ref_dir = _resolve_ref_dir(args.ref_root, case)
             new_dir = os.path.join(args.new_root, case)
             if not os.path.isdir(new_dir):
                 print(f"== {case}: FAIL - missing candidate directory {new_dir}")

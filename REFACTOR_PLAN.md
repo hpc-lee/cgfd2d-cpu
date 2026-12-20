@@ -65,17 +65,21 @@ Supported:
 - CLI:
   - `python -m cgfd2d <config.json>`
 
-### Phase 2 (follow-up, not in the first milestone)
+### Phase 2 (Task 1 scope, implemented 2026-12-21)
 
-- Additional physics: `acoustic_iso`, `elastic_vti`, `elastic_aniso`,
+- Additional physics implemented and verified: `acoustic_iso`,
+  `elastic_vti`, `elastic_aniso` (including TTI/Bond rotation),
   `elastic_viscoelastic_iso` (GMB / Graves Qs)
-- Additional medium types and inputs: acoustic/VTI/TTI/anisotropic layer and
-  grid formats, equivalent methods `har`/`ari`, metric import, viscoelastic
-  parameters
-- MPI / multi-process execution
-- Downstream plotting/post-processing scripts (may be ported from the Python
-  utilities already migrated in `CGFD2D-elastic/python`)
-- CUDA backend (separate `cgfd2d-cuda` repository)
+- Additional medium inputs implemented and verified: acoustic/VTI/TTI/
+  anisotropic layer `.md2lay` and grid `.md2grd` formats, code and NetCDF
+  import, equivalent methods `loc`/`har`/`ari`/`tti` where supported by
+  original C; viscoelastic config parsing and GMB coefficient fitting
+- Explicitly out of scope for Task 1 (per user scope adjustment): CUDA and
+  MPI/multi-process execution; single-core CPU only
+- CUDA/GPU work is deferred to recorded Task 2/Task 3 (§8), not started
+  during Task 1
+- Downstream plotting/post-processing helpers were added in M6 and are
+  independent of the Phase 2 media work
 
 ## 3. Repository Layout (Implemented)
 
@@ -114,6 +118,7 @@ cgfd2d-cpu/
 │   │   └── solver.hpp
 │   ├── grid.cpp
 │   ├── medium.cpp
+│   ├── media_discretize.cpp # layer/grid formats + loc/har/ari/tti methods
 │   ├── source.cpp
 │   ├── boundary.cpp
 │   ├── fd_operators.cpp
@@ -130,8 +135,11 @@ cgfd2d-cpu/
 │   └── compare_baselines.py
 ├── benchmark/
 │   ├── README.md
-│   ├── cases/               # 9 baseline configs (copied from CGFD2D-elastic)
-│   └── assets/              # baseline source/station/media inputs
+│   ├── COMPARISON.md
+│   ├── cases/               # b01-b09 + p2_* Phase-2 configs
+│   ├── assets/              # baseline + assets/phase2 inputs
+│   ├── reference_output/    # original-C outputs for p2_* cases
+│   └── output/              # candidate outputs (gitignored)
 └── example/
     └── grid_import/         # imported topographic grid for baselines
 ```
@@ -458,6 +466,14 @@ Reference implementation: `src/forward/bdry_t.c`,
 
 
 
+| 2026-12-21 | Phase 2 — Infrastructure & Media Discretization | Generalized `Medium` (all components/kinds/visco, generic component import/export, `cal_gmb_coeffs`), added `media_discretize.cpp` with all layer/grid media formats and `loc`/`har`/`ari`/`tti` methods, generic layer/grid Python parsers (`media_io.py`), generic media NetCDF I/O, config support for all media/visco config keys, generalized `Boundary`/`RunContext`/`run_simulation` for variable wavefield `ncmp`/names (acoustic 3 comps, VTI/aniso/Graves 5, GMB `5+3*nmaxwell`), acoustic free-surface/CFSPML/source/snapshot, VTI/aniso inner/free/CFSPML, GMB attenuation memory + free matrix, Graves end-step Qs attenuation, pybind API updates, and dynamic SAC component discovery in `compare_baselines.py`. Replicated original media `isEqual` behavior (integer `abs` tolerance effectively `<1.0`) and original float division before `sqrt` in conversions/dtmax. | Build OK; all Phase-2 media/solver reference cases below match original C outputs bitwise (all errors 0.0) |
+| 2026-12-21 | Phase 2 — `acoustic_iso` | Implemented acoustic solver (3 components `Vx,Vz,P`), pressure free surface `timg_z2`, lower-order `vlow_z2`, acoustic CFSPML 3-component aux vars, acoustic source (force + `Mxx` pressure moment), `Tii` snapshot and `Eii` variable creation (left unwritten like original `io_snap_nc_put_ac`), SAC names `Vx,Vz,P`; code/import/layer/grid input and `loc/har/ari` methods. Added 9 reference cases (`p2_acoustic_code`, `_force`, `_snapshot_strain`, `_import`, `_layer_{loc,har,ari}`, `_grid_{loc,har,ari}`). | 9/9 acoustic cases PASS, all components `max_abs/max|ref|=0`, `rel_L2=0` |
+| 2026-12-21 | Phase 2 — `elastic_vti` | Implemented VTI solver (`c11,c13,c33,c55` inner/vlow/CFSPML + free-surface matrix `vecVx2Vz=-AB`), code/import/layer/grid inputs, PREM/Thomsen/CIJ conversions, `loc/har/ari` methods. Added 21 reference cases (`p2_vti_code`, `_import`, 9 layer + 9 grid format/method combinations covering PREM/Thomsen/CIJ × loc/har/ari). | 21/21 VTI cases PASS, all errors 0.0 |
+| 2026-12-21 | Phase 2 — `elastic_aniso` / TTI | Implemented anisotropic solver (`c11,c13,c15,c33,c35,c55` inner/vlow/CFSPML + free matrix `vecVx2Vz=-AB`), `para2tti`/`BondTransform2d`, direct TTI/aniso layer/grid formats (Thomsen/Bond/CIJ), `loc/har/ari`, and `tti` equivalent methods for isotropic/VTI inputs (layer `iso_tti`/`vti_tti`, grid `iso_tti`/`vti_tti`). Added 23 reference cases (`p2_aniso_code`, `_import`, 18 direct format/method combos, layer/grid iso+tti, layer/grid vti+tti). Original C grid VTI+tti branch had a wiring bug calling `el_iso_tti` (segfault); reference for `p2_aniso_grid_vti_tti` generated after minimal one-line fix to call existing `parametrization_grid_el_vti_tti` in `CGFD2D-elastic/src/media/media_grid2model.cpp`. | 23/23 anisotropic/TTI cases PASS, all errors 0.0 |
+| 2026-12-21 | Phase 2 — `elastic_viscoelastic_iso` (GMB + Graves Qs) | Implemented GMB coefficient fitting (`cal_gmb_coeffs`, LS solve, unrelaxed moduli, `Ylam/Ymu/wl`), wave memory variables `Jxx/Jzz/Jxz` order `5+3*nmaxwell`, attenuation RHS, free surface matrix with `vecA`, component names through SAC; implemented Graves background elastic isotropic with end-of-final-RK-stage `expf(-pi*Qs_freq*dt/Qs)` scaling. Added reference cases `p2_visco_gmb_code`, `_import`, `_ablexp`, `p2_visco_graves_code`. Reference enablement patches applied to uncommitted `CGFD2D-elastic` worktree (documented in §9.5): media type string mapping in `par_t.c`, complete Graves `rho,lambda,mu,Qs` layout in `md_t.c`, elastic background initialization in `main_curv_col_2d.c`, free matrix + active Qs attenuation in `drv_rk_curv_col.c`. GMB reference configs use explicit `dt` with `check_stability=0` because original `blk_dt_esti_curv` leaves `Vp` uninitialized for `CONST_MEDIUM_VISCOELASTIC_ISO`; refactor implements intended Ymax-based estimate for GMB but matches all reference outputs. | 4/4 viscoelastic cases PASS, all errors 0.0 |
+| 2026-12-21 | Phase 2 — `elastic_iso` layer/grid `har/ari` | Added reference cases `p2_eliso_layer_{har,ari}` and `p2_eliso_grid_{har,ari}` using the same geometry/assets to cover isotropic `har/ari` explicitly (also exercised via aniso iso+tti earlier). Added unit tests for VTI/TTI media parsers and medium component APIs. | 4/4 PASS, all errors 0.0 |
+| 2026-12-21 | Phase 2 — Final Verification & Report | Copied all 62 original-C reference outputs into `benchmark/reference_output/`; updated `tests/compare_baselines.py` (dynamic SAC components including `P` and GMB `J*`, `--pattern`, local reference fallback), READMEs, and regenerated `benchmark/COMPARISON.md` for all 71 cases (9 Phase-1 + 62 Phase-2). Serially reran all 9 Phase-1 baselines and all 62 Phase-2 cases with final binary; all 30 unit tests pass. | 71/71 cases PASS; every component has `max_abs/max|ref| = 0.0` and `rel_L2 = 0.0`; 30 tests OK; no failed items |
+
 ## 8. Follow-up Three-Stage Task Plan (Recorded; Only Task 1 Active Now)
 
 Source: `/data/lihl/code/CGFD2D_三阶段任务计划.md` (recorded 2026-12-20).
@@ -663,3 +679,62 @@ Adjacent layer boundary elevations are checked for exact equality.
    the unified FP32 error criteria, update `benchmark/COMPARISON.md`
    (per-medium sections), update this Modification Log, and keep all unit
    tests passing.
+
+### 9.5 Phase-2 Reference Generation Notes, Original-C Bugs, and Limitations
+
+All 62 `p2_*` reference cases were generated with the original C solver in
+`/data/lihl/code/CGFD2D-elastic` using the same config and asset files that
+are committed under `cgfd2d-cpu/benchmark/{cases,assets/phase2}`. The
+reference outputs are stored under `cgfd2d-cpu/benchmark/reference_output/`.
+
+Minimal reference-enablement changes were made to the **uncommitted**
+`CGFD2D-elastic` working tree (solver algorithms unchanged except fixes
+below); the original repository history was not modified:
+- `src/forward/par_t.c`: added media-type string mapping for
+  `elastic_viscoelastic_iso` (and alias `viscoelastic_iso`) to
+  `CONST_MEDIUM_VISCOELASTIC_ISO`; HEAD only mapped elastic_iso/vti/aniso/
+  acoustic_iso even though visco solver code existed.
+- `src/forward/md_t.c`: completed Graves `md_init` component layout as
+  `rho, lambda, mu, Qs` (`ncmp=4`); HEAD allocated `ncmp=4` but only set
+  `Qs`, leaving `lambda/mu` pointers null. Refactor uses the completed
+  layout.
+- `src/forward/main_curv_col_2d.c`: For Graves code media, call
+  `md_gen_test_el_iso(md)` before `md_gen_test_Qs(md, par->visco_Qs_freq)`
+  so background elastic properties are initialized.
+- `src/forward/drv_rk_curv_col.c`: For Graves free surface compute the
+  elastic-isotropic conversion matrix (`sv_curv_col_el_iso_dvh2dvz`), and
+  enable the existing final-RK-stage `sv_curv_graves_Qs(w_end, ...)`
+  attenuation call (was commented out with an obsolete
+  `CONST_VISCO_GRAVES_QS` identifier).
+- `src/media/media_grid2model.cpp`: fixed the VTI-branch `tti` dispatch
+  (was calling `parametrization_grid_el_iso_tti`, which segfaulted for VTI
+  input) to call the existing `parametrization_grid_el_vti_tti`.
+
+Implementation quirks replicated deliberately to match the reference:
+- `isEqual(float,float)` in original `media_utility.cpp` calls unqualified
+  `abs(a-b)` with `<cmath>` included; this resolves to the integer overload
+  so it is effectively `|a-b| < 1.0`. This drives interface snapping and
+  `isPointOnInter`/submesh skipping. `media_discretize.cpp` implements
+  `fabs(a-b) < 1.0f` to reproduce it exactly.
+- Thomsen `c13 = sqrt(...) - c55` performs the subtraction in double before
+  float assignment; all format/arithmetic ordering was matched. VTI/aniso
+  `dtmax` uses float division before `sqrt`, matching C.
+- Acoustic snapshot `Eii` is created by original C when
+  `save_strain=1` but never written; refactor also creates `Eii` and leaves
+  it unwritten (`p2_acoustic_snapshot_strain` checks structure/time).
+- Snapshots for VTI/aniso with `save_strain=1` are not supported by
+  original C (`md->lambda/mu` are null for those media); refactor raises a
+  clear error instead of crashing. All reference cases use
+  `save_strain=0` for VTI/aniso.
+- Direct anisotropic formats with `equivalent_medium_method="tti"` are a
+  TODO no-op in original C (arrays remain zero); refactor keeps this no-op
+  behavior. Solver reference cases therefore cover `tti` for isotropic and
+  VTI layer/grid inputs, which are the implemented original paths.
+- Original `blk_dt_esti_curv` has no active branch for
+  `CONST_MEDIUM_VISCOELASTIC_ISO` (Vp uninitialized); GMB reference configs
+  use explicit `dt` with `check_stability=0`. Refactor's `estimate_dtmax`
+  implements the intended elastic/Ymax GMB velocity formula (as present in
+  the elastic_iso branch of original C) but GMB `dtmax` is not compared by
+  those reference cases; explicit stable dt is used.
+- Viscoelastic layer/grid media formats do not exist in original C (only
+  code/import); refactor raises an error for those input ways.

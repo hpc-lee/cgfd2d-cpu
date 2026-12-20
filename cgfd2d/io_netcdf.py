@@ -32,6 +32,15 @@ def read_metric_file(directory: str):
     return out
 
 
+def read_media_components(directory: str, names):
+    path = os.path.join(directory, "media_px0_pz0.nc")
+    out = {}
+    with Dataset(path, "r") as ds:
+        for name in names:
+            out[name] = np.array(ds.variables[name][:], dtype=np.float32)
+    return out
+
+
 def read_media_file(directory: str):
     path = os.path.join(directory, "media_px0_pz0.nc")
     with Dataset(path, "r") as ds:
@@ -82,22 +91,23 @@ def write_metric_file(directory: str, metric: Dict[str, np.ndarray], ni: int,
             ).reshape(nk, ni)
 
 
-def write_media_file(directory: str, rho: np.ndarray, lam: np.ndarray,
-                     mu: np.ndarray, ni: int, nk: int) -> None:
+def write_media_file(directory: str, components: Dict[str, np.ndarray],
+                     ni: int, nk: int) -> None:
     _ensure_dir(directory)
     path = os.path.join(directory, "media_px0_pz0.nc")
     with Dataset(path, "w", format="NETCDF3_CLASSIC") as ds:
         ds.createDimension("i", ni)
         ds.createDimension("k", nk)
-        vr = _create_2d_variable(ds, "rho")
-        vl = _create_2d_variable(ds, "lambda")
-        vm = _create_2d_variable(ds, "mu")
+        variables = {
+            name: _create_2d_variable(ds, name) for name in components
+        }
         ds.setncattr(
             "count_of_physical_points", np.array([ni, nk], dtype=np.int32)
         )
-        vr[:] = np.asarray(rho, dtype=np.float32).reshape(nk, ni)
-        vl[:] = np.asarray(lam, dtype=np.float32).reshape(nk, ni)
-        vm[:] = np.asarray(mu, dtype=np.float32).reshape(nk, ni)
+        for name, data in components.items():
+            variables[name][:] = np.asarray(
+                data, dtype=np.float32
+            ).reshape(nk, ni)
 
 
 def write_snapshot_file(directory: str, snap: Dict[str, Any]) -> str:
@@ -112,25 +122,34 @@ def write_snapshot_file(directory: str, snap: Dict[str, Any]) -> str:
         ds.createDimension("i", ni)
         vtime = ds.createVariable("time", "f4", ("time",))
         variables = {}
+        is_acoustic = int(snap.get("is_acoustic", 0)) == 1
         if int(snap["out_vel"]) == 1:
             variables["Vx"] = ds.createVariable("Vx", "f4",
                                                 ("time", "k", "i"))
             variables["Vz"] = ds.createVariable("Vz", "f4",
                                                 ("time", "k", "i"))
         if int(snap["out_stress"]) == 1:
-            variables["Txx"] = ds.createVariable("Txx", "f4",
-                                                 ("time", "k", "i"))
-            variables["Tzz"] = ds.createVariable("Tzz", "f4",
-                                                 ("time", "k", "i"))
-            variables["Txz"] = ds.createVariable("Txz", "f4",
-                                                 ("time", "k", "i"))
+            if is_acoustic:
+                variables["Tii"] = ds.createVariable("Tii", "f4",
+                                                     ("time", "k", "i"))
+            else:
+                variables["Txx"] = ds.createVariable("Txx", "f4",
+                                                     ("time", "k", "i"))
+                variables["Tzz"] = ds.createVariable("Tzz", "f4",
+                                                     ("time", "k", "i"))
+                variables["Txz"] = ds.createVariable("Txz", "f4",
+                                                     ("time", "k", "i"))
         if int(snap["out_strain"]) == 1:
-            variables["Exx"] = ds.createVariable("Exx", "f4",
-                                                 ("time", "k", "i"))
-            variables["Ezz"] = ds.createVariable("Ezz", "f4",
-                                                 ("time", "k", "i"))
-            variables["Exz"] = ds.createVariable("Exz", "f4",
-                                                 ("time", "k", "i"))
+            if is_acoustic:
+                # Original C creates Eii but never writes it.
+                ds.createVariable("Eii", "f4", ("time", "k", "i"))
+            else:
+                variables["Exx"] = ds.createVariable("Exx", "f4",
+                                                     ("time", "k", "i"))
+                variables["Ezz"] = ds.createVariable("Ezz", "f4",
+                                                     ("time", "k", "i"))
+                variables["Exz"] = ds.createVariable("Exz", "f4",
+                                                     ("time", "k", "i"))
         ds.setncattr(
             "first_index_to_snapshot_output",
             np.array(

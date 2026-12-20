@@ -134,6 +134,36 @@ class TestGridMedium(unittest.TestCase):
         np.testing.assert_array_equal(md.export_lambda(), lam)
         np.testing.assert_array_equal(md.export_mu(), mu)
 
+    def test_medium_kind_components(self):
+        gd = cpu.Grid(11, 7)
+        gd.generate_cartesian(10.0, 10.0, 0.0, -60.0)
+        gd.set_minmax()
+        # kind: 1 acoustic, 2 elastic iso, 3 vti, 4 aniso, 5 visco
+        md_ac = cpu.Medium(gd, 1, 0, 0)
+        md_ac.set_code()
+        self.assertEqual(list(md_ac.component_names()), ["rho", "kappa"])
+        self.assertEqual(md_ac.export_component("kappa").shape, (7, 11))
+        md_vti = cpu.Medium(gd, 3, 0, 0)
+        md_vti.set_code()
+        self.assertEqual(
+            list(md_vti.component_names()),
+            ["rho", "c11", "c13", "c33", "c55"],
+        )
+        md_ani = cpu.Medium(gd, 4, 0, 0)
+        md_ani.set_code()
+        self.assertTrue(np.all(md_ani.export_component("c15") == 0.0))
+        md_gmb = cpu.Medium(gd, 5, 2, 2)
+        md_gmb.set_code()
+        self.assertEqual(
+            list(md_gmb.component_names()),
+            ["rho", "lambda", "mu", "Qp", "Qs",
+             "Ylam1", "Ymu1", "Ylam2", "Ymu2"],
+        )
+        md_gmb.cal_gmb_coeffs(5.0, 1.0, 15.0)
+        ylam1 = md_gmb.export_component("Ylam1")
+        self.assertEqual(ylam1.shape, (7, 11))
+        self.assertTrue(np.all(np.isfinite(ylam1)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,50 @@ from typing import Any, Dict, Iterator, List
 
 import numpy as np
 
+MEDIA_TYPE_CODES = {
+    "one_component": 0,
+    "acoustic_isotropic": 10,
+    "elastic_isotropic": 21,
+    "elastic_vti_prem": 22,
+    "elastic_vti_thomsen": 23,
+    "elastic_vti_cij": 24,
+    "elastic_tti_thomsen": 25,
+    "elastic_tti_bond": 26,
+    "elastic_aniso_cij": 27,
+}
+
+# Layer base property names (each has *_grad and *_pow columns following it).
+LAYER_FIELDS = {
+    "one_component": ["var"],
+    "acoustic_isotropic": ["rho", "vp"],
+    "elastic_isotropic": ["rho", "vp", "vs"],
+    "elastic_vti_prem": ["rho", "vph", "vpv", "vsv", "eta"],
+    "elastic_vti_thomsen": ["rho", "vp0", "vs0", "epsilon", "delta"],
+    "elastic_vti_cij": ["rho", "c11", "c33", "c55", "c13"],
+    "elastic_tti_thomsen": ["rho", "vp0", "vs0", "epsilon", "delta", "dip"],
+    "elastic_tti_bond": ["rho", "c11", "c33", "c55", "c13", "dip"],
+    "elastic_aniso_cij": ["rho", "c11", "c13", "c15", "c33", "c35", "c55"],
+}
+
+# Grid fields per row; elevation is always the first column.
+GRID_FIELDS = {
+    "one_component": ["elevation", "var"],
+    "acoustic_isotropic": ["elevation", "rho", "vp"],
+    "elastic_isotropic": ["elevation", "rho", "vp", "vs"],
+    "elastic_vti_prem": ["elevation", "rho", "vph", "vpv", "vsv", "eta"],
+    "elastic_vti_thomsen": ["elevation", "rho", "vp0", "vs0", "epsilon", "delta"],
+    "elastic_vti_cij": ["elevation", "rho", "c11", "c33", "c55", "c13"],
+    "elastic_tti_thomsen": [
+        "elevation", "rho", "vp0", "vs0", "epsilon", "delta", "dip",
+    ],
+    "elastic_tti_bond": [
+        "elevation", "rho", "c11", "c33", "c55", "c13", "dip",
+    ],
+    "elastic_aniso_cij": [
+        "elevation", "rho", "c11", "c13", "c15", "c33", "c35", "c55",
+    ],
+}
+
 
 def _f32(token: str) -> np.float32:
     return np.float32(token)
@@ -32,52 +76,37 @@ def _next_tokens(it: Iterator[str], n: int, what: str) -> List[str]:
 
 
 def _check_media_type(media_type: str, path: str) -> None:
-    if media_type == "elastic_isotropic":
-        return
-    supported = {
-        "one_component",
-        "acoustic_isotropic",
-        "elastic_isotropic",
-        "elastic_vti_prem",
-        "elastic_vti_thomsen",
-        "elastic_vti_cij",
-        "elastic_tti_thomsen",
-        "elastic_tti_bond",
-        "elastic_aniso_cij",
-    }
-    if media_type not in supported:
+    if media_type not in MEDIA_TYPE_CODES:
         raise ValueError(
             f"Error: media_type={media_type} is not supported, please check "
             f"{path}"
         )
-    raise NotImplementedError(
-        f"media_type={media_type} is not supported in Phase 1; only "
-        "elastic_isotropic is implemented"
-    )
 
 
 def parse_layer_file(path: str) -> Dict[str, Any]:
-    """Parse a 2D layer file (.md2lay) with elastic_isotropic properties."""
+    """Parse a 2D layer file (.md2lay) for any supported media type."""
     it = _tokens(path)
     try:
         media_type = next(it)
     except StopIteration:
-        raise ValueError(
-            f"Error: Please give a media_type in {path}"
-        )
+        raise ValueError(f"Error: Please give a media_type in {path}")
     _check_media_type(media_type, path)
 
     try:
         NI = int(next(it))
     except (StopIteration, ValueError):
-        raise ValueError(
-            f"Error: please give a number of layers in {path}"
-        )
+        raise ValueError(f"Error: please give a number of layers in {path}")
     if NI < 1:
         raise ValueError(
             f"Error: No enough interfaces (minimum is 1), please check file "
             f"{path}"
         )
+
+    base_fields = LAYER_FIELDS[media_type]
+    all_fields: List[str] = []
+    for name in base_fields:
+        all_fields.extend([name, name + "_grad", name + "_pow"])
+    ncol = 2 + len(all_fields)
 
     interfaces = []
     for ni in range(NI):
@@ -95,54 +124,32 @@ def parse_layer_file(path: str) -> Dict[str, Any]:
 
         xloc = np.zeros(npoint, dtype=np.float32)
         elevation = np.zeros(npoint, dtype=np.float32)
-        rho = np.zeros(npoint, dtype=np.float32)
-        rho_grad = np.zeros(npoint, dtype=np.float32)
-        rho_pow = np.zeros(npoint, dtype=np.float32)
-        vp = np.zeros(npoint, dtype=np.float32)
-        vp_grad = np.zeros(npoint, dtype=np.float32)
-        vp_pow = np.zeros(npoint, dtype=np.float32)
-        vs = np.zeros(npoint, dtype=np.float32)
-        vs_grad = np.zeros(npoint, dtype=np.float32)
-        vs_pow = np.zeros(npoint, dtype=np.float32)
-
+        arrays = {
+            name: np.zeros(npoint, dtype=np.float32) for name in all_fields
+        }
         for ip in range(npoint):
-            vals = _next_tokens(it, 11, path)
+            vals = _next_tokens(it, ncol, path)
             xloc[ip] = _f32(vals[0])
             elevation[ip] = _f32(vals[1])
-            rho[ip] = _f32(vals[2])
-            rho_grad[ip] = _f32(vals[3])
-            rho_pow[ip] = _f32(vals[4])
-            vp[ip] = _f32(vals[5])
-            vp_grad[ip] = _f32(vals[6])
-            vp_pow[ip] = _f32(vals[7])
-            vs[ip] = _f32(vals[8])
-            vs_grad[ip] = _f32(vals[9])
-            vs_pow[ip] = _f32(vals[10])
+            for j, name in enumerate(all_fields):
+                arrays[name][ip] = _f32(vals[2 + j])
             if ip > 0 and xloc[ip] < xloc[ip - 1]:
                 raise ValueError(
                     f"Error: interface point must be sorted in increasing X, "
                     f"please check #{ip} point of #{ni} interface in {path}"
                 )
 
-        interfaces.append(
-            {
-                "npoint": npoint,
-                "xloc": xloc,
-                "elevation": elevation,
-                "rho": rho,
-                "rho_grad": rho_grad,
-                "rho_pow": rho_pow,
-                "vp": vp,
-                "vp_grad": vp_grad,
-                "vp_pow": vp_pow,
-                "vs": vs,
-                "vs_grad": vs_grad,
-                "vs_pow": vs_pow,
-            }
-        )
+        entry: Dict[str, Any] = {
+            "npoint": npoint,
+            "xloc": xloc,
+            "elevation": elevation,
+        }
+        entry.update(arrays)
+        interfaces.append(entry)
 
     return {
         "media_type": media_type,
+        "media_type_code": MEDIA_TYPE_CODES[media_type],
         "NI": NI,
         "interfaces": interfaces,
     }
@@ -207,25 +214,25 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
             "grid range in x-direction!"
         )
 
+    columns = GRID_FIELDS[media_type]
+    ncol = len(columns)
     inter_line = nx
     inter_slice = inter_line * NI
-    elevation = np.zeros(inter_slice, dtype=np.float32)
-    rho = np.zeros(inter_slice, dtype=np.float32)
-    vp = np.zeros(inter_slice, dtype=np.float32)
-    vs = np.zeros(inter_slice, dtype=np.float32)
+    arrays = {
+        name: np.zeros(inter_slice, dtype=np.float32) for name in columns
+    }
 
     for ni in range(NI):
         for ix in range(NX):
-            vals = _next_tokens(it, 4, path)
-            if ix >= ix0 and ix <= ix1:
+            vals = _next_tokens(it, ncol, path)
+            if ix0 <= ix <= ix1:
                 ip = (ix - ix0) + ni * inter_line
-                elevation[ip] = _f32(vals[0])
-                rho[ip] = _f32(vals[1])
-                vp[ip] = _f32(vals[2])
-                vs[ip] = _f32(vals[3])
+                for j, name in enumerate(columns):
+                    arrays[name][ip] = _f32(vals[j])
 
     # checkGridData: adjacent layer boundary elevations must match
     if NL >= 2:
+        elevation = arrays["elevation"]
         ipoint = 0
         for i in range(NL - 1):
             ipoint += NGz[i]
@@ -239,16 +246,15 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
                         f"please check {path}!"
                     )
 
-    return {
+    result: Dict[str, Any] = {
         "media_type": media_type,
+        "media_type_code": MEDIA_TYPE_CODES[media_type],
         "NL": NL,
         "NGz": NGz,
         "NI": NI,
         "NX": nx,
         "MINX": float(minx),
         "DX": float(DX),
-        "elevation": elevation,
-        "rho": rho,
-        "vp": vp,
-        "vs": vs,
     }
+    result.update(arrays)
+    return result

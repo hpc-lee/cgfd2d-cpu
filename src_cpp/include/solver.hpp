@@ -80,9 +80,11 @@ struct SnapshotResult {
   int it1 = 0, dit = 1;
   int i1_to_glob = 0, k1_to_glob = 0;
   int out_vel = 0, out_stress = 0, out_strain = 0;
+  int is_acoustic = 0;
   std::vector<float> times;
   std::vector<float> Vx, Vz;
   std::vector<float> Txx, Tzz, Txz;
+  std::vector<float> Tii, Eii;
   std::vector<float> Exx, Ezz, Exz;
 };
 
@@ -90,6 +92,9 @@ struct SimResult {
   int ncmp = NCMP;
   int nt_total = 0;
   int active_snapshots = 0;
+  int medium_type = 0;
+  int visco_type = 0;
+  std::vector<std::string> cmp_names;
   std::vector<ReceiverResult> receivers;
   std::vector<LineResult> lines;
   std::vector<SnapshotResult> snapshots; // only active snapshots

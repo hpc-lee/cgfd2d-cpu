@@ -53,6 +53,9 @@ void check_2d_array(const py::array_t<float, py::array::c_style |
 
 LayerModel parse_layer_model(const py::dict& d) {
   LayerModel lm;
+  lm.media_type_code = d.contains("media_type_code")
+                           ? d["media_type_code"].cast<int>()
+                           : -1;
   lm.NI = d["NI"].cast<int>();
   py::list ifaces = d["interfaces"].cast<py::list>();
   lm.interfaces.resize(lm.NI);
@@ -62,31 +65,39 @@ LayerModel parse_layer_model(const py::dict& d) {
     li.npoint = itf["npoint"].cast<int>();
     li.xloc = array_to_vec(itf["xloc"], "layer.xloc");
     li.elevation = array_to_vec(itf["elevation"], "layer.elevation");
-    li.rho = array_to_vec(itf["rho"], "layer.rho");
-    li.rho_grad = array_to_vec(itf["rho_grad"], "layer.rho_grad");
-    li.rho_pow = array_to_vec(itf["rho_pow"], "layer.rho_pow");
-    li.vp = array_to_vec(itf["vp"], "layer.vp");
-    li.vp_grad = array_to_vec(itf["vp_grad"], "layer.vp_grad");
-    li.vp_pow = array_to_vec(itf["vp_pow"], "layer.vp_pow");
-    li.vs = array_to_vec(itf["vs"], "layer.vs");
-    li.vs_grad = array_to_vec(itf["vs_grad"], "layer.vs_grad");
-    li.vs_pow = array_to_vec(itf["vs_pow"], "layer.vs_pow");
+    for (auto item : itf) {
+      std::string key = py::str(item.first);
+      if (key == "npoint" || key == "xloc" || key == "elevation") continue;
+      if (py::isinstance<py::array>(item.second)) {
+        li.fields[key] = array_to_vec(item.second, key.c_str());
+      }
+    }
   }
   return lm;
 }
 
 GridModel parse_grid_model(const py::dict& d) {
   GridModel gm;
+  gm.media_type_code = d.contains("media_type_code")
+                           ? d["media_type_code"].cast<int>()
+                           : -1;
   gm.NL = d["NL"].cast<int>();
   gm.NGz = d["NGz"].cast<std::vector<int>>();
   gm.NI = d["NI"].cast<int>();
   gm.NX = d["NX"].cast<int>();
   gm.MINX = d["MINX"].cast<float>();
   gm.DX = d["DX"].cast<float>();
-  gm.elevation = array_to_vec(d["elevation"], "grid.elevation");
-  gm.rho = array_to_vec(d["rho"], "grid.rho");
-  gm.vp = array_to_vec(d["vp"], "grid.vp");
-  gm.vs = array_to_vec(d["vs"], "grid.vs");
+  for (auto item : d) {
+    std::string key = py::str(item.first);
+    if (key == "media_type_code" || key == "media_type" || key == "NL" ||
+        key == "NGz" || key == "NI" || key == "NX" || key == "MINX" ||
+        key == "DX") {
+      continue;
+    }
+    if (py::isinstance<py::array>(item.second)) {
+      gm.fields[key] = array_to_vec(item.second, key.c_str());
+    }
+  }
   return gm;
 }
 
@@ -212,6 +223,9 @@ py::dict result_to_dict(const SimResult& res) {
   out["ncmp"] = res.ncmp;
   out["nt_total"] = res.nt_total;
   out["active_snapshots"] = res.active_snapshots;
+  out["medium_type"] = res.medium_type;
+  out["visco_type"] = res.visco_type;
+  out["cmp_names"] = res.cmp_names;
 
   py::list recv_list;
   for (const auto& r : res.receivers) {
@@ -268,6 +282,7 @@ py::dict result_to_dict(const SimResult& res) {
     d["out_vel"] = s.out_vel;
     d["out_stress"] = s.out_stress;
     d["out_strain"] = s.out_strain;
+    d["is_acoustic"] = s.is_acoustic;
     py::ssize_t nframes = static_cast<py::ssize_t>(s.times.size());
     d["times"] = vec_to_array<float>(s.times, {nframes});
     std::vector<py::ssize_t> shape = {nframes, static_cast<py::ssize_t>(s.nk),
@@ -277,11 +292,15 @@ py::dict result_to_dict(const SimResult& res) {
       d["Vz"] = vec_to_array<float>(s.Vz, shape);
     }
     if (s.out_stress == 1) {
-      d["Txx"] = vec_to_array<float>(s.Txx, shape);
-      d["Tzz"] = vec_to_array<float>(s.Tzz, shape);
-      d["Txz"] = vec_to_array<float>(s.Txz, shape);
+      if (s.is_acoustic) {
+        d["Tii"] = vec_to_array<float>(s.Tii, shape);
+      } else {
+        d["Txx"] = vec_to_array<float>(s.Txx, shape);
+        d["Tzz"] = vec_to_array<float>(s.Tzz, shape);
+        d["Txz"] = vec_to_array<float>(s.Txz, shape);
+      }
     }
-    if (s.out_strain == 1) {
+    if (s.out_strain == 1 && !s.is_acoustic) {
       d["Exx"] = vec_to_array<float>(s.Exx, shape);
       d["Ezz"] = vec_to_array<float>(s.Ezz, shape);
       d["Exz"] = vec_to_array<float>(s.Exz, shape);
@@ -390,8 +409,39 @@ PYBIND11_MODULE(cgfd2d_cpu, m) {
       .def_readonly("zmax", &Grid::zmax);
 
   py::class_<Medium>(m, "Medium")
-      .def(py::init<const Grid&>())
+      .def(py::init([](const Grid& g, int kind, int visco_kind, int nmaxwell) {
+             return Medium(g, static_cast<MediumKind>(kind),
+                           static_cast<ViscoKind>(visco_kind), nmaxwell);
+           }),
+           py::arg("grid"), py::arg("kind") = 2, py::arg("visco_kind") = 0,
+           py::arg("nmaxwell") = 0)
+      .def("set_code", &Medium::set_code)
+      .def("set_code_ac_iso", &Medium::set_code_ac_iso)
       .def("set_code_el_iso", &Medium::set_code_el_iso)
+      .def("set_code_el_vti", &Medium::set_code_el_vti)
+      .def("set_code_el_aniso", &Medium::set_code_el_aniso)
+      .def("set_code_vis_iso", &Medium::set_code_vis_iso,
+           py::arg("visco_Qs_freq") = 0.0f, py::arg("fr") = 0.0f,
+           py::arg("fmin") = 0.0f, py::arg("fmax") = 0.0f)
+      .def("set_visco_Qs_freq", &Medium::set_visco_Qs_freq)
+      .def("cal_gmb_coeffs",
+           [](Medium& md, float fr, float fmin, float fmax) {
+             md.cal_gmb_coeffs(fr, fmin, fmax);
+           })
+      .def("component_names", &Medium::component_names)
+      .def("has_component", &Medium::has_component)
+      .def("export_component",
+           [](const Medium& md, const std::string& name) {
+             int ni = md.nx - 6, nk = md.nz - 6;
+             return vec_to_array<float>(md.export_component(name), {nk, ni});
+           })
+      .def("set_component_physical",
+           [](Medium& md, const Grid& g, const std::string& name,
+              py::array_t<float, py::array::c_style | py::array::forcecast>
+                  arr) {
+             check_2d_array(arr, g.nk, g.ni, name.c_str());
+             md.set_component_physical(g, name, arr.data());
+           })
       .def("import_el_iso",
            [](Medium& md, const Grid& g,
               py::array_t<float, py::array::c_style | py::array::forcecast>
@@ -405,6 +455,20 @@ PYBIND11_MODULE(cgfd2d_cpu, m) {
              check_2d_array(mu, g.nk, g.ni, "mu");
              md.import_el_iso(g, rho.data(), lam.data(), mu.data());
            })
+      .def("set_layer",
+           [](Medium& md, const Grid& g, const py::dict& d,
+              const std::string& method) {
+             LayerModel lm = parse_layer_model(d);
+             md.set_layer(g, lm, method);
+           },
+           py::arg("grid"), py::arg("layer"), py::arg("method") = "loc")
+      .def("set_grid",
+           [](Medium& md, const Grid& g, const py::dict& d,
+              const std::string& method) {
+             GridModel gm = parse_grid_model(d);
+             md.set_grid(g, gm, method);
+           },
+           py::arg("grid"), py::arg("grid_model"), py::arg("method") = "loc")
       .def("set_layer_el_iso",
            [](Medium& md, const Grid& g, const py::dict& d) {
              LayerModel lm = parse_layer_model(d);
@@ -431,6 +495,9 @@ PYBIND11_MODULE(cgfd2d_cpu, m) {
              return vec_to_array<float>(md.export_mu(), {nk, ni});
            })
       .def("rho_to_slow", &Medium::rho_to_slow)
+      .def_readonly("kind", &Medium::kind)
+      .def_readonly("visco_kind", &Medium::visco_kind)
+      .def_readonly("nmaxwell", &Medium::nmaxwell)
       .def("estimate_dtmax",
            [](const Medium& md, const Grid& g, float cfl) {
              DtEstimate est = md.estimate_dtmax(g, cfl);

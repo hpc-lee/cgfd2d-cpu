@@ -1,14 +1,18 @@
 # cgfd2d-cpu
 
-CPU-only Python + C++ refactoring of the 2D curvilinear-grid first-order
-finite-difference elastic wave simulator (`CGFD2D-elastic`).
+Single-core CPU Python + C++ refactoring of the 2D curvilinear-grid
+first-order finite-difference wave simulator (`CGFD2D-elastic`).
 
 - Python package: `cgfd2d` (configuration, file I/O, orchestration, output).
 - pybind11 C++ extension: `cgfd2d_cpu` (grid/metric, media discretization,
   source setup, DRP/MacCormack RK4 solver, CFSPML/ABLEXP/free-surface
   boundaries, receiver/line/snapshot sampling).
-- Phase 1 scope: `elastic_iso` end-to-end, compatible with existing JSON
-  configuration and NetCDF/SAC output formats.
+- Supported media (Phase 1 + Phase 2): `elastic_iso`, `acoustic_iso`,
+  `elastic_vti`, `elastic_aniso` (including TTI Bond rotation), and
+  `elastic_viscoelastic_iso` (GMB and Graves Qs), with code, NetCDF import,
+  layer `.md2lay`, and grid `.md2grd` input formats and `loc`/`har`/`ari`/
+  `tti` equivalent-medium methods where supported by the original C solver.
+- Out of scope: CUDA and MPI (single-core CPU program only).
 
 ## Build
 
@@ -35,7 +39,7 @@ python3 -m unittest discover -s tests -v
 Baseline inputs and configs are in `benchmark/`; see `benchmark/README.md`.
 The comparison tool `tests/compare_baselines.py` checks NetCDF and SAC
 outputs between a reference directory and a new run using fp32 tolerances.
-The current test suite contains 26 unit/smoke/post-processing tests.
+The current test suite contains 30 unit/smoke/post-processing tests.
 
 ## Post-processing
 
@@ -75,9 +79,19 @@ original implementation, which gives bitwise identical results on the
 verification machine; the fp32 comparison tolerance in
 `tests/compare_baselines.py` defaults to `1e-5` relative to peak amplitude.
 
+## Verification summary (Phase 2)
+
+62 additional small-grid reference cases cover `acoustic_iso`,
+`elastic_vti`, `elastic_aniso`/TTI, `elastic_viscoelastic_iso` (GMB and
+Graves Qs), all supported layer/grid media formats, and `loc`/`har`/`ari`/
+`tti` equivalent-medium methods. Configs are in `benchmark/cases/p2_*`,
+assets in `benchmark/assets/phase2/`, and original-C reference outputs in
+`benchmark/reference_output/`. All 62 cases pass with bitwise identical
+NetCDF/SAC outputs (all `max_abs/max|ref|` and `rel_L2` errors are 0.0);
+see `benchmark/COMPARISON.md` and `REFACTOR_PLAN.md` §7/§9.
+
 ## Status
 
-Implemented Phase 1 (`elastic_iso`). Not yet implemented (Phase 2): other
-physics (`acoustic_iso`, `elastic_vti`, `elastic_aniso`, viscoelastic),
-`har`/`ari` equivalent-medium methods,
-MPI, and the future CUDA repository.
+Task 1 (CPU refactor) media implementation complete. Follow-up Tasks 2/3
+(GPU setup Python migration and GPU refactor) are recorded in
+`REFACTOR_PLAN.md` §8 and have not been started.

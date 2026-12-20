@@ -9,6 +9,7 @@ ext_modules = [
             "src_cpp/fd_operators.cpp",
             "src_cpp/grid.cpp",
             "src_cpp/medium.cpp",
+            "src_cpp/media_discretize.cpp",
             "src_cpp/source.cpp",
             "src_cpp/boundary.cpp",
             "src_cpp/solver.cpp",

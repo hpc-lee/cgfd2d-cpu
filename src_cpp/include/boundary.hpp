@@ -35,7 +35,8 @@ struct PmlSide {
   size_t aux_siz_iz = 0;
   size_t aux_siz_icmp = 0;
   size_t aux_siz_ilevel = 0;
-  std::vector<float> aux_var; // 4 levels, 5 components
+  int aux_ncmp = NCMP;
+  std::vector<float> aux_var; // 4 levels, aux_ncmp components
   size_t aux_pos[5] = {0, 0, 0, 0, 0};
   int pre_lvl = 0;
   int end_lvl = 3;
@@ -70,8 +71,10 @@ struct Boundary {
   std::vector<float> ablexp_Ex;
   std::vector<float> ablexp_Ez;
   std::vector<float> vecVx2Vz;
+  std::vector<float> vecA;
 
-  void init(const Grid& gd, const BoundaryConfig& cfg, float dt);
+  void init(const Grid& gd, const BoundaryConfig& cfg, float dt,
+            int aux_ncmp = NCMP);
   void calc_free_matrix(const Grid& gd, const Medium& md);
   void apply_ablexp(float* w_end, int ncmp, size_t siz_icmp);
 };

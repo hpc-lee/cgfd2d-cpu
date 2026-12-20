@@ -157,16 +157,23 @@ def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(med_raw, dict):
         med_raw = {}
     media_type = str(med_raw.get("type", ""))
-    if media_type != "elastic_iso":
-        raise NotImplementedError(
-            f"media type '{media_type}' is not supported in Phase 1 "
-            "(only elastic_iso)"
-        )
+    medium_kinds = {
+        "acoustic_iso": 1,
+        "elastic_iso": 2,
+        "elastic_vti": 3,
+        "elastic_aniso": 4,
+        "elastic_viscoelastic_iso": 5,
+        "viscoelastic_iso": 5,
+    }
+    if media_type not in medium_kinds:
+        raise ValueError(f"Unknown medium type: {media_type}")
+    medium_kind = medium_kinds[media_type]
     input_way = str(med_raw.get("input_way", ""))
     if input_way not in ("code", "import", "infile_layer", "infile_grid"):
         raise ValueError(f"Unknown medium input_way: {input_way}")
     medium_cfg = {
         "type": media_type,
+        "kind": medium_kind,
         "input_way": input_way,
         "code": str(med_raw.get("code", "")),
         "import_dir": str(med_raw.get("import", "")),
@@ -177,9 +184,14 @@ def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
         ),
     }
     if input_way in ("infile_layer", "infile_grid"):
-        if medium_cfg["equivalent_medium_method"] != "loc":
-            raise NotImplementedError(
-                "Only equivalent_medium_method='loc' is supported in Phase 1"
+        if medium_cfg["equivalent_medium_method"] not in (
+            "loc",
+            "har",
+            "ari",
+            "tti",
+        ):
+            raise ValueError(
+                "equivalent_medium_method must be one of loc/har/ari/tti"
             )
     if input_way == "import" and not medium_cfg["import_dir"]:
         raise ValueError("medium.import directory must be specified")
@@ -187,12 +199,43 @@ def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("medium.infile_layer path must be specified")
     if input_way == "infile_grid" and not medium_cfg["infile_grid"]:
         raise ValueError("medium.infile_grid path must be specified")
-
-    visco_cfg = raw.get("visco_config")
-    if isinstance(visco_cfg, dict) and visco_cfg.get("visco_type"):
-        raise NotImplementedError(
-            "viscoelastic medium is not supported in Phase 1"
+    if medium_kind == 4 and size_of_time_step < 0.0:
+        raise ValueError(
+            "ERROR: have not implemented dt estimation for anisotropic media"
         )
+
+    visco_kind = 0
+    visco_cfg_raw = raw.get("visco_config", {})
+    if not isinstance(visco_cfg_raw, dict):
+        visco_cfg_raw = {}
+    visco_type = str(
+        visco_cfg_raw.get("visco_type", visco_cfg_raw.get("type", ""))
+    )
+    if visco_type:
+        if visco_type == "graves_Qs":
+            visco_kind = 1
+        elif visco_type == "gmb":
+            visco_kind = 2
+        else:
+            raise ValueError(f"Unknown visco_type: {visco_type}")
+    if medium_kind == 5 and visco_kind == 0:
+        raise ValueError(
+            "visco_config.visco_type must be specified for viscoelastic medium"
+        )
+    visco_cfg = {
+        "type": visco_type,
+        "kind": visco_kind,
+        "Qs_freq": float(_f32(visco_cfg_raw.get("Qs_freq", 0.0))),
+        "number_of_maxwell": int(
+            visco_cfg_raw.get("number_of_maxwell", 0)
+        ),
+        "refer_freq": float(_f32(visco_cfg_raw.get("refer_freq", 0.0))),
+        "min_freq": float(_f32(visco_cfg_raw.get("min_freq", 0.0))),
+        "max_freq": float(_f32(visco_cfg_raw.get("max_freq", 0.0))),
+    }
+    medium_cfg["visco_kind"] = visco_kind
+    medium_cfg["nmaxwell"] = visco_cfg["number_of_maxwell"]
+    medium_cfg["visco"] = visco_cfg
 
     is_export_media = int(raw.get("is_export_media", 1))
     media_export_dir = str(raw.get("media_export_dir", ""))
@@ -259,6 +302,7 @@ def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
         "metric": metric_cfg,
         "is_export_metric": is_export_metric,
         "medium": medium_cfg,
+        "visco_config": visco_cfg,
         "is_export_media": is_export_media,
         "media_export_dir": media_export_dir,
         "source_file": source_file,
