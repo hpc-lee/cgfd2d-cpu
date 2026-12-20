@@ -49,5 +49,16 @@ python tests/compare_baselines.py \
     --rtol 1e-5
 ```
 
-All 9 cases have been verified to match the original C outputs bitwise for
-all NetCDF files and SAC headers/traces on the verification machine.
+To run all 9 cases and regenerate the comparison report in one command:
+
+```bash
+python tests/compare_baselines.py --all \
+    --ref-root /data/lihl/code/CGFD2D-elastic/benchmark/output \
+    --new-root benchmark/output \
+    --report benchmark/COMPARISON.md
+```
+
+The per-case, per-component `max_abs/max|ref|` and relative L2 errors are
+documented in `benchmark/COMPARISON.md`. All 9 cases pass with target
+<= 5e-5 / upper limit <= 1e-4 (all components are bitwise identical to the
+original C outputs on the verification machine).
