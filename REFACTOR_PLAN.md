@@ -516,3 +516,150 @@ Source: `/data/lihl/code/CGFD2D_三阶段任务计划.md` (recorded 2026-12-20).
   refactoring plan, then implement.
 - Acceptance: compare against the GPU baselines from Task 2 and the CPU
   baselines from Task 1 under the unified error criteria.
+
+## 9. Task-1 Phase-2 Feature Inventory (from original `CGFD2D-elastic/src`)
+
+This checklist is derived from the actual source under
+`/data/lihl/code/CGFD2D-elastic/src` and is the implementation/acceptance
+list for all remaining medium types and features. No CUDA or MPI is in scope;
+the program remains a single-core CPU solver. All tests/runs/timings are
+executed serially (one at a time).
+
+### 9.1 Solver medium types (`par_t.c` / `main_curv_col_2d.c` / `wav_t.c`)
+
+| Solver `medium.type` | C constant | Wavefield components (`wav_t`) | Solver file |
+|---|---|---|---|
+| `acoustic_iso` | `CONST_MEDIUM_ACOUSTIC_ISO=1` | 3: `Vx, Vz, P` (P stored at `Txx_pos`) | `sv_curv_col_ac_iso.c` |
+| `elastic_iso` | `CONST_MEDIUM_ELASTIC_ISO=2` | 5: `Vx, Vz, Txx, Tzz, Txz` | `sv_curv_col_el_iso.c` |
+| `elastic_vti` | `CONST_MEDIUM_ELASTIC_VTI=3` | 5 | `sv_curv_col_el_vti.c` |
+| `elastic_aniso` | `CONST_MEDIUM_ELASTIC_ANISO=4` | 5 | `sv_curv_col_el_aniso.c` |
+| `elastic_viscoelastic_iso` (GMB / Graves Qs) | `CONST_MEDIUM_VISCOELASTIC_ISO=5` | GMB: `5+3*nmaxwell` (`Vx,Vz,Txx,Tzz,Txz,Jxx1,Jzz1,Jxz1,...`); Graves: 5 | `sv_curv_col_vis_iso.c` (+ `sv_curv_col_el_iso.c`, `sv_curv_graves_Qs` in `sv_curv_col_el.c`) |
+
+Config parsing notes found in original C:
+- `par_t.c` currently maps only the four strings `acoustic_iso`, `elastic_iso`,
+  `elastic_vti`, `elastic_aniso`; `visco_config` maps `visco_type`
+  (`graves_Qs`, `gmb`), `Qs_freq`, `number_of_maxwell`, `max_freq`,
+  `min_freq`, `refer_freq`. The old example uses `type` instead of
+  `visco_type` (support both).
+- The current HEAD viscoelastic commit is marked "add 2d viscoelastic, not
+  finish": `md_init` for `CONST_MEDIUM_VISCOELASTIC_ISO` leaves Graves
+  `lambda/mu` pointers unset, and `par_t` has no media-type string for it;
+  the older commit before `6135a4f` had complete `lambda/mu/Qs` layout and
+  applied `sv_curv_graves_Qs` at the final RK stage. The refactor will
+  complete this wiring consistently and will document the minimal reference
+  enablement used to generate C reference cases.
+- GMB driver/coefficient code exists in HEAD: `md_vis_GMB_cal_Y`,
+  `md_visco_LS`, `md_visco_LS_mat_inv`, `sv_curv_col_vis_iso_onestage`,
+  `sv_curv_col_vis_iso_atten`, `sv_curv_col_vis_iso_dvh2dvz`,
+  `sv_curv_col_vis_iso_free` (empty no-op).
+- Acoustic snapshot output uses variable `Tii` (pressure) instead of
+  `Txx/Tzz/Txz`; acoustic SAC components are `Vx,Vz,P`; no strain output.
+- Elastic-isotropic strain output (`Exx,Ezz,Exz`) is only produced when
+  `medium_type == CONST_MEDIUM_ELASTIC_ISO` (not VTI/aniso/visco).
+
+### 9.2 Media input ways and formats
+
+`main_curv_col_2d.c` dispatch:
+- `code`: acoustic_iso, elastic_iso, elastic_vti, elastic_aniso,
+  viscoelastic_iso (GMB via `md_gen_test_vis_iso`, Graves via
+  `md_gen_test_Qs`).
+- `import`: `media_px0_pz0.nc`; variable names follow `md_init`:
+  - acoustic_iso: `rho, kappa`
+  - elastic_iso: `rho, lambda, mu`
+  - elastic_vti: `rho, c11, c13, c33, c55`
+  - elastic_aniso: `rho, c11, c13, c15, c33, c35, c55`
+  - visco GMB: `rho, lambda, mu, Qp, Qs, Ylam1, Ymu1, ...`
+  - visco Graves: `rho, Qs` in current C (needs completion to include
+    `lambda, mu`; background elastic iso properties).
+- `infile_layer` (`.md2lay`): original `main` dispatches only
+  `elastic_iso`, `elastic_vti`, `elastic_aniso`, `acoustic_iso`
+  (no visco layer parser exists in original C).
+- `infile_grid` (`.md2grd`): same four media types.
+- `main` always passes `MEDIA_USE_CURV (=GRID_CURV=3)` to layer/grid
+  discretization, even for Cartesian computational grids.
+
+Layer file formats (`media_read_file.cpp::read_interface_file`), header
+`media_type`, `NI`; per interface `npoint`, then rows in increasing `x`:
+- `acoustic_isotropic`: `xloc elev rho rho_grad rho_pow vp vp_grad vp_pow`
+  -> `kappa = vp*vp*rho`.
+- `elastic_isotropic`: `xloc elev rho.. vp.. vs..` (11 values)
+  -> `mu = vs*vs*rho`, `lambda = vp*vp*rho - 2*mu`.
+- `elastic_vti_prem`: `xloc elev rho.. vph.. vpv.. vsv.. eta..` (17)
+  -> `c11=vph^2*rho`, `c33=vpv^2*rho`, `c55=vsv^2*rho`,
+  `c13=eta*(c11-2*c55)`.
+- `elastic_vti_thomsen`: `rho.. vp0.. vs0.. epsilon.. delta..` (17)
+  -> `c33=vp0^2*rho`, `c55=vs0^2*rho`, `c11=2*epsilon*c33+c33`,
+  `c13=sqrt(2*delta*c33*(c33-c55)+(c33-c55)^2)-c55`.
+- `elastic_vti_cij`: `rho.. c11.. c33.. c55.. c13..` (17) direct.
+- `elastic_tti_thomsen`: `rho.. vp0.. vs0.. epsilon.. delta.. dip..` (20)
+  -> Thomsen cijs then `BondTransform2d(..., dip*(PI/180))`.
+- `elastic_tti_bond`: `rho.. c11.. c33.. c55.. c13.. dip..` (20)
+  -> `BondTransform2d`.
+- `elastic_aniso_cij`: `rho.. c11.. c13.. c15.. c33.. c35.. c55..` (23)
+  direct.
+- `one_component` exists in reader (`ONE_COMPONENT=0`) but no solver media
+  type uses it; kept only if needed by internal utilities.
+
+Grid file formats (`media_read_file.cpp::read_grid_file`), header
+`media_type`, `NL`, `NGz[0..NL-1]` (sum `NI`), `NX MINX DX`, then
+`NI * NX` rows; reader extracts `[Xmin,Xmax]` window using
+`ix0=(Xmin-MINX)/DX`, `ix1=ceil((Xmax-MINX)/DX)`, `nx=ix1-ix0+1`,
+`new MINX=ix0*DX+MINX`:
+- `acoustic_isotropic`: `elev rho vp` (3)
+- `elastic_isotropic`: `elev rho vp vs` (4)
+- `elastic_vti_prem`: `elev rho vph vpv vsv eta` (6)
+- `elastic_vti_thomsen`: `elev rho vp0 vs0 epsilon delta` (6)
+- `elastic_vti_cij`: `elev rho c11 c33 c55 c13` (6)
+- `elastic_tti_thomsen`: `elev rho vp0 vs0 epsilon delta dip` (7)
+- `elastic_tti_bond`: `elev rho c11 c33 c55 c13 dip` (7)
+- `elastic_aniso_cij`: `elev rho c11 c13 c15 c33 c35 c55` (8)
+- `one_component`: `elev var` (2)
+Adjacent layer boundary elevations are checked for exact equality.
+
+### 9.3 Equivalent-medium methods (`har` / `ari` / `tti`)
+
+- `loc`: point-local linear interpolation in x + power-law depth variation
+  (`value = base + pow(elevation-z, pow)*grad`), with interface-boundary
+  averaging when `|dz| < FLT_EPSILON` (elastic/valid media).
+- `har`: volume harmonic averaging on the half-grid sub-mesh (`NG=8`,
+  `9x9=81` sub-points), skipping sub-points on interfaces; implementation
+  in `parametrization_{layer,grid}_<media>_har`:
+  - acoustic: arithmetic mean `rho`, harmonic mean `kappa=vp^2*rho`;
+  - elastic_iso: arithmetic `rho`, harmonic `(lambda+mu)` and `mu` ->
+    `lambda = har_kappa - har_mu`;
+  - vti: harmonic each of `c11,c13,c33,c55`, arithmetic `rho`;
+  - aniso: harmonic each of `c11,c13,c15,c33,c35,c55` (including possibly
+    zero `c15/c35` for polarization; see original code), arithmetic `rho`.
+- `ari`: same sub-mesh volume arithmetic averaging of all parameters.
+- `tti` equivalent method:
+  - available in `media_{layer,grid}2model_el_aniso` for isotropic input
+    (iso -> tilted TTI via `parametrization_*_el_iso_tti`) and VTI input
+    (vti -> tilted TTI via `parametrization_*_el_vti_tti`);
+  - only applies where half-grid cell contains exactly 2 materials; finds
+    interface intersections (via `getInterfaceIntersection_*`), computes
+    interface dip, averages isotropic/VTI parameters over sub-mesh, then
+    applies 2D Bond transform `BondTransform2d`;
+  - for direct anisotropic input formats the `tti` method is a TODO no-op
+    in original C; grid `el_aniso` VTI branch calls `el_iso_tti` in
+    original C (source quirk to replicate or resolve as documented).
+- Grid equivalent methods have early return using `loc` when `NL < 2`
+  (no layer interface to average).
+
+### 9.4 Implementation & acceptance order
+
+1. Solver generalization + output/SAC/snapshot handling for variable
+   `ncmp`/names and acoustic variable names.
+2. `acoustic_iso`: solver, code/import/layer/grid formats, loc/har/ari.
+3. `elastic_vti`: solver, code/import/layer/grid (PREM/Thomsen/CIJ),
+   loc/har/ari.
+4. `elastic_aniso`: solver, code/import/layer/grid (iso/vti/tti/aniso
+   formats), loc/har/ari/tti.
+5. `elastic_viscoelastic_iso`: GMB (Qp/Qs/Ylam/Ymu coefficient fitting,
+   memory variables, attenuation in RHS, free surface matrix) and Graves Qs
+   (attenuation at step end, background elastic iso), code/import input.
+6. For each medium: generate reference case with original C solver in
+   `CGFD2D-elastic`, add config + reference outputs under
+   `cgfd2d-cpu/benchmark/`, run refactored solver serially, compare with
+   the unified FP32 error criteria, update `benchmark/COMPARISON.md`
+   (per-medium sections), update this Modification Log, and keep all unit
+   tests passing.
