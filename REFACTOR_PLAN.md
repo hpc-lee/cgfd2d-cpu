@@ -454,3 +454,65 @@ Reference implementation: `src/forward/bdry_t.c`,
 | 2026-12-20 | M5 Baselines & Tests | Added all 9 baseline fixtures/configs under `benchmark/` and `example/grid_import`, comparison tool `tests/compare_baselines.py`, 21 unit/smoke tests; updated README | All 9 baselines: NetCDF values/attrs/dims and all 228 SAC headers/traces per case bitwise identical to original C outputs (`/tmp/cgtest_*` vs `CGFD2D-elastic/benchmark/output/*`); `python3 -m unittest discover -s tests -v`: 21 tests OK |
 | 2026-12-20 | Acceptance Report | Extended `tests/compare_baselines.py` with relative L2 error and `--all` batch mode; reran all 9 cases into `benchmark/output/<case>/`; generated `benchmark/COMPARISON.md` | 9/9 cases PASS; all 26 components/case have `max_abs/max|ref| = 0` and `rel_L2 = 0` (target <= 5e-5, limit <= 1e-4); structural checks (dims/vars/attrs/file sets/SAC headers) PASS |
 | 2026-12-20 | M6 Post-processing | Added `cgfd2d/post` package: `netcdf_io` gather helpers, `draw_grid_coord`, `draw_media`, `draw_metric`, `draw_snap`, `draw_seismo_recv`, `draw_seismo_line`; added `sac.read_sac`; added `tests/test_post.py` | All 26 tests pass; plotting helpers generate PNG/GIF/MAT outputs on smoke case |
+| 2026-12-20 | Performance Diagnosis & Fix | Diagnosed 2.45x slowdown vs original C on b01 (refactored 94.03 s wall / 101.34 s user vs C 38.33 s wall / 38.20 s user, idle serial runs). No perf tool available; used `-fopt-info-vec-all`, objdump, and source inspection. Root cause: inner RHS loop (`RunContext::onestage`, ~1.03e9 point-stages) was scalar in C++ while the original C loop was SSE 4-wide vectorized. Two blockers: (1) `lam2mu = lam_l + 2.0 * mu_l` used a double literal, making GCC reject vectorization (`unsupported data-type double`); (2) after changing to `2.0f`, alias run-time versioning exceeded GCC's limit (`vect-max-version-for-alias-checks`). Fix: use `2.0f * mu_l` (bitwise identical arithmetic) and add `#pragma GCC ivdep` to the independent inner i loop. GCC now vectorizes with 16-byte vectors. Re-timed idle b01: 38.86 s wall (1.01x C); all 9 baselines rerun serially and `benchmark/COMPARISON.md` regenerated: 9/9 PASS, all metrics 0.0. Also set BLAS thread env vars to 1 in `cgfd2d/__init__.py` (numpy import otherwise spawns 64 idle OpenBLAS threads, explaining >100% CPU accounting). | b01 wall 38.86 s vs 38.33 s C; 9/9 baselines PASS with exact 0 error; 26 tests OK |
+
+
+
+## 8. Follow-up Three-Stage Task Plan (Recorded; Only Task 1 Active Now)
+
+Source: `/data/lihl/code/CGFD2D_三阶段任务计划.md` (recorded 2026-12-20).
+
+### Global rules for all three tasks
+
+- Full FP32 single precision throughout.
+- Error metrics: `max_abs / max|ref|` and relative L2 `||err||_2 / ||ref||_2`;
+  target `<= 5e-5`, acceptance upper limit `<= 1e-4`; anything above `1e-4`
+  fails and must be reported with case/component/error/cause without relaxing
+  the threshold.
+- Strict serial execution: every run (benchmarks, tests, timing, diagnostics)
+  must run one at a time, no `&`/`wait`/`xargs -P`/multiprocessing/threads;
+  performance timing must be measured serially with the machine idle.
+- Task 1 is a single-core CPU program: no CUDA and no MPI.
+- After each stage is complete and verified, commit and push to the
+  corresponding remote repository.
+- Do not stop for confirmation; proceed in order Task 1 -> Task 2 -> Task 3.
+
+### Task 1 (current, in progress): CPU refactor
+
+- Repository: `/data/lihl/code/cgfd2d-cpu` (remote `hpc-lee/cgfd2d-cpu`)
+- Reference C code/outputs: `/data/lihl/code/CGFD2D-elastic`.
+- Content:
+  1. `elastic_iso`: completed; b01-b09 match C bitwise.
+  2. All remaining medium types/features: `acoustic_iso`, `elastic_vti`,
+     `elastic_aniso` (including TTI), `elastic_viscoelastic_iso`
+     (GMB / Graves Qs), all corresponding layer/grid media input formats,
+     and `har`/`ari` equivalent-medium methods. Feature list follows the
+     actual capabilities of the original C source.
+  3. Performance diagnosis and fix (completed in this stage; see log above).
+- Acceptance: generate reference cases for each medium with the original C
+  solver and compare the refactored result against them using the global
+  FP32 error criteria.
+
+### Task 2 (future, not started): GPU setup scripts to Python + GPU baselines
+
+- Repository: `/data/lihl/code/gpu-CGFD2D-elastic`
+  (remote `hpc-lee/gpu-CGFD2D-elastic`; currently 49 `.m` scripts,
+  23 `.cu/.cuh`, 6 `.c/.cpp`).
+- Convert all MATLAB scripts to Python scripts; do not modify the CUDA
+  solver code (refer to `CGFD2D-elastic` commit `c1924a2`
+  "Migrate MATLAB scripts to Python").
+- Run the same benchmark cases b01-b09 on the GPU and store outputs as the
+  GPU baseline under that repository's `benchmark/`.
+- Acceptance: Python scripts cover all original MATLAB functionality; all
+  9 GPU baseline cases run and are compared with CPU baselines under the
+  unified error criteria (GPU/CPU arithmetic order may differ, so bitwise
+  equality is not required; use the 5e-5 / 1e-4 thresholds).
+
+### Task 3 (future, not started): GPU version refactor
+
+- Repository: `/data/lihl/code/cgfd2d-cuda`
+  (remote `hpc-lee/cgfd2d-cuda`, currently empty).
+- Refactor the GPU version in the same way as `cgfd2d-cpu`: first write the
+  refactoring plan, then implement.
+- Acceptance: compare against the GPU baselines from Task 2 and the CPU
+  baselines from Task 1 under the unified error criteria.

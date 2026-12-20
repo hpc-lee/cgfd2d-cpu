@@ -219,7 +219,7 @@ void RunContext::rhs_vlow_z2(float* Vx, float* Vz, float* hTxx, float* hTzz,
       float lam_l = lam[iptr];
       float mu_l = mu[iptr];
       float slw_l = slw[iptr];
-      float lam2mu = lam_l + 2.0 * mu_l;
+      float lam2mu = lam_l + 2.0f * mu_l;
 
       float DxVx = fd_shift(Vx, static_cast<long>(iptr), fdx_len, lfdx_shift,
                             lfdx_coef);
@@ -315,7 +315,7 @@ void RunContext::rhs_cfspml(float* Vx, float* Vz, float* Txx, float* Tzz,
             float lam_l = lam[iptr];
             float mu_l = mu[iptr];
             float slw_l = slw[iptr];
-            float lam2mu = lam_l + 2.0 * mu_l;
+            float lam2mu = lam_l + 2.0f * mu_l;
 
             float DxVx = fd_shift(Vx, static_cast<long>(iptr), fdx_len,
                                   lfdx_shift, lfdx_coef);
@@ -394,7 +394,7 @@ void RunContext::rhs_cfspml(float* Vx, float* Vz, float* Txx, float* Tzz,
             float lam_l = lam[iptr];
             float mu_l = mu[iptr];
             float slw_l = slw[iptr];
-            float lam2mu = lam_l + 2.0 * mu_l;
+            float lam2mu = lam_l + 2.0f * mu_l;
 
             float DzVx = fd_shift(Vx, static_cast<long>(iptr), fdz_len,
                                   lfdz_shift, lfdz_coef);
@@ -528,6 +528,7 @@ void RunContext::onestage(float* w_cur, const FdOp& fdx_inn,
   for (int k = nk1; k <= nk2; k++) {
     size_t iptr_k = static_cast<size_t>(k) * siz_iz;
     size_t iptr = iptr_k + static_cast<size_t>(ni1);
+#pragma GCC ivdep
     for (int i = ni1; i <= ni2; i++) {
       const float* Vx_ptr = Vx + iptr;
       const float* Vz_ptr = Vz + iptr;
@@ -554,7 +555,7 @@ void RunContext::onestage(float* w_cur, const FdOp& fdx_inn,
       float lam_l = lam_r[iptr];
       float mu_l = mu_r[iptr];
       float slw_l = slw_r[iptr];
-      float lam2mu = lam_l + 2.0 * mu_l;
+      float lam2mu = lam_l + 2.0f * mu_l;
 
       hVx[iptr] = slw_l * (xix * DxTxx + xiz * DxTxz + ztx * DzTxx +
                            ztz * DzTxz);
@@ -1045,9 +1046,9 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
               float lam_l = ctx.lam[iptr];
               float mu_l = ctx.mu[iptr];
               float E1 = (lam_l + mu_l) /
-                         (mu_l * (3.0 * lam_l + 2.0 * mu_l));
+                         (mu_l * (3.0 * lam_l + 2.0f * mu_l));
               float E2 = -lam_l /
-                         (2.0 * mu_l * (3.0 * lam_l + 2.0 * mu_l));
+                         (2.0 * mu_l * (3.0 * lam_l + 2.0f * mu_l));
               float E3 = 1.0 / mu_l;
               float E0 = E2 * (Txx_p[iptr] + Tzz_p[iptr]);
               dst_exx[idx] = E0 - (E2 - E1) * Txx_p[iptr];
