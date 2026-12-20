@@ -93,7 +93,16 @@ cgfd2d-cpu/
 │   ├── source_io.py         # .src parser (analytic/discrete STF)
 │   ├── solver.py            # orchestration, time-step logic, SAC output
 │   ├── io_netcdf.py         # NetCDF coord/metric/media/snapshot I/O
-│   └── sac.py               # SAC writer compatible with sacLib.c
+│   ├── sac.py               # SAC writer/reader compatible with sacLib.c
+│   └── post/
+│       ├── __init__.py
+│       ├── netcdf_io.py     # gather_coord/media/metric/snap
+│       ├── draw_grid_coord.py
+│       ├── draw_media.py
+│       ├── draw_metric.py
+│       ├── draw_snap.py
+│       ├── draw_seismo_recv.py
+│       └── draw_seismo_line.py
 ├── src_cpp/
 │   ├── include/
 │   │   ├── constants.hpp
@@ -117,6 +126,7 @@ cgfd2d-cpu/
 │   ├── test_sac.py
 │   ├── test_grid_medium.py
 │   ├── test_solver_smoke.py
+│   ├── test_post.py
 │   └── compare_baselines.py
 ├── benchmark/
 │   ├── README.md
@@ -443,3 +453,4 @@ Reference implementation: `src/forward/bdry_t.c`,
 | 2026-12-20 | M4 Boundaries & Solver | Added DRP/MacCormack FD tables, RK4 driver, free-surface `timg`/`vlow`, CFSPML (incl. free-surface correction), ABLEXP, receiver/line/snapshot sampling, strain conversion | b01 and smoke tests pass; all outputs bitwise identical to C reference |
 | 2026-12-20 | M5 Baselines & Tests | Added all 9 baseline fixtures/configs under `benchmark/` and `example/grid_import`, comparison tool `tests/compare_baselines.py`, 21 unit/smoke tests; updated README | All 9 baselines: NetCDF values/attrs/dims and all 228 SAC headers/traces per case bitwise identical to original C outputs (`/tmp/cgtest_*` vs `CGFD2D-elastic/benchmark/output/*`); `python3 -m unittest discover -s tests -v`: 21 tests OK |
 | 2026-12-20 | Acceptance Report | Extended `tests/compare_baselines.py` with relative L2 error and `--all` batch mode; reran all 9 cases into `benchmark/output/<case>/`; generated `benchmark/COMPARISON.md` | 9/9 cases PASS; all 26 components/case have `max_abs/max|ref| = 0` and `rel_L2 = 0` (target <= 5e-5, limit <= 1e-4); structural checks (dims/vars/attrs/file sets/SAC headers) PASS |
+| 2026-12-20 | M6 Post-processing | Added `cgfd2d/post` package: `netcdf_io` gather helpers, `draw_grid_coord`, `draw_media`, `draw_metric`, `draw_snap`, `draw_seismo_recv`, `draw_seismo_line`; added `sac.read_sac`; added `tests/test_post.py` | All 26 tests pass; plotting helpers generate PNG/GIF/MAT outputs on smoke case |

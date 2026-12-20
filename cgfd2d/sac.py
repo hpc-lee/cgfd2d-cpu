@@ -85,3 +85,99 @@ def write_sac(path: str, trace: np.ndarray, delta: float, stla: float,
     with open(path, "wb") as f:
         f.write(header)
         f.write(data.tobytes())
+
+
+# ---------------------------------------------------------------------------
+# Minimal SAC reader for post-processing (little-endian, same layout as above)
+# ---------------------------------------------------------------------------
+_FLOAT_FIELDS = {
+    1: "DELTA", 2: "DEPMIN", 3: "DEPMAX", 4: "SCALE", 5: "ODELTA",
+    6: "B", 7: "E", 8: "O", 9: "A",
+    11: "T0", 12: "T1", 13: "T2", 14: "T3", 15: "T4",
+    16: "T5", 17: "T6", 18: "T7", 19: "T8", 20: "T9", 21: "F",
+    22: "RESP0", 23: "RESP1", 24: "RESP2", 25: "RESP3", 26: "RESP4",
+    27: "RESP5", 28: "RESP6", 29: "RESP7", 30: "RESP8", 31: "RESP9",
+    32: "STLA", 33: "STLO", 34: "STEL", 35: "STDP",
+    36: "EVLA", 37: "EVLO", 38: "EVEL", 39: "EVDP", 40: "MAG",
+    41: "USER0", 42: "USER1", 43: "USER2", 44: "USER3", 45: "USER4",
+    46: "USER5", 47: "USER6", 48: "USER7", 49: "USER8", 50: "USER9",
+    51: "DIST", 52: "AZ", 53: "BAZ", 54: "GCARC",
+    57: "DEPMEN", 58: "CMPAZ", 59: "CMPINC",
+    60: "XMINIMUM", 61: "XMAXIMUM", 62: "YMINIMUM", 63: "YMAXIMUM",
+}
+_INT_FIELDS = {
+    71: "NZYEAR", 72: "NZJDAY", 73: "NZHOUR", 74: "NZMIN",
+    75: "NZSEC", 76: "NZMSEC", 77: "NVHDR", 78: "NORID", 79: "NEVID",
+    80: "NPTS", 82: "NWFID", 83: "NXSIZE", 84: "NYSIZE",
+    86: "IFTYPE", 87: "IDEP", 88: "IZTYPE",
+    90: "IINST", 91: "ISTREG", 92: "IEVREG", 93: "IEVTYP", 94: "IQUAL",
+    95: "ISYNTH", 96: "IMAGTYP", 97: "IMAGSRC",
+    106: "LEVEN", 107: "LPSPOL", 108: "LOVROK", 109: "LCALDA",
+}
+_CHAR_FIELDS = {
+    "KSTNM": (0, 8), "KEVNM": (8, 16), "KHOLE": (24, 8), "KO": (32, 8),
+    "KA": (40, 8), "KT0": (48, 8), "KT1": (56, 8), "KT2": (64, 8),
+    "KT3": (72, 8), "KT4": (80, 8), "KT5": (88, 8), "KT6": (96, 8),
+    "KT7": (104, 8), "KT8": (112, 8), "KT9": (120, 8), "KF": (128, 8),
+    "KUSER0": (136, 8), "KUSER1": (144, 8), "KUSER2": (152, 8),
+    "KCMPNM": (160, 8), "KNETWK": (168, 8), "KDATRD": (176, 8),
+    "KINST": (184, 8),
+}
+_FLOAT_INDEX = {v: k - 1 for k, v in _FLOAT_FIELDS.items()}
+_INT_INDEX = {v: k - 71 for k, v in _INT_FIELDS.items()}
+
+
+class SacTrace:
+    """In-memory SAC file (header + float32 data)."""
+
+    def __init__(self, floats, ints, chars, data):
+        self.floats = floats
+        self.ints = ints
+        self.chars = chars
+        self.data = data
+
+    @property
+    def t(self):
+        if int(self.ints[_INT_INDEX["LEVEN"]]) == 0:
+            raise ValueError("LEVEN must = 1; SAC file not evenly spaced")
+        npts = int(self.ints[_INT_INDEX["NPTS"]])
+        b = float(self.floats[_FLOAT_INDEX["B"]])
+        e = float(self.floats[_FLOAT_INDEX["E"]])
+        return np.linspace(b, e, npts)
+
+    @property
+    def delta(self) -> float:
+        return float(self.floats[_FLOAT_INDEX["DELTA"]])
+
+    def get(self, name: str):
+        key = name.upper().strip()
+        if key in _FLOAT_INDEX:
+            return float(self.floats[_FLOAT_INDEX[key]])
+        if key in _INT_INDEX:
+            return int(self.ints[_INT_INDEX[key]])
+        if key in _CHAR_FIELDS:
+            off, length = _CHAR_FIELDS[key]
+            return self.chars[off:off + length].tobytes().decode(
+                "latin-1").rstrip("\x00")
+        raise KeyError(f"unknown SAC header field: {name}")
+
+
+def read_sac(path: str) -> SacTrace:
+    """Read a little-endian SAC file written by sacLib-compatible writer."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    if len(raw) < _SAC_HEADER_BYTES:
+        raise ValueError(f"read_sac: file {path} is too short for a SAC header")
+    floats = np.frombuffer(raw[:280], dtype="<f4").copy()
+    ints = np.frombuffer(raw[280:440], dtype="<i4").copy()
+    chars = np.frombuffer(raw[440:632], dtype=np.uint8).copy()
+    data = np.frombuffer(raw[632:], dtype="<f4").copy()
+    trace = SacTrace(floats, ints, chars, data)
+    nvhdr = trace.get("NVHDR")
+    if nvhdr != 6:
+        raise ValueError(
+            f"read_sac: NVHDR={nvhdr}, expected 6 (little-endian v6) for {path}"
+        )
+    if trace.get("LEVEN") == 0:
+        raise ValueError("LEVEN must = 1; SAC file not evenly spaced")
+    return trace

@@ -35,6 +35,28 @@ python3 -m unittest discover -s tests -v
 Baseline inputs and configs are in `benchmark/`; see `benchmark/README.md`.
 The comparison tool `tests/compare_baselines.py` checks NetCDF and SAC
 outputs between a reference directory and a new run using fp32 tolerances.
+The current test suite contains 26 unit/smoke/post-processing tests.
+
+## Post-processing
+
+`cgfd2d.post` provides ported plotting helpers compatible with the output
+files:
+
+- `gather_coord`, `gather_media`, `gather_metric`, `gather_snap`
+- `draw_grid_coord`, `draw_media`, `draw_metric`, `draw_snap`
+- `draw_seismo_recv`, `draw_seismo_line`
+- `cgfd2d.sac.read_sac` for reading station/line SAC files
+
+Example:
+
+```python
+from cgfd2d.post import draw_media, draw_snap
+draw_media("benchmark/output/b01_cart_cfspml_analytic_code",
+           varnm="Vs", flag_print=1, output_path="Vs.png")
+draw_snap("benchmark/cases/b01_cart_cfspml_analytic_code/config.json",
+          "benchmark/output/b01_cart_cfspml_analytic_code",
+          varnm="Vx", ns=1, ne=5, savegif=1, save_dir=".")
+```
 
 ## Verification summary (Phase 1)
 
@@ -58,4 +80,4 @@ verification machine; the fp32 comparison tolerance in
 Implemented Phase 1 (`elastic_iso`). Not yet implemented (Phase 2): other
 physics (`acoustic_iso`, `elastic_vti`, `elastic_aniso`, viscoelastic),
 `har`/`ari` equivalent-medium methods,
-MPI, post-processing plotting helpers, and the future CUDA repository.
+MPI, and the future CUDA repository.
