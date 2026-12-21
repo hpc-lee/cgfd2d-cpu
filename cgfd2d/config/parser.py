@@ -166,6 +166,24 @@ def parse_config(raw: Dict[str, Any]) -> SimulationConfig:
 
 
 def load_config(path: str) -> SimulationConfig:
-    with open(path, "r", encoding="utf-8") as f:
-        raw = json.load(f)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(
+            f"configuration file not found: {path}"
+        ) from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"invalid JSON in configuration file {path} "
+            f"(line {exc.lineno}, column {exc.colno}): {exc.msg}"
+        ) from exc
+    except OSError as exc:
+        raise OSError(
+            f"cannot read configuration file {path}: {exc}"
+        ) from exc
+    if not isinstance(raw, dict):
+        raise ValueError(
+            f"configuration file {path} must contain a JSON object"
+        )
     return parse_config(raw)

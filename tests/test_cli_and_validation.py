@@ -216,7 +216,10 @@ class TestCLI(unittest.TestCase):
         with contextlib.redirect_stderr(err):
             rc = cli_main(["missing.json"])
         self.assertNotEqual(rc, 0)
-        self.assertIn("error", err.getvalue())
+        text = err.getvalue()
+        self.assertIn("error", text)
+        self.assertIn("configuration file not found", text)
+        self.assertIn("missing.json", text)
 
     def test_small_run(self):
         with tempfile.TemporaryDirectory() as td:
