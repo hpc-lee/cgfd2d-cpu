@@ -6,11 +6,12 @@ from typing import Any, Dict
 
 import numpy as np
 
+from ..config.models import SourceConfig
 from ..numeric import f32
 from .text import LineReader
 
 
-def parse_source_file(path: str) -> Dict[str, Any]:
+def parse_source_file(path: str) -> SourceConfig:
     reader = LineReader(path)
     try:
         evtnm = reader.next_line()
@@ -111,18 +112,18 @@ def parse_source_file(path: str) -> Dict[str, Any]:
                         rec["m13"][it] = f32(parts[4])
             sources.append(rec)
 
-        return {
-            "evtnm": evtnm,
-            "in_num_source": in_num_source,
-            "stf_given": stf_given,
-            "stf_length": float(stf_length),
-            "stf_dt": float(stf_dt),
-            "stf_nt": stf_nt,
-            "cmp_type": cmp_type,
-            "mechanism_type": mechanism_type,
-            "is_coord": is_coord,
-            "is_depth": is_depth,
-            "sources": sources,
-        }
+        return SourceConfig(
+            evtnm=evtnm,
+            in_num_source=in_num_source,
+            stf_given=stf_given,
+            stf_length=float(stf_length),
+            stf_dt=float(stf_dt),
+            stf_nt=stf_nt,
+            cmp_type=cmp_type,
+            mechanism_type=mechanism_type,
+            is_coord=is_coord,
+            is_depth=is_depth,
+            sources=sources,
+        )
     finally:
         reader.close()

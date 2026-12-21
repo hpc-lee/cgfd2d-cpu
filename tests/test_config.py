@@ -45,18 +45,18 @@ class TestConfig(unittest.TestCase):
     def test_comment_keys_removed(self):
         raw = _minimal_raw()
         cfg = config.parse_config(raw)
-        self.assertNotIn("#time_window_length", cfg["raw"])
+        self.assertNotIn("#time_window_length", cfg.raw)
 
     def test_basic_fields_and_time(self):
         raw = _minimal_raw()
         cfg = config.parse_config(raw)
-        self.assertEqual(cfg["ni"], 51)
-        self.assertEqual(cfg["nk"], 31)
-        self.assertEqual(cfg["number_of_time_steps"], 10)
-        self.assertAlmostEqual(cfg["time_window_length"], 0.01, places=7)
-        self.assertEqual(cfg["grid"]["method"], "cartesian")
-        self.assertEqual(cfg["boundary"]["z_top"]["free_surf"], 1)
-        self.assertEqual(cfg["boundary"]["x_left"]["pml"], 1)
+        self.assertEqual(cfg.ni, 51)
+        self.assertEqual(cfg.nk, 31)
+        self.assertEqual(cfg.number_of_time_steps, 10)
+        self.assertAlmostEqual(cfg.time_window_length, 0.01, places=7)
+        self.assertEqual(cfg.grid.method, "cartesian")
+        self.assertEqual(cfg.boundary.z_top.free_surf, 1)
+        self.assertEqual(cfg.boundary.x_left.pml, 1)
 
     def test_time_from_window(self):
         raw = _minimal_raw()
@@ -64,20 +64,20 @@ class TestConfig(unittest.TestCase):
         raw["time_window_length"] = 0.1
         raw["number_of_time_steps"] = -1
         cfg = config.parse_config(raw)
-        self.assertLess(cfg["size_of_time_step"], 0.0)
-        self.assertAlmostEqual(cfg["time_window_length"], 0.1, places=7)
+        self.assertLess(cfg.size_of_time_step, 0.0)
+        self.assertAlmostEqual(cfg.time_window_length, 0.1, places=7)
 
     def test_supported_media_types(self):
         raw = _minimal_raw()
         raw["medium"]["type"] = "elastic_vti"
         cfg = config.parse_config(raw)
-        self.assertEqual(cfg["medium"]["kind"], 3)
+        self.assertEqual(cfg.medium.kind, 3)
         raw["medium"]["type"] = "elastic_aniso"
         cfg = config.parse_config(raw)
-        self.assertEqual(cfg["medium"]["kind"], 4)
+        self.assertEqual(cfg.medium.kind, 4)
         raw["medium"]["type"] = "acoustic_iso"
         cfg = config.parse_config(raw)
-        self.assertEqual(cfg["medium"]["kind"], 1)
+        self.assertEqual(cfg.medium.kind, 1)
         raw["medium"]["type"] = "elastic_viscoelastic_iso"
         raw["visco_config"] = {
             "visco_type": "gmb",
@@ -88,14 +88,14 @@ class TestConfig(unittest.TestCase):
             "max_freq": 5.0,
         }
         cfg = config.parse_config(raw)
-        self.assertEqual(cfg["medium"]["kind"], 5)
-        self.assertEqual(cfg["visco_config"]["kind"], 2)
+        self.assertEqual(cfg.medium.kind, 5)
+        self.assertEqual(cfg.visco_config.kind, 2)
         raw["visco_config"] = {
             "type": "graves_Qs",
             "Qs_freq": 1.0,
         }
         cfg = config.parse_config(raw)
-        self.assertEqual(cfg["visco_config"]["kind"], 1)
+        self.assertEqual(cfg.visco_config.kind, 1)
         raw["medium"]["type"] = "unknown_media"
         with self.assertRaises(ValueError):
             config.parse_config(raw)

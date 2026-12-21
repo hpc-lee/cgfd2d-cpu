@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 import numpy as np
 
 import cgfd2d_cpu as cpu
+
+from ..config.models import SimulationConfig
 
 CFL_ESTIMATE = 1.3
 
@@ -24,14 +26,14 @@ def _keep_three_digits(dt: float) -> np.float32:
     return np.float32(float(s))
 
 
-def resolve_time(cfg: Dict[str, Any], gd: cpu.Grid, md: cpu.Medium,
+def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium,
                  verbose: bool = True):
-    dt = np.float32(cfg["size_of_time_step"])
-    twl = np.float32(cfg["time_window_length"])
-    t0 = np.float32(cfg["time_start"])
-    nt_total = int(cfg["number_of_time_steps"]) + 1
+    dt = np.float32(cfg.size_of_time_step)
+    twl = np.float32(cfg.time_window_length)
+    t0 = np.float32(cfg.time_start)
+    nt_total = int(cfg.number_of_time_steps) + 1
 
-    if int(cfg["check_stability"]) == 1:
+    if int(cfg.check_stability) == 1:
         _log(verbose, "   estimate time step ...")
         est = md.estimate_dtmax(gd, float(np.float32(CFL_ESTIMATE)))
         dtmax = np.float32(est["dtmax"])

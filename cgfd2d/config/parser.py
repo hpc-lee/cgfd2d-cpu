@@ -1,10 +1,26 @@
-"""Configuration parsing orchestration."""
+"""Configuration parsing, validation, and typed normalization."""
 
 from __future__ import annotations
 
 import json
-from typing import Any, Dict
+import warnings
+from typing import Any, Dict, Iterable
 
+from .models import SimulationConfig
+from .schema import (
+    ABLEXP_KEYS,
+    BOUNDARY_KEYS,
+    BOUNDARY_SIDE_KEYS,
+    CARTESIAN_KEYS,
+    CFSPML_KEYS,
+    GRID_METHOD_KEYS,
+    MEDIUM_KEYS,
+    METRIC_KEYS,
+    RECEIVER_LINE_KEYS,
+    SNAPSHOT_KEYS,
+    TOP_LEVEL_KEYS,
+    VISCO_KEYS,
+)
 from .sections import (
     parse_boundary,
     parse_grid,
@@ -30,9 +46,59 @@ def remove_comment_keys(obj: Any) -> Any:
     return obj
 
 
-def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
-    """Normalize a raw JSON config dictionary into the solver format."""
+def _warn_unknown_keys(raw: Dict[str, Any]) -> None:
+    def check_keys(obj: Any, path: str, valid: Iterable[str]) -> None:
+        if not isinstance(obj, dict):
+            return
+        valid_set = set(valid)
+        for key in obj:
+            if key not in valid_set:
+                warnings.warn(
+                    f"Unknown configuration key '{path}.{key}'; valid keys: "
+                    + ", ".join(sorted(valid_set)),
+                    UserWarning,
+                    stacklevel=4,
+                )
+
+    check_keys(raw, "config", TOP_LEVEL_KEYS)
+    for side_name, key in BOUNDARY_SIDE_KEYS.items():
+        block = raw.get(key)
+        if isinstance(block, dict):
+            check_keys(block, key, BOUNDARY_KEYS)
+            for sub_name, sub_valid in (
+                ("cfspml", CFSPML_KEYS),
+                ("ablexp", ABLEXP_KEYS),
+            ):
+                sub = block.get(sub_name)
+                if isinstance(sub, dict):
+                    check_keys(sub, f"{key}.{sub_name}", sub_valid)
+    ggm = raw.get("grid_generation_method")
+    if isinstance(ggm, dict):
+        check_keys(ggm, "grid_generation_method", GRID_METHOD_KEYS)
+        cart = ggm.get("cartesian")
+        if isinstance(cart, dict):
+            check_keys(
+                cart, "grid_generation_method.cartesian", CARTESIAN_KEYS
+            )
+    metric = raw.get("metric_calculation_method")
+    if isinstance(metric, dict):
+        check_keys(metric, "metric_calculation_method", METRIC_KEYS)
+    medium = raw.get("medium")
+    if isinstance(medium, dict):
+        check_keys(medium, "medium", MEDIUM_KEYS)
+    visco = raw.get("visco_config")
+    if isinstance(visco, dict):
+        check_keys(visco, "visco_config", VISCO_KEYS)
+    for i, item in enumerate(raw.get("receiver_line", []) or []):
+        check_keys(item, f"receiver_line[{i}]", RECEIVER_LINE_KEYS)
+    for i, item in enumerate(raw.get("snapshot", []) or []):
+        check_keys(item, f"snapshot[{i}]", SNAPSHOT_KEYS)
+
+
+def parse_config(raw: Dict[str, Any]) -> SimulationConfig:
+    """Normalize and validate a raw JSON config dictionary."""
     raw = remove_comment_keys(raw)
+    _warn_unknown_keys(raw)
 
     if "number_of_total_grid_points_x" not in raw or (
         "number_of_total_grid_points_z" not in raw
@@ -42,15 +108,10 @@ def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
         )
     ni = int(raw["number_of_total_grid_points_x"])
     nk = int(raw["number_of_total_grid_points_z"])
+    if ni <= 0 or nk <= 0:
+        raise ValueError("grid dimensions must be positive")
 
-    (
-        size_of_time_step,
-        number_of_time_steps,
-        time_window_length,
-        time_start,
-        check_stability,
-    ) = parse_time(raw)
-
+    time_cfg = parse_time(raw)
     boundary = parse_boundary(raw)
     grid_cfg = parse_grid(raw)
     is_export_grid = int(raw.get("is_export_grid", 1))
@@ -59,9 +120,8 @@ def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
     metric_cfg = parse_metric(raw)
     is_export_metric = int(raw.get("is_export_metric", 1))
 
-    medium_cfg = parse_medium(raw, size_of_time_step)
-    medium_kind = medium_cfg["kind"]
-    visco_cfg = parse_visco(raw, medium_cfg, medium_kind)
+    medium_cfg = parse_medium(raw, time_cfg["size_of_time_step"])
+    visco_cfg = parse_visco(raw, medium_cfg, medium_cfg.kind)
 
     is_export_media = int(raw.get("is_export_media", 1))
     media_export_dir = str(raw.get("media_export_dir", ""))
@@ -71,45 +131,47 @@ def parse_config(raw: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("in_source_file must be specified")
 
     output_dir = str(raw.get("output_dir", ""))
+    if not output_dir:
+        raise ValueError("output_dir must be specified")
     station_file = str(raw.get("in_station_file", ""))
 
     receiver_lines = parse_receiver_lines(raw)
     snapshots = parse_snapshots(raw)
 
-    return {
-        "raw": raw,
-        "ni": ni,
-        "nk": nk,
-        "size_of_time_step": float(size_of_time_step),
-        "number_of_time_steps": number_of_time_steps,
-        "time_window_length": float(time_window_length),
-        "time_start": float(time_start),
-        "check_stability": check_stability,
-        "boundary": boundary,
-        "grid": grid_cfg,
-        "is_export_grid": is_export_grid,
-        "grid_export_dir": grid_export_dir,
-        "metric": metric_cfg,
-        "is_export_metric": is_export_metric,
-        "medium": medium_cfg,
-        "visco_config": visco_cfg,
-        "is_export_media": is_export_media,
-        "media_export_dir": media_export_dir,
-        "source_file": source_file,
-        "is_export_source": int(raw.get("is_export_source", 1)),
-        "source_export_dir": str(raw.get("source_export_dir", "")),
-        "output_dir": output_dir,
-        "station_file": station_file,
-        "receiver_lines": receiver_lines,
-        "snapshots": snapshots,
-        "check_nan_every_nummber_of_steps": int(
+    return SimulationConfig(
+        ni=ni,
+        nk=nk,
+        size_of_time_step=float(time_cfg["size_of_time_step"]),
+        number_of_time_steps=int(time_cfg["number_of_time_steps"]),
+        time_window_length=float(time_cfg["time_window_length"]),
+        time_start=float(time_cfg["time_start"]),
+        check_stability=int(time_cfg["check_stability"]),
+        boundary=boundary,
+        grid=grid_cfg,
+        is_export_grid=is_export_grid,
+        grid_export_dir=grid_export_dir,
+        metric=metric_cfg,
+        is_export_metric=is_export_metric,
+        medium=medium_cfg,
+        visco_config=visco_cfg,
+        is_export_media=is_export_media,
+        media_export_dir=media_export_dir,
+        source_file=source_file,
+        is_export_source=int(raw.get("is_export_source", 1)),
+        source_export_dir=str(raw.get("source_export_dir", "")),
+        output_dir=output_dir,
+        station_file=station_file,
+        receiver_lines=receiver_lines,
+        snapshots=snapshots,
+        check_nan_every_nummber_of_steps=int(
             raw.get("check_nan_every_nummber_of_steps", 0)
         ),
-        "output_all": int(raw.get("output_all", 0)),
-    }
+        output_all=int(raw.get("output_all", 0)),
+        raw=raw,
+    )
 
 
-def load_config(path: str) -> Dict[str, Any]:
+def load_config(path: str) -> SimulationConfig:
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
     return parse_config(raw)

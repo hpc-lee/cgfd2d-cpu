@@ -8,6 +8,7 @@ import warnings
 import cgfd2d_cpu as cpu
 
 from .. import config as config_mod
+from ..config.models import SimulationConfig, SourceConfig
 from ..io import source as source_io
 from ..io.station import parse_station_file
 from .outputs import write_outputs
@@ -15,28 +16,26 @@ from .setup import prepare_grid, prepare_medium
 from .time import _log, resolve_time
 
 
-def run_config(cfg: Dict[str, Any], verbose: bool = True) -> Dict[str, Any]:
+def run_config(cfg: SimulationConfig, verbose: bool = True) -> Dict[str, Any]:
     gd = prepare_grid(cfg, verbose=verbose)
     md = prepare_medium(cfg, gd, verbose=verbose)
 
     dt, t0, nt_total = resolve_time(cfg, gd, md, verbose)
 
-    src_dict = source_io.parse_source_file(cfg["source_file"])
-    src = cpu.build_source(gd, src_dict, float(t0), float(dt))
+    src_cfg = source_io.parse_source_file(cfg.source_file)
+    src = cpu.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
 
     stations = (
-        parse_station_file(cfg["station_file"])
-        if cfg["station_file"]
-        else []
+        parse_station_file(cfg.station_file) if cfg.station_file else []
     )
     params = {
         "dt": float(dt),
         "nt_total": int(nt_total),
         "t0": float(t0),
-        "boundary": cfg["boundary"],
+        "boundary": cfg.boundary.to_dict(),
         "stations": stations,
-        "lines": cfg["receiver_lines"],
-        "snapshots": cfg["snapshots"],
+        "lines": [line.to_dict() for line in cfg.receiver_lines],
+        "snapshots": [snap.to_dict() for snap in cfg.snapshots],
     }
 
     _log(verbose, "start solver ...")
@@ -49,11 +48,11 @@ def run_config(cfg: Dict[str, Any], verbose: bool = True) -> Dict[str, Any]:
             RuntimeWarning,
             stacklevel=2,
         )
-    result["evtnm"] = src.evtnm
+    result["evtnm"] = src_cfg.evtnm
     result["dt"] = float(dt)
     result["t0"] = float(t0)
 
-    write_outputs(cfg, result, src_dict, float(dt), int(nt_total))
+    write_outputs(cfg, result, src_cfg, float(dt), int(nt_total))
     return result
 
 

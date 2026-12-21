@@ -7,20 +7,21 @@ from typing import Any, Dict
 
 import numpy as np
 
+from ..config.models import SimulationConfig, SourceConfig
 from ..io import netcdf as io_netcdf
 from ..io import sac
 from .strain import compute_strain_traces
 
 
-def write_outputs(cfg: Dict[str, Any], result: Dict[str, Any],
-                  src_dict: Dict[str, Any], dt: float, nt_total: int) -> None:
-    out_dir = cfg["output_dir"]
+def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
+                  src_cfg: SourceConfig, dt: float, nt_total: int) -> None:
+    out_dir = cfg.output_dir
     os.makedirs(out_dir, exist_ok=True)
 
     for snap in result["snapshots"]:
         io_netcdf.write_snapshot_file(out_dir, snap)
 
-    evtnm = src_dict["evtnm"]
+    evtnm = src_cfg.evtnm
     cmp_names = list(result.get("cmp_names", ["Vx", "Vz", "Txx", "Tzz", "Txz"]))
 
     for recv in result["receivers"]:

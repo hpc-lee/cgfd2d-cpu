@@ -23,13 +23,13 @@ class TestSourceIO(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(content)
             s = source_io.parse_source_file(path)
-        self.assertEqual(s["evtnm"], "event_test")
-        self.assertEqual(s["in_num_source"], 1)
-        self.assertEqual(s["stf_given"], 0)
-        self.assertEqual(s["cmp_type"], 2)
-        self.assertEqual(s["is_coord"], 1)
-        self.assertEqual(s["is_depth"], 0)
-        rec = s["sources"][0]
+        self.assertEqual(s.evtnm, "event_test")
+        self.assertEqual(s.in_num_source, 1)
+        self.assertEqual(s.stf_given, 0)
+        self.assertEqual(s.cmp_type, 2)
+        self.assertEqual(s.is_coord, 1)
+        self.assertEqual(s.is_depth, 0)
+        rec = s.sources[0]
         self.assertEqual(rec["x"], 4000.0)
         self.assertEqual(rec["z"], -1000.0)
         self.assertEqual(rec["wavelet_name"], "ricker_deriv")
@@ -55,11 +55,11 @@ class TestSourceIO(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(content)
             s = source_io.parse_source_file(path)
-        self.assertEqual(s["stf_given"], 1)
-        self.assertEqual(s["stf_dt"], 0.5)
-        self.assertEqual(s["stf_nt"], 3)
-        self.assertEqual(s["cmp_type"], 1)
-        rec = s["sources"][0]
+        self.assertEqual(s.stf_given, 1)
+        self.assertEqual(s.stf_dt, 0.5)
+        self.assertEqual(s.stf_nt, 3)
+        self.assertEqual(s.cmp_type, 1)
+        rec = s.sources[0]
         np.testing.assert_array_equal(rec["f1"], [1.0, 3.0, 5.0])
         np.testing.assert_array_equal(rec["f3"], [2.0, 4.0, 6.0])
 
@@ -80,8 +80,8 @@ evt
             with open(path, "w") as f:
                 f.write(content)
             s = source_io.parse_source_file(path)
-        self.assertEqual(s["evtnm"], "evt")
-        self.assertEqual(s["sources"][0]["coefs"][1], float(np.float32(0.2)))
+        self.assertEqual(s.evtnm, "evt")
+        self.assertEqual(s.sources[0]["coefs"][1], float(np.float32(0.2)))
 
 
 if __name__ == "__main__":
