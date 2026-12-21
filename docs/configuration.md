@@ -178,33 +178,41 @@ At least one `save_*` field must be `true`.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `directory` | string | required | Directory for snapshots and station/line SAC files. |
+| `directory` | string | required | Directory for snapshot and station/line NetCDF files. |
 | `grid_directory` | string | `directory` | Directory for exported coordinate/metric files. |
 | `medium_directory` | string | `directory` | Directory for exported medium files. |
 | `export_grid` | bool | `true` | Write `coord_px0_pz0.nc`. |
 | `export_metric` | bool | `true` | Write `metric_px0_pz0.nc`. |
 | `export_medium` | bool | `true` | Write `media_px0_pz0.nc`. |
+| `chunk_steps` | int | `10` | Number of time steps buffered in memory before appending outputs to NetCDF; must be `>= 1`. |
 
 ## Output files and time convention
 
 The solver writes:
 
 - `<output.directory>/<snapshot.name>.nc`: NetCDF3 classic with dimensions
-  `(time, k, i)`; `time` starts at `dt`, and requested variables are included.
-- `<output.directory>/<evt>.<station>.<component>.sac`: station traces; for
-  elastic isotropic media, `Exx/Ezz/Exz` are also written.
-- `<output.directory>/<evt>.<line>.no<seq>.<component>.sac`: receiver-line
-  traces.
+  `(time, k, i)`; `time` stores the actual saved time `t_end`, and requested
+  variables are included.
+- `<output.directory>/<evt>.stations.nc`: station traces with dimensions
+  `time`, `station`, `name_len`; variables `time(time)`,
+  `station_name(station, name_len)`, `x(station)`, `z(station)`, and each
+  component as `(time, station)`. Elastic isotropic media also include
+  `Exx/Ezz/Exz`.
+- `<output.directory>/<evt>.<line>.nc`: receiver-line traces with dimensions
+  `time`, `record`; variables `time(time)`, `seq(record)`, `x(record)`,
+  `z(record)`, and each component as `(time, record)`.
 - `coord_px0_pz0.nc` and `metric_px0_pz0.nc` in `grid_directory`, and
   `media_px0_pz0.nc` in `medium_directory`, when their export flags are set.
 
-No `t=0` state is written. Snapshot times are `t_end = (it + 1)*dt + t0`.
-In post-processing, snapshot layer `0` returns an all-zero field at the
-start time `t0`, while layers `1..N` read the stored frames.
-SAC traces contain `steps` samples; sample index 0 corresponds to the state
-after the first time step and the last sample to the state at
-`t0 + steps * dt`. SAC headers use `delta = dt`, `b = 0`,
-`e = delta*(npts - 1)`.
+Output files are created before time stepping and appended every
+`output.chunk_steps` steps (default `10`), so simulation memory does not grow
+with the number of saved frames or trace samples.
+
+No `t=0` state is written. Snapshot and station/line `time` entries are
+`t_end = (it + 1)*dt + t0`, starting at `t0 + dt` and ending at
+`t0 + steps * dt`. In post-processing, snapshot layer `0` (or
+`include_t0=True` for station/line plots) returns an all-zero field at `t0`,
+while stored entries start from the first post-step sample.
 
 ## Input file formats
 
@@ -214,7 +222,7 @@ The 2D source file is a JSON object with the following fields:
 
 | Key | Type | Description |
 |---|---|---|
-| `event` | string | Event name used in output SAC filenames. |
+| `event` | string | Event name used in output NetCDF filenames. |
 | `coordinate_type` | string | `physical` for physical `x,z` or `index` for grid indices. |
 | `depth_from_surface` | bool | Default `false`. For `coordinate_type: "physical"`, true means `z` is depth below the surface (positive downward) and false means `z` is the physical z coordinate. For `coordinate_type: "index"`, true means `z` is a grid index counted downward from the top row (`0` = top), and false means `z` is the bottom-based grid index (`0` = bottom). |
 | `mechanism` | string | `force`, `moment`, or `both`. |

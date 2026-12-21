@@ -82,4 +82,5 @@ OUTPUT_KEYS = (
     "export_grid",
     "export_metric",
     "export_medium",
+    "chunk_steps",
 )

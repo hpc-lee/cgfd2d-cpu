@@ -561,6 +561,13 @@ def parse_output(section: Any) -> OutputConfig:
     medium_directory = _string(
         data.get("medium_directory", directory), "output.medium_directory"
     )
+    chunk_steps = _integer(
+        data.get("chunk_steps", 10), "output.chunk_steps"
+    )
+    if chunk_steps < 1:
+        raise ValueError(
+            f"output.chunk_steps: must be >= 1, got {chunk_steps}"
+        )
     return OutputConfig(
         directory=directory,
         grid_directory=grid_directory,
@@ -574,4 +581,5 @@ def parse_output(section: Any) -> OutputConfig:
         export_medium=_boolean(
             data.get("export_medium", True), "output.export_medium"
         ),
+        chunk_steps=chunk_steps,
     )

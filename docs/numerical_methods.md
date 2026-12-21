@@ -49,8 +49,8 @@ virtual dispatch.
 
 ## Floating-point precision
 
-The time-stepping path, wavefield storage, snapshots, SAC traces, and station
-strain conversion use FP32 (`float` / `numpy.float32`) arithmetic. Geometry
+The time-stepping path, wavefield storage, snapshots, station/line traces,
+and station strain conversion use FP32 (`float` / `numpy.float32`) arithmetic. Geometry
 and metric setup, media conversion/discretization, GMB fitting, and PML/ABLEXP
 profile initialization compute analytic intermediate quantities in double
 precision before storing their results as FP32 coefficients; those setup

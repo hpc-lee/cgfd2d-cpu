@@ -133,19 +133,35 @@ class TestSolverSmoke(unittest.TestCase):
             self.assertEqual(len(res["lines"]), 1)
             self.assertEqual(len(res["snapshots"]), 2)
             self.assertEqual(res["steps"], 20)
-            for recv in res["receivers"]:
-                s = np.asarray(recv["seismo"])
-                self.assertTrue(np.all(np.isfinite(s)))
-                self.assertGreater(np.max(np.abs(s)), 0.0)
-            # expected files: coord, metric, media, 2 snapshots, SACs
             names = [os.path.basename(p) for p in glob.glob(td + "/*")]
             self.assertIn("coord_px0_pz0.nc", names)
             self.assertIn("metric_px0_pz0.nc", names)
             self.assertIn("media_px0_pz0.nc", names)
             self.assertIn("snap_vel.nc", names)
             self.assertIn("snap_all.nc", names)
-            # stations: 2 (5+3)=16 SACs; line: 4*5=20 SACs
-            self.assertEqual(len(glob.glob(td + "/*.sac")), 36)
+            self.assertIn("evt_smoke.stations.nc", names)
+            self.assertIn("evt_smoke.line_x.nc", names)
+            self.assertEqual(len(glob.glob(td + "/*.sac")), 0)
+            with Dataset(os.path.join(td, "evt_smoke.stations.nc"), "r") as ds:
+                vx = np.asarray(ds["Vx"][:], dtype=np.float32)
+                self.assertEqual(vx.shape, (20, 2))
+                self.assertTrue(np.all(np.isfinite(vx)))
+                self.assertGreater(float(np.max(np.abs(vx))), 0.0)
+                self.assertEqual(
+                    list(ds.variables),
+                    ["time", "station_name", "x", "z", "Vx", "Vz",
+                     "Txx", "Tzz", "Txz", "Exx", "Ezz", "Exz"],
+                )
+            with Dataset(os.path.join(td, "evt_smoke.line_x.nc"), "r") as ds:
+                vx = np.asarray(ds["Vx"][:], dtype=np.float32)
+                self.assertEqual(vx.shape, (20, 4))
+                self.assertTrue(np.all(np.isfinite(vx)))
+                self.assertGreater(float(np.max(np.abs(vx))), 0.0)
+                self.assertEqual(
+                    list(ds.variables),
+                    ["time", "seq", "x", "z", "Vx", "Vz",
+                     "Txx", "Tzz", "Txz"],
+                )
             with Dataset(os.path.join(td, "snap_vel.nc"), "r") as ds:
                 self.assertEqual(ds.variables["Vx"].shape, (2, 31, 51))
                 self.assertEqual(list(ds.dimensions), ["time", "k", "i"])
@@ -164,10 +180,10 @@ class TestSolverSmoke(unittest.TestCase):
             res = solver.run_simulation(cfg)
             self.assertEqual(len(res["receivers"]), 2)
             self.assertEqual(len(res["lines"]), 1)
-            for recv in res["receivers"]:
-                s = np.asarray(recv["seismo"])
-                self.assertTrue(np.all(np.isfinite(s)))
-                self.assertGreater(np.max(np.abs(s)), 0.0)
+            with Dataset(os.path.join(td, "evt_smoke.stations.nc"), "r") as ds:
+                vx = np.asarray(ds["Vx"][:], dtype=np.float32)
+                self.assertTrue(np.all(np.isfinite(vx)))
+                self.assertGreater(float(np.max(np.abs(vx))), 0.0)
 
 
 if __name__ == "__main__":

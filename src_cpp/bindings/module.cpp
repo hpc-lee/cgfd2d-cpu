@@ -234,15 +234,25 @@ PYBIND11_MODULE(_core, m) {
         },
         py::arg("grid"), py::arg("stations"));
 
-  m.def("run_simulation",
-        [](Grid& g, Medium& m_, Source& s, const py::dict& params) {
-          SimulationParams p = parse_params(params);
-          FdScheme fd;
-          SimResult res = run_simulation(g, m_, s, p, fd);
-          return result_to_dict(res);
-        },
-        py::arg("grid"), py::arg("medium"), py::arg("source"),
-        py::arg("params"));
+  py::class_<Simulation>(m, "Simulation")
+      .def(py::init([](Grid& g, Medium& m_, Source& s,
+                       const py::dict& params) {
+             SimulationParams p = parse_params(params);
+             return std::make_unique<Simulation>(g, m_, s, p);
+           }),
+           py::arg("grid"), py::arg("medium"), py::arg("source"),
+           py::arg("params"), py::keep_alive<1, 2>(),
+           py::keep_alive<1, 3>(), py::keep_alive<1, 4>())
+      .def("metadata",
+           [](const Simulation& s) {
+             return simulation_metadata_to_dict(s);
+           })
+      .def("run_chunk",
+           [](Simulation& s, int max_steps) {
+             const SimulationChunk& chunk = s.run_chunk(max_steps);
+             return simulation_chunk_to_dict(s, chunk);
+           },
+           py::arg("max_steps"));
   m.def("_policy_interior_rates",
         [](int medium_kind, const py::dict& coeffs,
            py::array_t<float, py::array::c_style | py::array::forcecast>

@@ -38,6 +38,5 @@ outputs via `--ref-root`; the comparison tool falls back to
 `--pattern 'p2_*'` or `--pattern 'b0*'`).
 
 The acceptance criteria are FP32, target `<= 5e-5`, upper limit `<= 1e-4`;
-thresholds are never relaxed. `COMPARISON.md` currently records 71/71 cases
-passing with `max_abs/max|ref| = 0.0` and `rel_L2 = 0.0` against the
-reference outputs.
+thresholds are never relaxed. Station and receiver-line traces are written as
+NetCDF and compared against the stored reference SAC waveform arrays.

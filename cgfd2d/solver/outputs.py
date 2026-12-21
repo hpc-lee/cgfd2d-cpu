@@ -1,4 +1,4 @@
-"""Snapshot, station-SAC, and receiver-line-SAC output writers."""
+"""Streaming NetCDF writers for snapshots, stations, and receiver lines."""
 
 from __future__ import annotations
 
@@ -6,16 +6,13 @@ import os
 from typing import Any, Dict
 
 import numpy as np
+from netCDF4 import Dataset
 
 from ..config.models import SimulationConfig, SourceConfig
-from ..io import netcdf as io_netcdf
-from ..io import sac
 from .strain import compute_strain_traces
 
-
-
 def estimate_snapshot_bytes(cfg: SimulationConfig, steps: int) -> int:
-    """Estimate in-memory snapshot storage in bytes."""
+    """Estimate total snapshot output size in bytes."""
     is_acoustic = cfg.medium.kind == 1
     total = 0
     for snap in cfg.snapshots:
@@ -35,69 +32,210 @@ def estimate_snapshot_bytes(cfg: SimulationConfig, steps: int) -> int:
     return total
 
 
-def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
-                  src_cfg: SourceConfig, dt: float, steps: int) -> None:
-    out_dir = cfg.output.directory
-    os.makedirs(out_dir, exist_ok=True)
+def _create_f4_variable(ds: Dataset, name: str, dims):
+    return ds.createVariable(name, "f4", dims)
 
-    for snap in result["snapshots"]:
-        io_netcdf.write_snapshot_file(out_dir, snap)
 
-    evtnm = src_cfg.evtnm
-    cmp_names = list(result.get("cmp_names", ["Vx", "Vz", "Txx", "Tzz", "Txz"]))
+class _SnapshotWriter:
+    def __init__(self, directory: str, meta: Dict[str, Any]):
+        self.meta = meta
+        self.nk = int(meta["nk"])
+        self.ni = int(meta["ni"])
+        path = os.path.join(directory, f"{meta['name']}.nc")
+        self.ds = Dataset(path, "w", format="NETCDF3_CLASSIC")
+        self.ds.createDimension("time", None)
+        self.ds.createDimension("k", self.nk)
+        self.ds.createDimension("i", self.ni)
+        self.time = _create_f4_variable(self.ds, "time", ("time",))
+        self.variables = {}
+        is_acoustic = int(meta["is_acoustic"]) == 1
+        dims = ("time", "k", "i")
+        if int(meta["out_vel"]) == 1:
+            self.variables["Vx"] = _create_f4_variable(self.ds, "Vx", dims)
+            self.variables["Vz"] = _create_f4_variable(self.ds, "Vz", dims)
+        if int(meta["out_stress"]) == 1:
+            if is_acoustic:
+                self.variables["Tii"] = _create_f4_variable(
+                    self.ds, "Tii", dims
+                )
+            else:
+                for name in ("Txx", "Tzz", "Txz"):
+                    self.variables[name] = _create_f4_variable(
+                        self.ds, name, dims
+                    )
+        if int(meta["out_strain"]) == 1:
+            if is_acoustic:
+                self.ds.createVariable("Eii", "f4", dims)
+            else:
+                for name in ("Exx", "Ezz", "Exz"):
+                    self.variables[name] = _create_f4_variable(
+                        self.ds, name, dims
+                    )
+        self.ds.setncattr(
+            "first_index_to_snapshot_output",
+            np.array([int(meta["i1_to_glob"]), int(meta["k1_to_glob"])],
+                     dtype=np.int32),
+        )
+        self.ds.setncattr(
+            "first_index_in_this_thread_with_ghosts",
+            np.array([int(meta["i1"]), int(meta["k1"])], dtype=np.int32),
+        )
+        self.ds.setncattr(
+            "index_stride_in_this_thread",
+            np.array([int(meta["di"]), int(meta["dk"])], dtype=np.int32),
+        )
+        self.offset = 0
 
-    for recv in result["receivers"]:
-        seismo = np.asarray(recv["seismo"], dtype=np.float32)
-        lx = float(recv["x"])
-        lz = float(recv["z"])
-        for icmp, cmp_name in enumerate(cmp_names):
-            fn = os.path.join(
-                out_dir, f"{evtnm}.{recv['name']}.{cmp_name}.sac"
+    def append(self, snap_chunk: Dict[str, Any]) -> None:
+        nframes = len(snap_chunk["times"])
+        if nframes == 0:
+            return
+        sl = slice(self.offset, self.offset + nframes)
+        self.time[sl] = np.asarray(snap_chunk["times"], dtype=np.float32)
+        for name, var in self.variables.items():
+            data = np.asarray(snap_chunk[name], dtype=np.float32)
+            var[sl, :, :] = data.reshape(nframes, self.nk, self.ni)
+        self.offset += nframes
+
+    def close(self) -> None:
+        self.ds.close()
+
+
+class _StationWriter:
+    def __init__(self, directory: str, event: str,
+                 stations: list, cmp_names: list, include_strain: bool):
+        self.stations = stations
+        self.cmp_names = list(cmp_names)
+        self.include_strain = include_strain
+        nsta = len(stations)
+        self.nsta = nsta
+        max_len = max([len(st["name"]) for st in stations] + [1])
+        path = os.path.join(directory, f"{event}.stations.nc")
+        self.ds = Dataset(path, "w", format="NETCDF3_CLASSIC")
+        self.ds.createDimension("time", None)
+        self.ds.createDimension("station", nsta)
+        self.ds.createDimension("name_len", max_len)
+        self.time = _create_f4_variable(self.ds, "time", ("time",))
+        names_var = self.ds.createVariable(
+            "station_name", "S1", ("station", "name_len")
+        )
+        buf = b"".join(
+            st["name"].encode("utf-8")[:max_len].ljust(max_len, b" ")
+            for st in stations
+        )
+        names_var[:] = np.frombuffer(buf, dtype="S1").reshape(nsta, max_len)
+        x_var = _create_f4_variable(self.ds, "x", ("station",))
+        z_var = _create_f4_variable(self.ds, "z", ("station",))
+        x_var[:] = np.asarray([st["x"] for st in stations], dtype=np.float32)
+        z_var[:] = np.asarray([st["z"] for st in stations], dtype=np.float32)
+        self.variables = {
+            name: _create_f4_variable(self.ds, name, ("time", "station"))
+            for name in self.cmp_names
+        }
+        if include_strain:
+            for name in ("Exx", "Ezz", "Exz"):
+                self.variables[name] = _create_f4_variable(
+                    self.ds, name, ("time", "station")
+                )
+        self.offset = 0
+
+    def append(self, chunk: Dict[str, Any]) -> None:
+        n = int(chunk["nsteps"])
+        if n == 0:
+            return
+        sl = slice(self.offset, self.offset + n)
+        self.time[sl] = np.asarray(chunk["times"], dtype=np.float32)
+        data = np.asarray(chunk["receivers"], dtype=np.float32)
+        for icmp, name in enumerate(self.cmp_names):
+            self.variables[name][sl, :] = data[:, icmp, :].T
+        if self.include_strain:
+            exx = np.empty((n, self.nsta), dtype=np.float32)
+            ezz = np.empty((n, self.nsta), dtype=np.float32)
+            exz = np.empty((n, self.nsta), dtype=np.float32)
+            for i, st in enumerate(self.stations):
+                exx[:, i], ezz[:, i], exz[:, i] = compute_strain_traces(
+                    data[i], float(st["lam0"]), float(st["mu0"])
+                )
+            self.variables["Exx"][sl, :] = exx
+            self.variables["Ezz"][sl, :] = ezz
+            self.variables["Exz"][sl, :] = exz
+        self.offset += n
+
+    def close(self) -> None:
+        self.ds.close()
+
+
+class _LineWriter:
+    def __init__(self, directory: str, event: str, line: Dict[str, Any],
+                 cmp_names: list):
+        self.cmp_names = list(cmp_names)
+        self.line = line
+        nr = int(line["nr"])
+        self.nr = nr
+        path = os.path.join(directory, f"{event}.{line['name']}.nc")
+        self.ds = Dataset(path, "w", format="NETCDF3_CLASSIC")
+        self.ds.createDimension("time", None)
+        self.ds.createDimension("record", nr)
+        self.time = _create_f4_variable(self.ds, "time", ("time",))
+        seq_var = self.ds.createVariable("seq", "i4", ("record",))
+        seq_var[:] = np.asarray(line["recv_seq"], dtype=np.int32)
+        x_var = _create_f4_variable(self.ds, "x", ("record",))
+        z_var = _create_f4_variable(self.ds, "z", ("record",))
+        x_var[:] = np.asarray(line["recv_x"], dtype=np.float32)
+        z_var[:] = np.asarray(line["recv_z"], dtype=np.float32)
+        self.variables = {
+            name: _create_f4_variable(self.ds, name, ("time", "record"))
+            for name in self.cmp_names
+        }
+        self.offset = 0
+
+    def append(self, chunk: Dict[str, Any], data: np.ndarray) -> None:
+        n = int(chunk["nsteps"])
+        if n == 0:
+            return
+        sl = slice(self.offset, self.offset + n)
+        self.time[sl] = np.asarray(chunk["times"], dtype=np.float32)
+        arr = np.asarray(data, dtype=np.float32)
+        for icmp, name in enumerate(self.cmp_names):
+            self.variables[name][sl, :] = arr[:, icmp, :].T
+        self.offset += n
+
+    def close(self) -> None:
+        self.ds.close()
+
+
+class OutputWriters:
+    """Create all output files before the run and append each chunk."""
+
+    def __init__(self, cfg: SimulationConfig, meta: Dict[str, Any],
+                 src_cfg: SourceConfig):
+        out_dir = cfg.output.directory
+        os.makedirs(out_dir, exist_ok=True)
+        self.snapshots = [
+            _SnapshotWriter(out_dir, snap) for snap in meta["snapshots"]
+        ]
+        stations = meta["receivers"]
+        self.stations = None
+        if stations:
+            self.stations = _StationWriter(
+                out_dir, src_cfg.evtnm, stations, meta["cmp_names"],
+                int(meta["medium_type"]) == 2,
             )
-            sac.write_sac(
-                fn,
-                seismo[icmp],
-                delta=float(dt),
-                stla=lx,
-                stel=lz,
-                npts=int(steps),
-            )
-        if int(result.get("medium_type", 2)) == 2:
-            # Elastic isotropic strain components Txx,Tzz,Txz -> Exx,Ezz,Exz
-            Exx, Ezz, Exz = compute_strain_traces(
-                seismo, float(recv["lam0"]), float(recv["mu0"])
-            )
-            for name, trace in (("Exx", Exx), ("Ezz", Ezz), ("Exz", Exz)):
-                fn = os.path.join(
-                    out_dir, f"{evtnm}.{recv['name']}.{name}.sac"
-                )
-                sac.write_sac(
-                    fn,
-                    trace,
-                    delta=float(dt),
-                    stla=lx,
-                    stel=lz,
-                    npts=int(steps),
-                )
+        self.lines = [
+            _LineWriter(out_dir, src_cfg.evtnm, line, meta["cmp_names"])
+            for line in meta["lines"]
+        ]
 
-    for line in result["lines"]:
-        seismo = np.asarray(line["seismo"], dtype=np.float32)
-        recv_seq = list(line["recv_seq"])
-        recv_x = list(line["recv_x"])
-        recv_z = list(line["recv_z"])
-        for ir in range(int(line["nr"])):
-            seq = recv_seq[ir]
-            lx = float(recv_x[ir])
-            lz = float(recv_z[ir])
-            for icmp, cmp_name in enumerate(cmp_names):
-                fn = os.path.join(
-                    out_dir, f"{evtnm}.{line['name']}.no{seq}.{cmp_name}.sac",
-                )
-                sac.write_sac(
-                    fn,
-                    seismo[ir, icmp],
-                    delta=float(dt),
-                    stla=lx,
-                    stel=lz,
-                    npts=int(steps),
-                )
+    def write(self, chunk: Dict[str, Any]) -> None:
+        for snap_chunk in chunk["snapshots"]:
+            self.snapshots[int(snap_chunk["index"])].append(snap_chunk)
+        if self.stations is not None:
+            self.stations.append(chunk)
+        for idx, line_data in enumerate(chunk["lines"]):
+            self.lines[idx].append(chunk, line_data)
+
+    def close(self) -> None:
+        writers = [*self.snapshots, self.stations, *self.lines]
+        for writer in writers:
+            if writer is not None:
+                writer.close()

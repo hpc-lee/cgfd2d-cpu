@@ -10,7 +10,7 @@ from .. import _core
 from ..config.models import SimulationConfig
 from ..io import source as source_io
 from ..io.station import parse_station_file
-from .outputs import estimate_snapshot_bytes, write_outputs
+from .outputs import OutputWriters, estimate_snapshot_bytes
 from .setup import prepare_grid, prepare_medium, prepare_metric
 from .progress import log_detail, log_diagnostic, log_info
 from .time import resolve_time
@@ -100,6 +100,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         "stations": station_res["stations"],
         "lines": [line.to_dict() for line in cfg.receiver_lines],
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
+        "chunk_steps": int(cfg.output.chunk_steps),
     }
 
     snapshot_bytes = estimate_snapshot_bytes(cfg, int(steps))
@@ -109,7 +110,18 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         verbose,
     )
     log_info("start solver ...", verbose)
-    result = _core.run_simulation(gd, md, src, params)
+    sim = _core.Simulation(gd, md, src, params)
+    meta = sim.metadata()
+    result = dict(meta)
+    result["active_snapshots"] = len(meta["snapshots"])
+    writers = OutputWriters(cfg, meta, src_cfg)
+    try:
+        chunk_steps = int(cfg.output.chunk_steps)
+        for start in range(0, int(steps), chunk_steps):
+            chunk = sim.run_chunk(min(chunk_steps, int(steps) - start))
+            writers.write(chunk)
+    finally:
+        writers.close()
     log_detail(
         f"result: receivers={len(result.get('receivers', []))}, "
         f"lines={len(result.get('lines', []))}, "
@@ -124,6 +136,4 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         f"active_snapshots={result.get('active_snapshots')}",
         verbose,
     )
-
-    write_outputs(cfg, result, src_cfg, float(dt), int(steps))
     return result

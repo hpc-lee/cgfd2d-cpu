@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from cgfd2d import config, solver
+from cgfd2d import config
 from cgfd2d.solver.time import _keep_three_digits
 
 

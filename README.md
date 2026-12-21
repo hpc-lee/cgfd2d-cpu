@@ -30,8 +30,8 @@ through runnable examples under `example/`.
 - Sources: analytic wavelets (Ricker, Ricker derivative, Gaussian, Gaussian
   derivative) and discrete source time functions, with force and moment
   mechanisms.
-- Outputs: NetCDF coordinate/metric/media/snapshots and SAC seismograms for
-  stations and receiver lines.
+- Outputs: NetCDF coordinate/metric/media/snapshots and station/line traces,
+  written incrementally during time stepping.
 - Post-processing helpers in `cgfd2d.post` for gathering and plotting
   grids, media, metrics, snapshots, and seismograms.
 
@@ -137,21 +137,22 @@ Outputs are written to the directory specified by `output.directory` in the conf
 - `<snapshots[].name>.nc` with dimensions `(time, k, i)`, variable `time`
   (actual saved times starting at `dt`), and requested velocity/stress/
   snapshot-strain variables.
-- Station SAC files `<evt>.<station>.<component>.sac` and receiver-line SAC
-  files `<evt>.<line>.no<record>.<component>.sac` (components include `Vx`,
-  `Vz`, stress components or `P`; `Exx/Ezz/Exz` are written for elastic
-  isotropic station traces).
+- Station traces `<evt>.stations.nc` with dimensions `time`, `station`,
+  `name_len`; variables `time`, `station_name`, `x`, `z`, and components
+  `(time, station)` (plus `Exx/Ezz/Exz` for elastic isotropic).
+- Receiver-line traces `<evt>.<line>.nc` with dimensions `time`, `record`;
+  variables `time`, `seq`, `x`, `z`, and components `(time, record)`.
 
-The estimated snapshot storage is printed at startup. Snapshots are buffered
-in memory until the run completes, then written to NetCDF files.
+Output files are written incrementally every `output.chunk_steps` steps
+(default `10`) while the solver runs, so memory stays bounded when snapshots
+or traces are large. The
+estimated snapshot output size is printed at startup.
 
 Output time convention: the solver samples after each RK step and boundary
-damping; no `t=0` state is written. Snapshot times start at `dt` (saved time
-`t_end = (it + 1)*dt + t0`), and SAC traces contain `time.steps` samples
-corresponding to states after time steps `1..time.steps`; sample index 0 is
-the state after the first time step and the last sample is at
-`t0 + time.steps * dt`. SAC headers follow `delta = dt`, `b = 0`,
-`e = delta*(npts - 1)`.
+damping; no `t=0` state is written. Snapshot and station/line NetCDF `time`
+variables store the actual sample times starting at `t0 + dt` and ending at
+`t0 + time.steps * dt`. Post-processing can synthesize the zero `t=0` state
+(snapshot layer 0 or `include_t0=True` for station/line plots).
 
 ## Post-processing
 
@@ -159,8 +160,7 @@ the state after the first time step and the last sample is at
 
 - `gather_coord`, `gather_media`, `gather_metric`, `gather_snap`
 - `draw_grid_coord`, `draw_media`, `draw_metric`, `draw_snap`
-- `draw_seismo_recv`, `draw_seismo_line`
-- `cgfd2d.io.sac.read_sac` for reading station/line SAC files
+- `draw_seismo_recv`, `draw_seismo_line` (read station/line NetCDF files)
 
 Example:
 
@@ -181,11 +181,11 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 53 tests cover configuration validation and unknown-key warnings, CLI
+The 52 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
-parsers, source I/O, SAC I/O, media policy consistency, end-to-end solver
+parsers, source/station I/O, station/line NetCDF output, media policy consistency, end-to-end solver
 runs, and plotting/gather helpers. Tests use temporary synthetic fixtures and do not depend on any
 external benchmark data.
 
@@ -199,7 +199,7 @@ validation commands and the latest script-generated report.
 ```text
 cgfd2d/                 Python package
   config/               configuration schema, section parsers, orchestration
-  io/                   text, NetCDF, media, source, station, SAC I/O
+  io/                   text, NetCDF, media, source, station I/O
   solver/               solver orchestration, setup, time resolution, outputs
   post/                 gather/plot helpers
   numeric.py            shared float32 conversion helper

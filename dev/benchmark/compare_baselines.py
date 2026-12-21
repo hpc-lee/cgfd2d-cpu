@@ -30,8 +30,6 @@ from netCDF4 import Dataset
 
 DEFAULT_TARGET = 5e-5
 DEFAULT_LIMIT = 1e-4
-SAC_COMPONENTS = ["Vx", "Vz", "Txx", "Tzz", "Txz", "Exx", "Ezz", "Exz"]
-
 
 def _ratio(num: float, den: float) -> float:
     if den > 0.0:
@@ -150,95 +148,146 @@ def _compare_nc_file(ref_path: str, new_path: str):
     return issues, rows
 
 
-def _sac_group_and_component(filename: str):
-    base = os.path.basename(filename)
-    if not base.endswith(".sac"):
-        return None, None
-    parts = base[:-4].split(".")
-    if len(parts) < 3:
-        return None, None
-    comp = parts[-1]
-    # Line files look like: <evt>.<line_name>.no<seq>.<cmp>.sac
-    if any(re.match(r"^no\d+$", p) for p in parts[:-1]):
-        group = "line"
-    else:
-        group = "station"
-    return group, comp
+def _read_sac_data(path: str) -> np.ndarray:
+    with open(path, "rb") as f:
+        raw = f.read()
+    return np.frombuffer(raw[632:], dtype="<f4").copy()
 
 
-def _compare_sac_files(ref_dir: str, new_dir: str):
-    """Compare SAC files grouped by station/line and component."""
+def _decode_names(var) -> list:
+    return [
+        row.tobytes().decode("utf-8").rstrip("\x00 ")
+        for row in np.asarray(var[:])
+    ]
+
+
+def _compare_station_line(ref_dir: str, new_dir: str):
+    """Compare reference SAC traces with new station/line NetCDF files."""
     issues = []
     rows = []
-    sac_ref = sorted(
-        os.path.basename(p) for p in glob.glob(os.path.join(ref_dir, "*.sac"))
-    )
-    sac_new = sorted(
-        os.path.basename(p) for p in glob.glob(os.path.join(new_dir, "*.sac"))
-    )
-    if sac_ref != sac_new:
-        missing = sorted(set(sac_ref) - set(sac_new))
-        extra = sorted(set(sac_new) - set(sac_ref))
-        issues.append(
-            f"SAC file set differs: missing={missing[:5]} extra={extra[:5]}"
-        )
-
-    groups = {}
-    for fn in sac_ref:
-        group, comp = _sac_group_and_component(fn)
-        if group is None:
+    ref_sacs = sorted(glob.glob(os.path.join(ref_dir, "*.sac")))
+    station_refs = []
+    line_refs = []
+    for path in ref_sacs:
+        base = os.path.basename(path)
+        parts = base[:-4].split(".")
+        if len(parts) < 3:
             continue
-        groups.setdefault((group, comp), {"ref": [], "new": []})
-        groups[(group, comp)]["ref"].append(fn)
-        if fn in sac_new:
-            groups[(group, comp)]["new"].append(fn)
+        comp = parts[-1]
+        m = re.match(r"^no(\d+)$", parts[-2]) if len(parts) >= 4 else None
+        if m is not None:
+            event = parts[0]
+            line = ".".join(parts[1:-2])
+            seq = int(m.group(1))
+            line_refs.append((event, line, seq, comp, path))
+        else:
+            event = ".".join(parts[:-2])
+            station = parts[-2]
+            station_refs.append((event, station, comp, path))
 
-    header_diff_files = 0
-    for group in ("station", "line"):
-        comps = sorted({c for (g, c) in groups if g == group})
-        for comp in comps:
-            info = groups[(group, comp)]
-            stats = Stats()
-            structural_ok = True
-            notes = []
-            if len(info["ref"]) != len(info["new"]):
+    new_nc = sorted(
+        os.path.basename(p) for p in glob.glob(os.path.join(new_dir, "*.nc"))
+    )
+    station_files = [
+        fn for fn in new_nc if fn.endswith(".stations.nc")
+    ]
+
+    # Station traces
+    station_groups = {}
+    for event, station, comp, path in station_refs:
+        station_groups.setdefault((event, comp), []).append((station, path))
+    for (event, comp), entries in sorted(station_groups.items()):
+        expected_fn = f"{event}.stations.nc"
+        stats = Stats()
+        structural_ok = True
+        notes = []
+        target = (
+            os.path.join(new_dir, expected_fn)
+            if expected_fn in station_files
+            else (os.path.join(new_dir, station_files[0])
+                  if len(station_files) == 1 else None)
+        )
+        if target is None:
+            structural_ok = False
+            notes.append(f"missing station NetCDF for event {event}")
+        else:
+            with Dataset(target, "r") as ds:
+                names = _decode_names(ds["station_name"])
+                if comp not in ds.variables:
+                    structural_ok = False
+                    notes.append(f"missing station variable {comp}")
+                else:
+                    var = ds[comp]
+                    for station, path in entries:
+                        if station not in names:
+                            structural_ok = False
+                            notes.append(f"missing station {station}")
+                            continue
+                        idx = names.index(station)
+                        ref = _read_sac_data(path)
+                        new = np.asarray(var[:, idx], dtype=np.float32)
+                        if ref.shape != new.shape:
+                            structural_ok = False
+                            notes.append(
+                                f"{station}: shape {new.shape} != {ref.shape}"
+                            )
+                            continue
+                        stats.add_array(ref.reshape(-1, 1),
+                                        new.reshape(-1, 1))
+        if notes:
+            issues.extend(notes)
+        rows.append({
+            "component": f"Station: {comp}",
+            "stats": stats,
+            "structural_ok": structural_ok,
+            "note": "; ".join(notes),
+        })
+
+    # Receiver-line traces (aggregate all lines per component)
+    line_groups = {}
+    for event, line, seq, comp, path in line_refs:
+        line_groups.setdefault((event, comp), []).append((line, seq, path))
+    for (event, comp), entries in sorted(line_groups.items()):
+        stats = Stats()
+        structural_ok = True
+        notes = []
+        for line, seq, path in entries:
+            expected_fn = f"{event}.{line}.nc"
+            target = os.path.join(new_dir, expected_fn)
+            if expected_fn not in new_nc:
                 structural_ok = False
-                notes.append("missing files")
-            for fn in sorted(info["ref"]):
-                new_path = os.path.join(new_dir, fn)
-                if not os.path.exists(new_path):
+                notes.append(f"missing line NetCDF {expected_fn}")
+                continue
+            with Dataset(target, "r") as ds:
+                if comp not in ds.variables:
                     structural_ok = False
+                    notes.append(f"missing line variable {comp}")
                     continue
-                with open(os.path.join(ref_dir, fn), "rb") as f:
-                    ba = f.read()
-                with open(new_path, "rb") as f:
-                    bb = f.read()
-                if len(ba) != len(bb):
+                seqs = [int(v) for v in np.asarray(ds["seq"][:])]
+                if seq not in seqs:
                     structural_ok = False
-                    notes.append(f"{fn}: length differs")
+                    notes.append(f"{line}: missing seq {seq}")
                     continue
-                if ba[:632] != bb[:632]:
+                idx = seqs.index(seq)
+                ref = _read_sac_data(path)
+                new = np.asarray(ds[comp][:, idx], dtype=np.float32)
+                if ref.shape != new.shape:
                     structural_ok = False
-                    header_diff_files += 1
-                    notes.append(f"{fn}: header differs")
-                da = np.frombuffer(ba[632:], dtype="<f4")
-                db = np.frombuffer(bb[632:], dtype="<f4")
-                if da.size != db.size:
-                    structural_ok = False
+                    notes.append(
+                        f"{line} seq {seq}: shape {new.shape} != {ref.shape}"
+                    )
                     continue
-                stats.add_array(
-                    da.reshape(-1, 1), db.reshape(-1, 1)
-                )
-            if notes:
-                issues.extend(notes)
-            rows.append({
-                "component": f"SAC {group}: {comp}",
-                "stats": stats,
-                "structural_ok": structural_ok,
-                "note": "; ".join(notes),
-            })
-    return issues, rows, header_diff_files
+                stats.add_array(ref.reshape(-1, 1), new.reshape(-1, 1))
+        if notes:
+            issues.extend(notes)
+        rows.append({
+            "component": f"Line: {comp}",
+            "stats": stats,
+            "structural_ok": structural_ok,
+            "note": "; ".join(notes),
+        })
 
+    return issues, rows
 
 def compare_case_dirs(ref_dir: str, new_dir: str):
     """Compare one case directory; return structured result dict."""
@@ -250,13 +299,22 @@ def compare_case_dirs(ref_dir: str, new_dir: str):
     nc_new = sorted(
         os.path.basename(p) for p in glob.glob(os.path.join(new_dir, "*.nc"))
     )
-    if nc_ref != nc_new:
+    trace_nc = set()
+    for fn in nc_new:
+        if fn.endswith(".stations.nc"):
+            trace_nc.add(fn)
+            continue
+        with Dataset(os.path.join(new_dir, fn), "r") as ds:
+            if "record" in ds.dimensions and "seq" in ds.variables:
+                trace_nc.add(fn)
+    generic_new = [fn for fn in nc_new if fn not in trace_nc]
+    if nc_ref != generic_new:
         nc_issues.append(
-            f"file set differs: missing={sorted(set(nc_ref)-set(nc_new))} "
-            f"extra={sorted(set(nc_new)-set(nc_ref))}"
+            f"file set differs: missing={sorted(set(nc_ref)-set(generic_new))} "
+            f"extra={sorted(set(generic_new)-set(nc_ref))}"
         )
     for fn in nc_ref:
-        if fn not in nc_new:
+        if fn not in generic_new:
             continue
         issues, rows = _compare_nc_file(
             os.path.join(ref_dir, fn), os.path.join(new_dir, fn)
@@ -266,20 +324,19 @@ def compare_case_dirs(ref_dir: str, new_dir: str):
         nc_issues.extend([f"{fn}: {msg}" for msg in issues])
         nc_rows.extend(rows)
 
-    sac_issues, sac_rows, header_diff = _compare_sac_files(ref_dir, new_dir)
+    trace_issues, trace_rows = _compare_station_line(ref_dir, new_dir)
     return {
         "ref_dir": ref_dir,
         "new_dir": new_dir,
         "nc_issues": nc_issues,
         "nc_rows": nc_rows,
-        "sac_issues": sac_issues,
-        "sac_rows": sac_rows,
-        "sac_header_diff_files": header_diff,
+        "trace_issues": trace_issues,
+        "trace_rows": trace_rows,
     }
 
 
 def _evaluate_result(res, target: float, limit: float):
-    for row in res["nc_rows"] + res["sac_rows"]:
+    for row in res["nc_rows"] + res["trace_rows"]:
         stats = row["stats"]
         row["max_ratio"] = stats.max_ratio
         row["rel_l2"] = stats.rel_l2
@@ -289,11 +346,11 @@ def _evaluate_result(res, target: float, limit: float):
         )
     structural_ok = (
         not res["nc_issues"]
-        and not res["sac_issues"]
+        and not res["trace_issues"]
         and all(r["structural_ok"] for r in res["nc_rows"])
-        and all(r["structural_ok"] for r in res["sac_rows"])
+        and all(r["structural_ok"] for r in res["trace_rows"])
     )
-    rows = res["nc_rows"] + res["sac_rows"]
+    rows = res["nc_rows"] + res["trace_rows"]
     case_ok = structural_ok and all(
         r["max_ratio"] <= limit and r["rel_l2"] <= limit for r in rows
     )
@@ -313,7 +370,7 @@ def compare_directories(ref_dir: str, new_dir: str, target: float,
 
 
 def _print_case_result(res):
-    rows = res["nc_rows"] + res["sac_rows"]
+    rows = res["nc_rows"] + res["trace_rows"]
     worst_ratio = max((r["max_ratio"] for r in rows), default=0.0)
     worst_l2 = max((r["rel_l2"] for r in rows), default=0.0)
     print(
@@ -330,8 +387,8 @@ def _print_case_result(res):
             )
     if res["nc_issues"]:
         print("   NC issues:", "; ".join(res["nc_issues"][:5]))
-    if res["sac_issues"]:
-        print("   SAC issues:", "; ".join(res["sac_issues"][:5]))
+    if res["trace_issues"]:
+        print("   Trace issues:", "; ".join(res["trace_issues"][:5]))
 
 
 def _fmt(val: float) -> str:
@@ -362,9 +419,9 @@ def write_markdown_report(results, path: str, ref_root: str, new_root: str,
         "Values > upper limit are FAIL."
     )
     lines.append(
-        "- SAC components are aggregated over all station files "
-        "(`SAC station: <cmp>`) and all receiver-line files "
-        "(`SAC line: <cmp>`) of the case; NetCDF rows are per variable."
+        "- Station/line traces are compared against reference SAC traces "
+        "and aggregated per component (`Station: <cmp>`, `Line: <cmp>`); "
+        "snapshot/geometry NetCDF rows are per variable."
     )
     lines.append("- All numbers below are computed by "
                  "`dev/benchmark/compare_baselines.py` from the actual output files.")
@@ -375,7 +432,7 @@ def write_markdown_report(results, path: str, ref_root: str, new_root: str,
                  "Worst rel_L2 | Structural check | Overall |")
     lines.append("|---|---|---|---|---|---|")
     for res in results:
-        rows = res["nc_rows"] + res["sac_rows"]
+        rows = res["nc_rows"] + res["trace_rows"]
         worst_ratio = max((r["max_ratio"] for r in rows), default=0.0)
         worst_l2 = max((r["rel_l2"] for r in rows), default=0.0)
         struct_txt = "PASS" if res["structural_ok"] else "FAIL"
@@ -392,21 +449,20 @@ def write_markdown_report(results, path: str, ref_root: str, new_root: str,
             f"Reference: `{res['ref_dir']}`  \nCandidate: `{res['new_dir']}`"
         )
         lines.append("")
-        rows = res["nc_rows"] + res["sac_rows"]
+        rows = res["nc_rows"] + res["trace_rows"]
         worst_ratio = max((r["max_ratio"] for r in rows), default=0.0)
         worst_l2 = max((r["rel_l2"] for r in rows), default=0.0)
         struct_status = "PASS" if res["structural_ok"] else "FAIL"
-        if res["nc_issues"] or res["sac_issues"]:
+        if res["nc_issues"] or res["trace_issues"]:
             struct_status += " (" + "; ".join(
-                (res["nc_issues"] + res["sac_issues"])[:3]
+                (res["nc_issues"] + res["trace_issues"])[:3]
             ) + ")"
         lines.append(
             f"- Overall: **{'PASS' if res['case_ok'] else 'FAIL'}**; "
             f"worst `max_abs/max|ref|` = {_fmt(worst_ratio)}; "
             f"worst `rel_L2` = {_fmt(worst_l2)}; "
-            f"structural check (dims/vars/attrs/file sets/SAC headers): "
-            f"{struct_status}; "
-            f"SAC header-difference files: {res['sac_header_diff_files']}"
+            f"structural check (dims/vars/attrs/file sets): "
+            f"{struct_status}"
         )
         lines.append("")
         lines.append("| Component | max_abs/max|ref| | rel_L2 | Result |")

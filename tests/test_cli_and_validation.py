@@ -11,6 +11,7 @@ import unittest
 import warnings
 
 import numpy as np
+from netCDF4 import Dataset
 
 from cgfd2d import config, solver
 from cgfd2d.__main__ import main as cli_main
@@ -100,6 +101,15 @@ def _base_raw(td, source_path, station_path, output_dir,
     }
 
 
+def _read_station_seismo(directory, cmp_names, station=0):
+    import glob
+    path = glob.glob(os.path.join(directory, "*.stations.nc"))[0]
+    with Dataset(path) as ds:
+        return np.asarray(
+            [ds[name][:, station] for name in cmp_names], dtype=np.float64
+        )
+
+
 class TestConfigValidation(unittest.TestCase):
     def _valid_raw(self, td):
         source_path = os.path.join(td, "source.json")
@@ -135,6 +145,11 @@ class TestConfigValidation(unittest.TestCase):
 
             raw = self._valid_raw(td)
             raw["time"]["start"] = -1.0
+            with self.assertRaises(ValueError):
+                config.parse_config(raw)
+
+            raw = self._valid_raw(td)
+            raw["output"]["chunk_steps"] = 0
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
@@ -272,7 +287,7 @@ class TestCLI(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("running:", buf.getvalue())
             self.assertTrue(os.path.exists(
-                os.path.join(out_dir, "evt_test.recv.Vx.sac")
+                os.path.join(out_dir, "evt_test.stations.nc")
             ))
 
 
@@ -354,8 +369,8 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
                     },
                 }
                 res = self._run_sim(td, tag, raw, src, sta)
-                traces[tag] = np.asarray(
-                    res["receivers"][0]["seismo"], dtype=np.float64
+                traces[tag] = _read_station_seismo(
+                    os.path.join(td, tag), res["cmp_names"]
                 )
             n = 20
             coarse = traces["coarse"][:, :n]
@@ -409,7 +424,7 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
             },
         }
         res = self._run_sim(td, tag, raw, src, sta)
-        return np.asarray(res["receivers"][0]["seismo"], dtype=np.float64)
+        return _read_station_seismo(os.path.join(td, tag), res["cmp_names"])
 
     def test_pml_reflection_energy_below_threshold(self):
         with tempfile.TemporaryDirectory() as td:
@@ -482,16 +497,16 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
                 },
             }
             res = self._run_sim(td, "free", raw, src, sta)
-            pressure = np.asarray(
-                res["snapshots"][0]["Tii"], dtype=np.float64
-            )[0]
+            with Dataset(os.path.join(td, "free", "snap_p.nc")) as ds:
+                pressure = np.asarray(ds["Tii"][0], dtype=np.float64)
             top_ratio = (
                 np.max(np.abs(pressure[-1])) / np.max(np.abs(pressure))
             )
             self.assertLess(top_ratio, 1e-5)
-            self.assertGreater(
-                np.max(np.abs(res["receivers"][0]["seismo"])), 0.0
+            trace = _read_station_seismo(
+                os.path.join(td, "free"), res["cmp_names"]
             )
+            self.assertGreater(np.max(np.abs(trace)), 0.0)
 
 
 if __name__ == "__main__":

@@ -143,6 +143,8 @@ SimulationParams parse_params(const py::dict& d) {
   p.dt = d["dt"].cast<float>();
   p.steps = d["steps"].cast<int>();
   p.t0 = d["t0"].cast<float>();
+  p.chunk_steps =
+      d.contains("chunk_steps") ? d["chunk_steps"].cast<int>() : 10;
 
   py::dict bd = d["boundary"].cast<py::dict>();
   const char* side_names[4] = {"x_left", "x_right", "z_bottom", "z_top"};
@@ -208,17 +210,17 @@ SimulationParams parse_params(const py::dict& d) {
   return p;
 }
 
-py::dict result_to_dict(const SimResult& res) {
+py::dict simulation_metadata_to_dict(const Simulation& sim) {
   py::dict out;
-  out["ncmp"] = res.ncmp;
-  out["steps"] = res.steps;
-  out["active_snapshots"] = res.active_snapshots;
-  out["medium_type"] = res.medium_type;
-  out["visco_type"] = res.visco_type;
-  out["cmp_names"] = res.cmp_names;
+  out["steps"] = sim.steps();
+  out["ncmp"] = sim.ncmp();
+  out["medium_type"] = sim.medium_type();
+  out["visco_type"] = sim.visco_type();
+  out["is_acoustic"] = sim.is_acoustic();
+  out["cmp_names"] = sim.cmp_names();
 
   py::list recv_list;
-  for (const auto& r : res.receivers) {
+  for (const auto& r : sim.receivers()) {
     py::dict d;
     d["name"] = r.name;
     d["x"] = r.x;
@@ -227,36 +229,27 @@ py::dict result_to_dict(const SimResult& res) {
     d["dk"] = r.dk;
     d["i"] = r.i;
     d["k"] = r.k;
-    d["indx1d"] = r.indx1d;
     d["lam0"] = r.lam0;
     d["mu0"] = r.mu0;
-    d["seismo"] = vec_to_array<float>(
-        r.seismo, {static_cast<py::ssize_t>(res.ncmp),
-                   static_cast<py::ssize_t>(res.steps)});
     recv_list.append(d);
   }
   out["receivers"] = recv_list;
 
   py::list line_list;
-  for (const auto& l : res.lines) {
+  for (const auto& l : sim.lines()) {
     py::dict d;
     d["name"] = l.name;
     d["seq"] = l.seq;
     d["nr"] = l.nr;
     d["recv_seq"] = l.recv_seq;
-    d["recv_iptr"] = l.recv_iptr;
     d["recv_x"] = l.recv_x;
     d["recv_z"] = l.recv_z;
-    d["seismo"] = vec_to_array<float>(
-        l.seismo,
-        {static_cast<py::ssize_t>(l.nr), static_cast<py::ssize_t>(res.ncmp),
-         static_cast<py::ssize_t>(res.steps)});
     line_list.append(d);
   }
   out["lines"] = line_list;
 
   py::list snap_list;
-  for (const auto& s : res.snapshots) {
+  for (const auto& s : sim.snapshots()) {
     py::dict d;
     d["name"] = s.name;
     d["i1"] = s.i1;
@@ -273,27 +266,61 @@ py::dict result_to_dict(const SimResult& res) {
     d["out_stress"] = s.out_stress;
     d["out_strain"] = s.out_strain;
     d["is_acoustic"] = s.is_acoustic;
-    py::ssize_t nframes = static_cast<py::ssize_t>(s.times.size());
-    d["times"] = vec_to_array<float>(s.times, {nframes});
-    std::vector<py::ssize_t> shape = {nframes, static_cast<py::ssize_t>(s.nk),
-                                      static_cast<py::ssize_t>(s.ni)};
-    if (s.out_vel == 1) {
-      d["Vx"] = vec_to_array<float>(s.Vx, shape);
-      d["Vz"] = vec_to_array<float>(s.Vz, shape);
+    snap_list.append(d);
+  }
+  out["snapshots"] = snap_list;
+  return out;
+}
+
+py::dict simulation_chunk_to_dict(const Simulation& sim,
+                                  const SimulationChunk& chunk) {
+  py::dict out;
+  const py::ssize_t nsteps = static_cast<py::ssize_t>(chunk.nsteps);
+  const py::ssize_t ncmp = static_cast<py::ssize_t>(sim.ncmp());
+  out["start_step"] = chunk.start_step;
+  out["nsteps"] = chunk.nsteps;
+  out["times"] = vec_to_array<float>(chunk.times, {nsteps});
+  out["receivers"] = vec_to_array<float>(
+      chunk.receivers,
+      {static_cast<py::ssize_t>(sim.receivers().size()), ncmp, nsteps});
+
+  py::list line_list;
+  for (size_t ln = 0; ln < chunk.lines.size(); ln++) {
+    line_list.append(vec_to_array<float>(
+        chunk.lines[ln],
+        {static_cast<py::ssize_t>(sim.lines()[ln].nr), ncmp, nsteps}));
+  }
+  out["lines"] = line_list;
+
+  py::list snap_list;
+  for (const auto& sc : chunk.snapshots) {
+    const SnapshotInfo& info = sim.snapshots()[sc.index];
+    py::dict d;
+    d["index"] = sc.index;
+    d["name"] = info.name;
+    const py::ssize_t nframes =
+        static_cast<py::ssize_t>(sc.times.size());
+    d["times"] = vec_to_array<float>(sc.times, {nframes});
+    std::vector<py::ssize_t> shape = {
+        nframes, static_cast<py::ssize_t>(info.nk),
+        static_cast<py::ssize_t>(info.ni)};
+    if (info.out_vel == 1) {
+      d["Vx"] = vec_to_array<float>(sc.Vx, shape);
+      d["Vz"] = vec_to_array<float>(sc.Vz, shape);
     }
-    if (s.out_stress == 1) {
-      if (s.is_acoustic) {
-        d["Tii"] = vec_to_array<float>(s.Tii, shape);
+    if (info.out_stress == 1) {
+      if (info.is_acoustic) {
+        d["Tii"] = vec_to_array<float>(sc.Tii, shape);
       } else {
-        d["Txx"] = vec_to_array<float>(s.Txx, shape);
-        d["Tzz"] = vec_to_array<float>(s.Tzz, shape);
-        d["Txz"] = vec_to_array<float>(s.Txz, shape);
+        d["Txx"] = vec_to_array<float>(sc.Txx, shape);
+        d["Tzz"] = vec_to_array<float>(sc.Tzz, shape);
+        d["Txz"] = vec_to_array<float>(sc.Txz, shape);
       }
     }
-    if (s.out_strain == 1 && !s.is_acoustic) {
-      d["Exx"] = vec_to_array<float>(s.Exx, shape);
-      d["Ezz"] = vec_to_array<float>(s.Ezz, shape);
-      d["Exz"] = vec_to_array<float>(s.Exz, shape);
+    if (info.out_strain == 1 && !info.is_acoustic) {
+      d["Exx"] = vec_to_array<float>(sc.Exx, shape);
+      d["Ezz"] = vec_to_array<float>(sc.Ezz, shape);
+      d["Exz"] = vec_to_array<float>(sc.Exz, shape);
     }
     snap_list.append(d);
   }

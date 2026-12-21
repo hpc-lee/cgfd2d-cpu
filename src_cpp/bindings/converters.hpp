@@ -43,7 +43,9 @@ Source build_source_py(Grid& gd, const py::dict& source_dict, float t0,
                        float dt, const std::array<float, 4>& rk_rhs_time);
 std::vector<StationInput> parse_station_inputs(const py::list& stations);
 SimulationParams parse_params(const py::dict& d);
-py::dict result_to_dict(const SimResult& res);
+py::dict simulation_metadata_to_dict(const Simulation& sim);
+py::dict simulation_chunk_to_dict(const Simulation& sim,
+                                  const SimulationChunk& chunk);
 
 } // namespace bindings
 } // namespace cgfd2d

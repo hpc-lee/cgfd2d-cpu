@@ -38,8 +38,9 @@ Run these commands from the repository root:
 ## Output and customization
 
 The solver writes `output/volume.nc` (snapshots; `time` starts at `dt`, no
-`t=0` frame), station and receiver-line SAC files, and coordinate/metric/media
-NetCDF files (`coord_px0_pz0.nc`, `metric_px0_pz0.nc`, `media_px0_pz0.nc`).
+`t=0` frame), station traces `output/event_example.stations.nc`, receiver-line
+traces `output/event_example.line_*.nc`, and coordinate/metric/media NetCDF
+files (`coord_px0_pz0.nc`, `metric_px0_pz0.nc`, `media_px0_pz0.nc`).
 
 To run other media, boundaries, sources, media input methods, or equivalent
 methods, edit `config.json` following the complete parameter reference and

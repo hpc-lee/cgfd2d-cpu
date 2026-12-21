@@ -12,7 +12,7 @@ import numpy as np
 
 from cgfd2d import config, solver
 from cgfd2d.solver.strain import compute_strain_traces
-from cgfd2d.io import sac
+from netCDF4 import Dataset
 from cgfd2d.post import (
     draw_grid_coord,
     draw_media,
@@ -150,16 +150,34 @@ class TestPostProcessing(unittest.TestCase):
         for arr in (Exx, Ezz, Exz):
             self.assertEqual(arr.dtype, np.float32)
 
-    def test_sac_reader(self):
-        fn = os.path.join(self.td, "evt_post.sta1.Vx.sac")
-        tr = sac.read_sac(fn)
-        self.assertEqual(tr.data.shape, (21,))
-        self.assertAlmostEqual(tr.delta, 0.001, places=7)
-        self.assertAlmostEqual(tr.get("STLA"), 250.0, places=4)
-        self.assertAlmostEqual(tr.get("STEL"), -10.0, places=4)
-        self.assertEqual(int(tr.get("NPTS")), 21)
-        self.assertEqual(tr.t.shape, (21,))
-        self.assertAlmostEqual(float(tr.t[-1]), 0.02, places=6)
+    def test_station_and_line_netcdf(self):
+        sta_path = os.path.join(self.td, "evt_post.stations.nc")
+        with Dataset(sta_path, "r") as ds:
+            self.assertEqual(
+                list(ds.variables),
+                ["time", "station_name", "x", "z", "Vx", "Vz",
+                 "Txx", "Tzz", "Txz", "Exx", "Ezz", "Exz"],
+            )
+            self.assertEqual(ds["Vx"].shape, (21, 2))
+            self.assertEqual(ds["time"].shape, (21,))
+            self.assertAlmostEqual(float(ds["time"][0]), 0.001, places=6)
+            self.assertAlmostEqual(float(ds["time"][-1]), 0.021, places=6)
+            names = [
+                row.tobytes().decode("utf-8").rstrip(" \x00")
+                for row in ds["station_name"][:]
+            ]
+            self.assertEqual(names, ["sta1", "sta2"])
+            self.assertAlmostEqual(float(ds["x"][0]), 250.0, places=4)
+            self.assertAlmostEqual(float(ds["z"][1]), -20.0, places=4)
+        line_path = os.path.join(self.td, "evt_post.line_x.nc")
+        with Dataset(line_path, "r") as ds:
+            self.assertEqual(
+                list(ds.variables),
+                ["time", "seq", "x", "z", "Vx", "Vz",
+                 "Txx", "Tzz", "Txz"],
+            )
+            self.assertEqual(ds["Vx"].shape, (21, 4))
+            self.assertEqual(list(ds["seq"][:]), [0, 1, 2, 3])
 
     def test_draw_grid_media_metric(self):
         fig, ax = draw_grid_coord(

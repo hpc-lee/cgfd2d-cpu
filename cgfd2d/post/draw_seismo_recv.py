@@ -1,4 +1,4 @@
-"""Plot station seismograms stored in SAC files."""
+"""Plot station seismograms stored in a station NetCDF file."""
 
 from __future__ import annotations
 
@@ -8,9 +8,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ..config import load_config
-from ..io.sac import read_sac
-from ..io.station import parse_station_file
 from ._shared import event_name
+from .netcdf_io import open_netcdf
 
 
 def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
@@ -21,49 +20,46 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
     if not cfg.station_file:
         raise ValueError("configuration does not define a station file")
     recvprefix = event_name(cfg.source_file)
+    fname = os.path.join(output_dir, f"{recvprefix}.stations.nc")
+    with open_netcdf(fname, "draw_seismo_recv") as ds:
+        raw_names = np.asarray(ds["station_name"][:])
+        names = [
+            row.tobytes().decode("utf-8").rstrip("\x00 ")
+            for row in raw_names
+        ]
+        n_station = len(names)
+        if endid is None:
+            endid = n_station
+        if endid > n_station or startid < 1 or startid > endid:
+            raise ValueError(
+                f"station output has only {n_station} stations, need "
+                f"range {startid}..{endid}"
+            )
+        if varnm not in ds.variables:
+            raise ValueError(f"station output has no variable {varnm!r}")
+        time = np.asarray(ds["time"][:], dtype=float)
+        data = np.asarray(ds[varnm][:, startid - 1:endid], dtype=float)
 
-    stations = parse_station_file(cfg.station_file)
-    n_station = len(stations)
-    if endid is None:
-        endid = n_station
-    if endid > n_station or startid < 1 or startid > endid:
-        raise ValueError(
-            f"station file has only {n_station} stations, need "
-            f"range {startid}..{endid}"
-        )
+    if include_t0:
+        time = np.concatenate(([float(cfg.time.start)], time))
+        data = np.vstack((np.zeros((1, data.shape[1]), dtype=data.dtype),
+                          data))
 
-    # SAC traces start at step 1 (no t=0 sample); times come from the SAC header.
-    seismodata_list = []
-    seismot_list = []
-    for irec in range(startid, endid + 1):
-        recvnm = stations[irec - 1]["name"]
-        sacnm = os.path.join(
-            output_dir, f"{recvprefix}.{recvnm}.{varnm}.sac"
-        )
-        sac = read_sac(sacnm)
-        y = sac.data.astype(float)
-        t = sac.t
-        if include_t0:
-            # Prepend the unsaved t=0 zero sample.
-            y = np.concatenate(([0.0], y))
-            t = float(cfg.time.start) + np.arange(len(y)) * float(sac.delta)
-        maxabs = np.max(np.abs(y))
+    seismodata = data.copy()
+    for i in range(seismodata.shape[1]):
+        maxabs = np.max(np.abs(seismodata[:, i]))
         if maxabs > 0.0:
-            y = y / maxabs
-        seismodata_list.append(y)
-        seismot_list.append(t)
-
-    seismodata = np.column_stack(seismodata_list)
-    seismot = np.column_stack(seismot_list)
+            seismodata[:, i] /= maxabs
+    seismot = np.tile(time[:, None], (1, seismodata.shape[1]))
 
     figs = []
     for iplot, irec in enumerate(range(startid, endid + 1)):
-        fig = plt.figure(iplot + 1)
+        fig, ax = plt.subplots()
         fig.patch.set_facecolor("white")
-        plt.plot(seismot[:, iplot], seismodata[:, iplot], "b", linewidth=1.0)
-        plt.xlabel("Time (s)")
-        plt.ylabel("Amplitude")
-        plt.title(f"{varnm} recv No.{irec}")
+        ax.plot(seismot[:, iplot], seismodata[:, iplot], "b", linewidth=1.0)
+        ax.set_xlabel("Time (s)")
+        ax.set_ylabel("Amplitude")
+        ax.set_title(f"{varnm} recv No.{irec}")
         if flag_print:
             os.makedirs(out_dir, exist_ok=True)
             fig.set_size_inches(800 / 72, 400 / 72)

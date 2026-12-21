@@ -142,6 +142,7 @@ class OutputConfig:
     export_grid: bool = True
     export_metric: bool = True
     export_medium: bool = True
+    chunk_steps: int = 10
 
 
 @dataclass

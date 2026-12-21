@@ -17,6 +17,11 @@ def _open_check(fname: str, func_name: str) -> Dataset:
     return Dataset(fname, "r")
 
 
+def open_netcdf(fname: str, func_name: str) -> Dataset:
+    """Open an existing NetCDF file with a consistent missing-file error."""
+    return _open_check(fname, func_name)
+
+
 def gather_coord(output_dir: str, subs, subc, subt):
     """Read x, z coordinates, returning arrays of shape (zc, xc)."""
     fname = os.path.join(output_dir, "coord_px0_pz0.nc")

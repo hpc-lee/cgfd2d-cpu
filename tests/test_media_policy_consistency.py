@@ -6,6 +6,7 @@ input files, and do not depend on any benchmark directory.
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import tempfile
@@ -201,6 +202,14 @@ def _base_raw(td: str, medium_type: str, boundary_mode: str,
 def _run_raw(raw: dict):
     cfg = config.parse_config(raw)
     return solver.run_simulation(cfg)
+
+
+def _read_station_seismo(td, cmp_names):
+    path = glob.glob(os.path.join(td, "*.stations.nc"))[0]
+    with Dataset(path, "r") as ds:
+        return np.asarray(
+            [ds[name][:, 0] for name in cmp_names], dtype=np.float64
+        )
 
 
 class TestPolicyConstitutiveRelations(unittest.TestCase):
@@ -401,9 +410,8 @@ class TestMediaBoundarySourceMatrix(unittest.TestCase):
                                             source_kind)
                             res = _run_raw(raw)
                             self.assertTrue(res["receivers"])
-                            seismo = np.asarray(
-                                res["receivers"][0]["seismo"],
-                                dtype=np.float64)
+                            seismo = _read_station_seismo(
+                                td, res["cmp_names"])
                             self.assertTrue(np.all(np.isfinite(seismo)))
                             self.assertGreater(float(np.max(np.abs(seismo))),
                                                0.0)
@@ -444,10 +452,8 @@ class TestDegenerateMediaEquivalence(unittest.TestCase):
                         tempfile.TemporaryDirectory() as td2:
                     r_iso = self._run_import(td1, "elastic_iso", boundary, iso)
                     r_vti = self._run_import(td2, "elastic_vti", boundary, vti)
-                    a = np.asarray(r_iso["receivers"][0]["seismo"],
-                                   dtype=np.float64)
-                    b = np.asarray(r_vti["receivers"][0]["seismo"],
-                                   dtype=np.float64)
+                    a = _read_station_seismo(td1, r_iso["cmp_names"])
+                    b = _read_station_seismo(td2, r_vti["cmp_names"])
                     scale = max(float(np.max(np.abs(a))), 1e-30)
                     self.assertLessEqual(float(np.max(np.abs(a - b))) / scale,
                                          2e-5)
@@ -475,10 +481,8 @@ class TestDegenerateMediaEquivalence(unittest.TestCase):
                     r_vti = self._run_import(td1, "elastic_vti", boundary, vti)
                     r_an = self._run_import(td2, "elastic_aniso", boundary,
                                             aniso)
-                    a = np.asarray(r_vti["receivers"][0]["seismo"],
-                                   dtype=np.float64)
-                    b = np.asarray(r_an["receivers"][0]["seismo"],
-                                   dtype=np.float64)
+                    a = _read_station_seismo(td1, r_vti["cmp_names"])
+                    b = _read_station_seismo(td2, r_an["cmp_names"])
                     scale = max(float(np.max(np.abs(a))), 1e-30)
                     self.assertLessEqual(float(np.max(np.abs(a - b))) / scale,
                                          2e-5)
