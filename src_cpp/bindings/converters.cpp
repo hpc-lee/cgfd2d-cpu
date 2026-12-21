@@ -58,7 +58,7 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
     }
   } else if (input == "grid") {
     GridModel gm = parse_grid_model(d["grid_model"].cast<py::dict>());
-    md.set_grid(gd, gm);
+    md.build_grid_medium(gd, gm);
   } else if (input == "layer") {
     throw std::runtime_error(
         "layer medium input is no longer supported; convert the .md2lay "

@@ -29,7 +29,6 @@ ext_modules = [
             "src_cpp/medium/media_convert.cpp",
             "src_cpp/medium/media_eval.cpp",
             "src_cpp/medium/media_grid.cpp",
-            "src_cpp/medium/media_dispatch.cpp",
             "src_cpp/boundary/boundary.cpp",
             "src_cpp/solver/kernels.cpp",
             "src_cpp/solver/simulation.cpp",
