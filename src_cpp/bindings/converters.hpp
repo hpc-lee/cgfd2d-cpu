@@ -1,6 +1,5 @@
 #pragma once
 
-#include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -15,27 +14,16 @@
 #include "cgfd2d/medium.hpp"
 #include "cgfd2d/source.hpp"
 #include "cgfd2d/solver.hpp"
+#include "torch_tensor.hpp"
 
 namespace py = pybind11;
 
 namespace cgfd2d {
 namespace bindings {
 
-template <typename T>
-py::array_t<float> vec_to_array(const std::vector<float>& v,
-                                const std::vector<py::ssize_t>& shape) {
-  py::array_t<float> arr(shape);
-  if (!v.empty()) {
-    std::memcpy(arr.mutable_data(), v.data(), v.size() * sizeof(float));
-  }
-  return arr;
-}
-
-
 std::vector<float> array_to_vec(const py::handle& obj, const char* name);
-void check_2d_array(const py::array_t<float, py::array::c_style |
-                                           py::array::forcecast>& arr,
-                    int rows, int cols, const char* name);
+void check_2d_array(const pybind11::handle& arr, int rows, int cols, const char* name);
+
 LayerModel parse_layer_model(const py::dict& d);
 GridModel parse_grid_model(const py::dict& d);
 ParsedSource parse_source(const py::dict& d);

@@ -1,4 +1,3 @@
-#include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -16,13 +15,11 @@ PYBIND11_MODULE(_core, m) {
       .def("generate_cartesian", &Grid::generate_cartesian, py::arg("dx"),
            py::arg("dz"), py::arg("x0"), py::arg("z0"))
       .def("import_coords",
-           [](Grid& g, py::array_t<float, py::array::c_style |
-                                                  py::array::forcecast>
-                          x,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  z) {
-             check_2d_array(x, g.nk, g.ni, "x");
-             check_2d_array(z, g.nk, g.ni, "z");
+           [](Grid& g, const py::object& x_obj, const py::object& z_obj) {
+             TensorView x(x_obj, "x");
+             TensorView z(z_obj, "z");
+             check_2d_tensor(x, g.nk, g.ni, "x");
+             check_2d_tensor(z, g.nk, g.ni, "z");
              g.import_coords(x.data(), z.data());
            })
       .def("set_minmax", &Grid::set_minmax)
@@ -31,58 +28,54 @@ PYBIND11_MODULE(_core, m) {
         g.calc_metric(fd);
       })
       .def("import_metric",
-           [](Grid& g,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  jac,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  xix,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  xiz,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  ztx,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  ztz) {
-             check_2d_array(jac, g.nk, g.ni, "jac");
-             check_2d_array(xix, g.nk, g.ni, "xi_x");
-             check_2d_array(xiz, g.nk, g.ni, "xi_z");
-             check_2d_array(ztx, g.nk, g.ni, "zeta_x");
-             check_2d_array(ztz, g.nk, g.ni, "zeta_z");
+           [](Grid& g, const py::object& jac_obj, const py::object& xix_obj,
+              const py::object& xiz_obj, const py::object& ztx_obj,
+              const py::object& ztz_obj) {
+             TensorView jac(jac_obj, "jac");
+             TensorView xix(xix_obj, "xi_x");
+             TensorView xiz(xiz_obj, "xi_z");
+             TensorView ztx(ztx_obj, "zeta_x");
+             TensorView ztz(ztz_obj, "zeta_z");
+             check_2d_tensor(jac, g.nk, g.ni, "jac");
+             check_2d_tensor(xix, g.nk, g.ni, "xi_x");
+             check_2d_tensor(xiz, g.nk, g.ni, "xi_z");
+             check_2d_tensor(ztx, g.nk, g.ni, "zeta_x");
+             check_2d_tensor(ztz, g.nk, g.ni, "zeta_z");
              g.import_metric(jac.data(), xix.data(), xiz.data(),
                              ztx.data(), ztz.data());
            })
       .def("export_coord_x",
            [](const Grid& g) {
-             return vec_to_array<float>(g.export_coord_x(),
-                                        {g.nk, g.ni});
+             return vec_to_tensor(g.export_coord_x(), {g.nk, g.ni});
            })
       .def("export_coord_z",
            [](const Grid& g) {
-             return vec_to_array<float>(g.export_coord_z(),
+             return vec_to_tensor(g.export_coord_z(),
                                         {g.nk, g.ni});
            })
       .def("export_metric_jac",
            [](const Grid& g) {
-             return vec_to_array<float>(g.export_metric_jac(),
+             return vec_to_tensor(g.export_metric_jac(),
                                         {g.nk, g.ni});
            })
       .def("export_metric_xi_x",
            [](const Grid& g) {
-             return vec_to_array<float>(g.export_metric_xi_x(),
+             return vec_to_tensor(g.export_metric_xi_x(),
                                         {g.nk, g.ni});
            })
       .def("export_metric_xi_z",
            [](const Grid& g) {
-             return vec_to_array<float>(g.export_metric_xi_z(),
+             return vec_to_tensor(g.export_metric_xi_z(),
                                         {g.nk, g.ni});
            })
       .def("export_metric_zeta_x",
            [](const Grid& g) {
-             return vec_to_array<float>(g.export_metric_zeta_x(),
+             return vec_to_tensor(g.export_metric_zeta_x(),
                                         {g.nk, g.ni});
            })
       .def("export_metric_zeta_z",
            [](const Grid& g) {
-             return vec_to_array<float>(g.export_metric_zeta_z(),
+             return vec_to_tensor(g.export_metric_zeta_z(),
                                         {g.nk, g.ni});
            })
       .def_readonly("ni", &Grid::ni)
@@ -112,26 +105,24 @@ PYBIND11_MODULE(_core, m) {
       .def("export_component",
            [](const Medium& md, const std::string& name) {
              int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_array<float>(md.export_component(name), {nk, ni});
+             return vec_to_tensor(md.export_component(name), {nk, ni});
            })
       .def("set_component_physical",
            [](Medium& md, const Grid& g, const std::string& name,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  arr) {
-             check_2d_array(arr, g.nk, g.ni, name.c_str());
+              const py::object& arr_obj) {
+             TensorView arr(arr_obj, name.c_str());
+             check_2d_tensor(arr, g.nk, g.ni, name.c_str());
              md.set_component_physical(g, name, arr.data());
            })
       .def("import_el_iso",
-           [](Medium& md, const Grid& g,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  rho,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  lam,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  mu) {
-             check_2d_array(rho, g.nk, g.ni, "rho");
-             check_2d_array(lam, g.nk, g.ni, "lambda");
-             check_2d_array(mu, g.nk, g.ni, "mu");
+           [](Medium& md, const Grid& g, const py::object& rho_obj,
+              const py::object& lam_obj, const py::object& mu_obj) {
+             TensorView rho(rho_obj, "rho");
+             TensorView lam(lam_obj, "lambda");
+             TensorView mu(mu_obj, "mu");
+             check_2d_tensor(rho, g.nk, g.ni, "rho");
+             check_2d_tensor(lam, g.nk, g.ni, "lambda");
+             check_2d_tensor(mu, g.nk, g.ni, "mu");
              md.import_el_iso(g, rho.data(), lam.data(), mu.data());
            })
       .def("set_layer",
@@ -161,22 +152,22 @@ PYBIND11_MODULE(_core, m) {
       .def("export_rho",
            [](const Medium& md) {
              int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_array<float>(md.export_rho(), {nk, ni});
+             return vec_to_tensor(md.export_rho(), {nk, ni});
            })
       .def("export_slowness",
            [](const Medium& md) {
              int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_array<float>(md.export_slowness(), {nk, ni});
+             return vec_to_tensor(md.export_slowness(), {nk, ni});
            })
       .def("export_lambda",
            [](const Medium& md) {
              int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_array<float>(md.export_lambda(), {nk, ni});
+             return vec_to_tensor(md.export_lambda(), {nk, ni});
            })
       .def("export_mu",
            [](const Medium& md) {
              int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_array<float>(md.export_mu(), {nk, ni});
+             return vec_to_tensor(md.export_mu(), {nk, ni});
            })
       .def("prepare_for_time_stepping",
            &Medium::prepare_for_time_stepping)
@@ -255,13 +246,11 @@ PYBIND11_MODULE(_core, m) {
            py::arg("max_steps"));
   m.def("_policy_interior_rates",
         [](int medium_kind, const py::dict& coeffs,
-           py::array_t<float, py::array::c_style | py::array::forcecast>
-               packed) {
-          auto arr = py::array_t<float, py::array::c_style |
-                                         py::array::forcecast>::ensure(packed);
-          if (!arr || arr.ndim() != 2 || arr.shape(1) != 16) {
+           const py::object& packed_obj) {
+          TensorView arr(packed_obj, "packed");
+          if (arr.ndim() != 2 || arr.shape(1) != 16) {
             throw std::runtime_error(
-                "_policy_interior_rates expects a (n, 16) float array");
+                "_policy_interior_rates expects a (n, 16) float tensor");
           }
           const int n = static_cast<int>(arr.shape(0));
           std::vector<std::vector<float>> storage(10);
@@ -315,24 +304,21 @@ PYBIND11_MODULE(_core, m) {
             hP[i] = out.hP;
           }
           py::dict out;
-          out["hVx"] = cgfd2d::bindings::vec_to_array<float>(hVx, {n});
-          out["hVz"] = cgfd2d::bindings::vec_to_array<float>(hVz, {n});
-          out["hTxx"] = cgfd2d::bindings::vec_to_array<float>(hTxx, {n});
-          out["hTzz"] = cgfd2d::bindings::vec_to_array<float>(hTzz, {n});
-          out["hTxz"] = cgfd2d::bindings::vec_to_array<float>(hTxz, {n});
-          out["hP"] = cgfd2d::bindings::vec_to_array<float>(hP, {n});
+          out["hVx"] = cgfd2d::bindings::vec_to_tensor(hVx, {n});
+          out["hVz"] = cgfd2d::bindings::vec_to_tensor(hVz, {n});
+          out["hTxx"] = cgfd2d::bindings::vec_to_tensor(hTxx, {n});
+          out["hTzz"] = cgfd2d::bindings::vec_to_tensor(hTzz, {n});
+          out["hTxz"] = cgfd2d::bindings::vec_to_tensor(hTxz, {n});
+          out["hP"] = cgfd2d::bindings::vec_to_tensor(hP, {n});
           return out;
         })
       .def("_policy_directional_rates",
            [](int medium_kind, const py::dict& coeffs,
-              py::array_t<float, py::array::c_style | py::array::forcecast>
-                  packed) {
-             auto arr =
-                 py::array_t<float, py::array::c_style |
-                                       py::array::forcecast>::ensure(packed);
-             if (!arr || arr.ndim() != 2 || arr.shape(1) != 8) {
+              const py::object& packed_obj) {
+             TensorView arr(packed_obj, "packed");
+             if (arr.ndim() != 2 || arr.shape(1) != 8) {
                throw std::runtime_error(
-                   "_policy_directional_rates expects a (n, 8) float array");
+                   "_policy_directional_rates expects a (n, 8) float tensor");
              }
              const int n = static_cast<int>(arr.shape(0));
              std::vector<std::vector<float>> storage(10);
@@ -379,12 +365,12 @@ PYBIND11_MODULE(_core, m) {
                hP[i] = out.hP;
              }
              py::dict out;
-             out["hVx"] = cgfd2d::bindings::vec_to_array<float>(hVx, {n});
-             out["hVz"] = cgfd2d::bindings::vec_to_array<float>(hVz, {n});
-             out["hTxx"] = cgfd2d::bindings::vec_to_array<float>(hTxx, {n});
-             out["hTzz"] = cgfd2d::bindings::vec_to_array<float>(hTzz, {n});
-             out["hTxz"] = cgfd2d::bindings::vec_to_array<float>(hTxz, {n});
-             out["hP"] = cgfd2d::bindings::vec_to_array<float>(hP, {n});
+             out["hVx"] = cgfd2d::bindings::vec_to_tensor(hVx, {n});
+             out["hVz"] = cgfd2d::bindings::vec_to_tensor(hVz, {n});
+             out["hTxx"] = cgfd2d::bindings::vec_to_tensor(hTxx, {n});
+             out["hTzz"] = cgfd2d::bindings::vec_to_tensor(hTzz, {n});
+             out["hTxz"] = cgfd2d::bindings::vec_to_tensor(hTxz, {n});
+             out["hP"] = cgfd2d::bindings::vec_to_tensor(hP, {n});
              return out;
            });
 

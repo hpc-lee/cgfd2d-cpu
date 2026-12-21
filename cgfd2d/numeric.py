@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
+import torch
 
 
-def f32(value: Any) -> np.float32:
-    """Convert a value to float32."""
-    return np.float32(value)
+def f32(value: Any) -> float:
+    """Round a Python scalar to float32 and return it as a Python float."""
+    return float(torch.tensor(float(value), dtype=torch.float32).item())

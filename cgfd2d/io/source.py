@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
-import numpy as np
+import torch
 
 from ..config.models import SourceConfig
 from ..numeric import f32
@@ -127,11 +127,11 @@ def _parse_analytic_source(data: Dict[str, Any], mechanism: str,
         "mxx": 0.0,
         "mzz": 0.0,
         "mxz": 0.0,
-        "f1": np.zeros(0, dtype=np.float32),
-        "f3": np.zeros(0, dtype=np.float32),
-        "m11": np.zeros(0, dtype=np.float32),
-        "m33": np.zeros(0, dtype=np.float32),
-        "m13": np.zeros(0, dtype=np.float32),
+        "f1": torch.zeros(0, dtype=torch.float32),
+        "f3": torch.zeros(0, dtype=torch.float32),
+        "m11": torch.zeros(0, dtype=torch.float32),
+        "m33": torch.zeros(0, dtype=torch.float32),
+        "m13": torch.zeros(0, dtype=torch.float32),
     }
     if mechanism in ("force", "both"):
         force = _expect_dict(
@@ -190,7 +190,7 @@ def _parse_discrete_source(data: Dict[str, Any], mechanism: str,
         "moment_xx": "m11", "moment_zz": "m33", "moment_xz": "m13",
     }
     for key in ("f1", "f3", "m11", "m33", "m13"):
-        rec[key] = np.zeros(nt, dtype=np.float32)
+        rec[key] = torch.zeros(nt, dtype=torch.float32)
     for sample_key in allowed_samples:
         values = _number_list(
             _required(samples, sample_key, f"{path}.samples"),
@@ -201,7 +201,7 @@ def _parse_discrete_source(data: Dict[str, Any], mechanism: str,
                 f"{path}.samples.{sample_key}: expected {nt} samples, "
                 f"got {len(values)}"
             )
-        rec[mapping[sample_key]] = np.asarray(values, dtype=np.float32)
+        rec[mapping[sample_key]] = torch.tensor(values, dtype=torch.float32)
     return rec
 
 

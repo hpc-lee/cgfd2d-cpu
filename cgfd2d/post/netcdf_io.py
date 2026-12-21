@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-import numpy as np
+import torch
 from netCDF4 import Dataset
 
 from ..io.netcdf import read_2d_var, subsample_bounds
@@ -14,7 +14,9 @@ from ..config import load_config
 def _open_check(fname: str, func_name: str) -> Dataset:
     if not os.path.exists(fname):
         raise FileNotFoundError(f"{func_name}: file {fname} does not exist")
-    return Dataset(fname, "r")
+    ds = Dataset(fname, "r")
+    ds.set_auto_mask(False)
+    return ds
 
 
 def open_netcdf(fname: str, func_name: str) -> Dataset:
@@ -76,7 +78,7 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
             zlen = len(range(z0, z1, int(subt[1])))
             xlen = len(range(x0, x1, int(subt[0])))
             return (
-                np.zeros((zlen, xlen), dtype=np.float32),
+                torch.zeros((zlen, xlen), dtype=torch.float32),
                 float(cfg.time.start),
             )
 
@@ -87,7 +89,8 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
                 f"{nlayer}th layer is beyond current time dim ({ntime}) in "
                 f"{fname}"
             )
-        v = ds[varnm][nlayer - 1, slice_z, slice_x]
-        v = np.asarray(v)
+        v = torch.as_tensor(
+            ds[varnm][nlayer - 1, slice_z, slice_x], dtype=torch.float32
+        )
         t = float(ds["time"][nlayer - 1])
     return v, t

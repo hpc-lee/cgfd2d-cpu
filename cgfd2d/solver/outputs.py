@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any, Dict
 
-import numpy as np
+import torch
 from netCDF4 import Dataset
 
 from ..config.models import SimulationConfig, SourceConfig
@@ -34,6 +34,12 @@ def estimate_snapshot_bytes(cfg: SimulationConfig, steps: int) -> int:
 
 def _create_f4_variable(ds: Dataset, name: str, dims):
     return ds.createVariable(name, "f4", dims)
+
+
+def _to_netcdf_array(value):
+    if not isinstance(value, torch.Tensor):
+        value = torch.as_tensor(value)
+    return value.detach().cpu().contiguous().__array__()
 
 
 class _SnapshotWriter:
@@ -73,16 +79,18 @@ class _SnapshotWriter:
                     )
         self.ds.setncattr(
             "first_index_to_snapshot_output",
-            np.array([int(meta["i1_to_glob"]), int(meta["k1_to_glob"])],
-                     dtype=np.int32),
+            torch.tensor([int(meta["i1_to_glob"]), int(meta["k1_to_glob"])],
+                         dtype=torch.int32).__array__(),
         )
         self.ds.setncattr(
             "first_index_in_this_thread_with_ghosts",
-            np.array([int(meta["i1"]), int(meta["k1"])], dtype=np.int32),
+            torch.tensor([int(meta["i1"]), int(meta["k1"])],
+                         dtype=torch.int32).__array__(),
         )
         self.ds.setncattr(
             "index_stride_in_this_thread",
-            np.array([int(meta["di"]), int(meta["dk"])], dtype=np.int32),
+            torch.tensor([int(meta["di"]), int(meta["dk"])],
+                         dtype=torch.int32).__array__(),
         )
         self.offset = 0
 
@@ -91,10 +99,12 @@ class _SnapshotWriter:
         if nframes == 0:
             return
         sl = slice(self.offset, self.offset + nframes)
-        self.time[sl] = np.asarray(snap_chunk["times"], dtype=np.float32)
+        self.time[sl] = _to_netcdf_array(snap_chunk["times"])
         for name, var in self.variables.items():
-            data = np.asarray(snap_chunk[name], dtype=np.float32)
-            var[sl, :, :] = data.reshape(nframes, self.nk, self.ni)
+            data = torch.as_tensor(snap_chunk[name], dtype=torch.float32)
+            var[sl, :, :] = _to_netcdf_array(
+                data.reshape(nframes, self.nk, self.ni)
+            )
         self.offset += nframes
 
     def close(self) -> None:
@@ -123,11 +133,18 @@ class _StationWriter:
             st["name"].encode("utf-8")[:max_len].ljust(max_len, b" ")
             for st in stations
         )
-        names_var[:] = np.frombuffer(buf, dtype="S1").reshape(nsta, max_len)
+        names_var[:] = [
+            [bytes([c]) for c in buf[i * max_len:(i + 1) * max_len]]
+            for i in range(nsta)
+        ]
         x_var = _create_f4_variable(self.ds, "x", ("station",))
         z_var = _create_f4_variable(self.ds, "z", ("station",))
-        x_var[:] = np.asarray([st["x"] for st in stations], dtype=np.float32)
-        z_var[:] = np.asarray([st["z"] for st in stations], dtype=np.float32)
+        x_var[:] = _to_netcdf_array(
+            torch.tensor([st["x"] for st in stations], dtype=torch.float32)
+        )
+        z_var[:] = _to_netcdf_array(
+            torch.tensor([st["z"] for st in stations], dtype=torch.float32)
+        )
         self.variables = {
             name: _create_f4_variable(self.ds, name, ("time", "station"))
             for name in self.cmp_names
@@ -144,21 +161,23 @@ class _StationWriter:
         if n == 0:
             return
         sl = slice(self.offset, self.offset + n)
-        self.time[sl] = np.asarray(chunk["times"], dtype=np.float32)
-        data = np.asarray(chunk["receivers"], dtype=np.float32)
+        self.time[sl] = _to_netcdf_array(chunk["times"])
+        data = torch.as_tensor(chunk["receivers"], dtype=torch.float32)
         for icmp, name in enumerate(self.cmp_names):
-            self.variables[name][sl, :] = data[:, icmp, :].T
+            self.variables[name][sl, :] = _to_netcdf_array(
+                data[:, icmp, :].T
+            )
         if self.include_strain:
-            exx = np.empty((n, self.nsta), dtype=np.float32)
-            ezz = np.empty((n, self.nsta), dtype=np.float32)
-            exz = np.empty((n, self.nsta), dtype=np.float32)
+            exx = torch.empty((n, self.nsta), dtype=torch.float32)
+            ezz = torch.empty((n, self.nsta), dtype=torch.float32)
+            exz = torch.empty((n, self.nsta), dtype=torch.float32)
             for i, st in enumerate(self.stations):
                 exx[:, i], ezz[:, i], exz[:, i] = compute_strain_traces(
                     data[i], float(st["lam0"]), float(st["mu0"])
                 )
-            self.variables["Exx"][sl, :] = exx
-            self.variables["Ezz"][sl, :] = ezz
-            self.variables["Exz"][sl, :] = exz
+            self.variables["Exx"][sl, :] = _to_netcdf_array(exx)
+            self.variables["Ezz"][sl, :] = _to_netcdf_array(ezz)
+            self.variables["Exz"][sl, :] = _to_netcdf_array(exz)
         self.offset += n
 
     def close(self) -> None:
@@ -178,26 +197,34 @@ class _LineWriter:
         self.ds.createDimension("record", nr)
         self.time = _create_f4_variable(self.ds, "time", ("time",))
         seq_var = self.ds.createVariable("seq", "i4", ("record",))
-        seq_var[:] = np.asarray(line["recv_seq"], dtype=np.int32)
+        seq_var[:] = torch.tensor(
+            line["recv_seq"], dtype=torch.int32
+        ).__array__()
         x_var = _create_f4_variable(self.ds, "x", ("record",))
         z_var = _create_f4_variable(self.ds, "z", ("record",))
-        x_var[:] = np.asarray(line["recv_x"], dtype=np.float32)
-        z_var[:] = np.asarray(line["recv_z"], dtype=np.float32)
+        x_var[:] = _to_netcdf_array(
+            torch.tensor(line["recv_x"], dtype=torch.float32)
+        )
+        z_var[:] = _to_netcdf_array(
+            torch.tensor(line["recv_z"], dtype=torch.float32)
+        )
         self.variables = {
             name: _create_f4_variable(self.ds, name, ("time", "record"))
             for name in self.cmp_names
         }
         self.offset = 0
 
-    def append(self, chunk: Dict[str, Any], data: np.ndarray) -> None:
+    def append(self, chunk: Dict[str, Any], data: torch.Tensor) -> None:
         n = int(chunk["nsteps"])
         if n == 0:
             return
         sl = slice(self.offset, self.offset + n)
-        self.time[sl] = np.asarray(chunk["times"], dtype=np.float32)
-        arr = np.asarray(data, dtype=np.float32)
+        self.time[sl] = _to_netcdf_array(chunk["times"])
+        arr = torch.as_tensor(data, dtype=torch.float32)
         for icmp, name in enumerate(self.cmp_names):
-            self.variables[name][sl, :] = arr[:, icmp, :].T
+            self.variables[name][sl, :] = _to_netcdf_array(
+                arr[:, icmp, :].T
+            )
         self.offset += n
 
     def close(self) -> None:

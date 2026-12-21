@@ -2,27 +2,28 @@
 
 from __future__ import annotations
 
-import numpy as np
+import torch
 
 
-def compute_strain_traces(seismo: np.ndarray, lam0: float, mu0: float):
-    lam = np.float32(lam0)
-    mu = np.float32(mu0)
-    one = np.float32(1.0)
-    two = np.float32(2.0)
-    three = np.float32(3.0)
+def compute_strain_traces(seismo: torch.Tensor, lam0: float, mu0: float):
+    lam = torch.tensor(lam0, dtype=torch.float32)
+    mu = torch.tensor(mu0, dtype=torch.float32)
+    one = torch.tensor(1.0, dtype=torch.float32)
+    two = torch.tensor(2.0, dtype=torch.float32)
+    three = torch.tensor(3.0, dtype=torch.float32)
     lam_term = three * lam + two * mu
-    E1 = np.float32((lam + mu) / (mu * lam_term))
-    E2 = np.float32(-lam / (two * mu * lam_term))
-    E3 = np.float32(one / mu)
+    E1 = (lam + mu) / (mu * lam_term)
+    E2 = -lam / (two * mu * lam_term)
+    E3 = one / mu
 
-    Txx = np.asarray(seismo[2], dtype=np.float32)
-    Tzz = np.asarray(seismo[3], dtype=np.float32)
-    Txz = np.asarray(seismo[4], dtype=np.float32)
+    seismo = torch.as_tensor(seismo, dtype=torch.float32)
+    Txx = seismo[2]
+    Tzz = seismo[3]
+    Txz = seismo[4]
 
-    E0 = np.asarray(E2 * (Txx + Tzz), dtype=np.float32)
-    diff = np.float32(E2 - E1)
-    Exx = np.asarray(E0 - diff * Txx, dtype=np.float32)
-    Ezz = np.asarray(E0 - diff * Tzz, dtype=np.float32)
-    Exz = np.asarray(np.float32(0.5) * E3 * Txz, dtype=np.float32)
+    E0 = E2 * (Txx + Tzz)
+    diff = E2 - E1
+    Exx = E0 - diff * Txx
+    Ezz = E0 - diff * Tzz
+    Exz = torch.tensor(0.5, dtype=torch.float32) * E3 * Txz
     return Exx, Ezz, Exz

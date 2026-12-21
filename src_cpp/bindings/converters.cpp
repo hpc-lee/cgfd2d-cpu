@@ -4,25 +4,13 @@ namespace cgfd2d {
 namespace bindings {
 
 std::vector<float> array_to_vec(const py::handle& obj, const char* name) {
-  py::array_t<float, py::array::c_style | py::array::forcecast> arr =
-      py::array_t<float, py::array::c_style | py::array::forcecast>::ensure(
-          obj);
-  if (!arr) {
-    throw std::runtime_error(std::string("Failed to convert array: ") + name);
-  }
-  const float* ptr = arr.data();
-  size_t n = static_cast<size_t>(arr.size());
-  return std::vector<float>(ptr, ptr + n);
+  return tensor_to_vec(obj, name);
 }
 
-void check_2d_array(const py::array_t<float, py::array::c_style |
-                                           py::array::forcecast>& arr,
-                    int rows, int cols, const char* name) {
-  if (arr.ndim() != 2 || arr.shape(0) != rows || arr.shape(1) != cols) {
-    throw std::runtime_error(std::string("Expected array ") + name +
-                             " with shape (" + std::to_string(rows) + ", " +
-                             std::to_string(cols) + ")");
-  }
+void check_2d_array(const py::handle& arr, int rows, int cols,
+                    const char* name) {
+  TensorView view(arr, name);
+  check_2d_tensor(view, rows, cols, name);
 }
 
 LayerModel parse_layer_model(const py::dict& d) {
@@ -42,7 +30,7 @@ LayerModel parse_layer_model(const py::dict& d) {
     for (auto item : itf) {
       std::string key = py::str(item.first);
       if (key == "npoint" || key == "xloc" || key == "elevation") continue;
-      if (py::isinstance<py::array>(item.second)) {
+      if (is_tensor_like(item.second)) {
         li.fields[key] = array_to_vec(item.second, key.c_str());
       }
     }
@@ -68,7 +56,7 @@ GridModel parse_grid_model(const py::dict& d) {
         key == "DX") {
       continue;
     }
-    if (py::isinstance<py::array>(item.second)) {
+    if (is_tensor_like(item.second)) {
       gm.fields[key] = array_to_vec(item.second, key.c_str());
     }
   }
@@ -279,14 +267,14 @@ py::dict simulation_chunk_to_dict(const Simulation& sim,
   const py::ssize_t ncmp = static_cast<py::ssize_t>(sim.ncmp());
   out["start_step"] = chunk.start_step;
   out["nsteps"] = chunk.nsteps;
-  out["times"] = vec_to_array<float>(chunk.times, {nsteps});
-  out["receivers"] = vec_to_array<float>(
+  out["times"] = vec_to_tensor(chunk.times, {nsteps});
+  out["receivers"] = vec_to_tensor(
       chunk.receivers,
       {static_cast<py::ssize_t>(sim.receivers().size()), ncmp, nsteps});
 
   py::list line_list;
   for (size_t ln = 0; ln < chunk.lines.size(); ln++) {
-    line_list.append(vec_to_array<float>(
+    line_list.append(vec_to_tensor(
         chunk.lines[ln],
         {static_cast<py::ssize_t>(sim.lines()[ln].nr), ncmp, nsteps}));
   }
@@ -300,27 +288,27 @@ py::dict simulation_chunk_to_dict(const Simulation& sim,
     d["name"] = info.name;
     const py::ssize_t nframes =
         static_cast<py::ssize_t>(sc.times.size());
-    d["times"] = vec_to_array<float>(sc.times, {nframes});
+    d["times"] = vec_to_tensor(sc.times, {nframes});
     std::vector<py::ssize_t> shape = {
         nframes, static_cast<py::ssize_t>(info.nk),
         static_cast<py::ssize_t>(info.ni)};
     if (info.out_vel == 1) {
-      d["Vx"] = vec_to_array<float>(sc.Vx, shape);
-      d["Vz"] = vec_to_array<float>(sc.Vz, shape);
+      d["Vx"] = vec_to_tensor(sc.Vx, shape);
+      d["Vz"] = vec_to_tensor(sc.Vz, shape);
     }
     if (info.out_stress == 1) {
       if (info.is_acoustic) {
-        d["Tii"] = vec_to_array<float>(sc.Tii, shape);
+        d["Tii"] = vec_to_tensor(sc.Tii, shape);
       } else {
-        d["Txx"] = vec_to_array<float>(sc.Txx, shape);
-        d["Tzz"] = vec_to_array<float>(sc.Tzz, shape);
-        d["Txz"] = vec_to_array<float>(sc.Txz, shape);
+        d["Txx"] = vec_to_tensor(sc.Txx, shape);
+        d["Tzz"] = vec_to_tensor(sc.Tzz, shape);
+        d["Txz"] = vec_to_tensor(sc.Txz, shape);
       }
     }
     if (info.out_strain == 1 && !info.is_acoustic) {
-      d["Exx"] = vec_to_array<float>(sc.Exx, shape);
-      d["Ezz"] = vec_to_array<float>(sc.Ezz, shape);
-      d["Exz"] = vec_to_array<float>(sc.Exz, shape);
+      d["Exx"] = vec_to_tensor(sc.Exx, shape);
+      d["Ezz"] = vec_to_tensor(sc.Ezz, shape);
+      d["Exz"] = vec_to_tensor(sc.Exz, shape);
     }
     snap_list.append(d);
   }

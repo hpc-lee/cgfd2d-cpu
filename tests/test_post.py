@@ -9,6 +9,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import torch
 
 from cgfd2d import config, solver
 from cgfd2d.solver.strain import compute_strain_traces
@@ -126,29 +127,29 @@ class TestPostProcessing(unittest.TestCase):
         self.assertAlmostEqual(float(z[0, 0]), -300.0, places=4)
         self.assertAlmostEqual(float(z[-1, 0]), 0.0, places=4)
         rho = gather_media(self.td, "rho", subs, subc, subt)
-        self.assertTrue(np.all(rho == np.float32(1500.0)))
+        self.assertTrue(bool(torch.all(rho == 1500.0)))
         jac = gather_metric(self.td, "jac", subs, subc, subt)
         self.assertGreater(float(jac[0, 0]), 0.0)
         v, t = gather_snap(
             self.cfg_path, self.td, 2, "Vx", subs, subc, subt, snap_id=1
         )
         self.assertEqual(v.shape, (31, 51))
-        self.assertTrue(np.all(np.isfinite(v)))
+        self.assertTrue(bool(torch.isfinite(v).all()))
         self.assertAlmostEqual(t, 0.011, places=5)
 
         v0, t0 = gather_snap(
             self.cfg_path, self.td, 0, "Vx", subs, subc, subt, snap_id=1
         )
         self.assertEqual(v0.shape, (31, 51))
-        self.assertEqual(v0.dtype, np.float32)
-        self.assertTrue(np.all(v0 == 0.0))
+        self.assertEqual(v0.dtype, torch.float32)
+        self.assertTrue(bool(torch.all(v0 == 0.0)))
         self.assertEqual(t0, 0.0)
 
     def test_strain_conversion_is_float32(self):
         data = np.arange(15, dtype=np.float32).reshape(5, 3)
         Exx, Ezz, Exz = compute_strain_traces(data, 1.5e9, 6.0e9)
         for arr in (Exx, Ezz, Exz):
-            self.assertEqual(arr.dtype, np.float32)
+            self.assertEqual(arr.dtype, torch.float32)
 
     def test_station_and_line_netcdf(self):
         sta_path = os.path.join(self.td, "evt_post.stations.nc")
@@ -259,9 +260,9 @@ class TestPostProcessing(unittest.TestCase):
             include_t0=True, out_dir=self.td,
         )
         self.assertEqual(data_t0.shape, (22, 1))
-        self.assertTrue(np.all(data_t0[0, :] == 0.0))
+        self.assertTrue(bool(torch.all(data_t0[0, :] == 0.0)))
         self.assertEqual(t_t0[0, 0], 0.0)
-        self.assertAlmostEqual(t_t0[-1, 0], 0.021, places=6)
+        self.assertAlmostEqual(float(t_t0[-1, 0]), 0.021, places=6)
         for f in figs_t0:
             plt.close(f)
 
@@ -270,9 +271,9 @@ class TestPostProcessing(unittest.TestCase):
             include_t0=True, out_dir=self.td,
         )
         self.assertEqual(ldata_t0.shape, (4, 22))
-        self.assertTrue(np.all(ldata_t0[:, 0] == 0.0))
+        self.assertTrue(bool(torch.all(ldata_t0[:, 0] == 0.0)))
         self.assertEqual(lt_t0[0, 0], 0.0)
-        self.assertAlmostEqual(lt_t0[0, -1], 0.021, places=6)
+        self.assertAlmostEqual(float(lt_t0[0, -1]), 0.021, places=6)
         plt.close(fig_t0)
 
 

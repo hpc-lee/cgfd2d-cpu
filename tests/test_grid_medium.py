@@ -3,6 +3,7 @@ import tempfile
 import unittest
 
 import numpy as np
+import torch
 
 from cgfd2d import _core
 from cgfd2d.io import media as media_io
@@ -165,7 +166,7 @@ class TestGridMedium(unittest.TestCase):
         )
         md_ani = _core.Medium(gd, 4, 0, 0)
         md_ani.set_code()
-        self.assertTrue(np.all(md_ani.export_component("c15") == 0.0))
+        self.assertTrue(bool((md_ani.export_component("c15") == 0.0).all()))
         md_gmb = _core.Medium(gd, 5, 2, 2)
         md_gmb.set_code()
         self.assertEqual(
@@ -176,7 +177,7 @@ class TestGridMedium(unittest.TestCase):
         md_gmb.cal_gmb_coeffs(5.0, 1.0, 15.0)
         ylam1 = md_gmb.export_component("Ylam1")
         self.assertEqual(ylam1.shape, (7, 11))
-        self.assertTrue(np.all(np.isfinite(ylam1)))
+        self.assertTrue(bool(torch.isfinite(ylam1).all()))
 
 
 if __name__ == "__main__":

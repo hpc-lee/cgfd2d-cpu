@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 
 import matplotlib.pyplot as plt
-import numpy as np
+import torch
 
 from ..config import load_config
-from ._shared import event_name
+from ._shared import event_name, to_plot_array
 from .netcdf_io import open_netcdf
 
 
@@ -22,7 +22,7 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
     recvprefix = event_name(cfg.source_file)
     fname = os.path.join(output_dir, f"{recvprefix}.stations.nc")
     with open_netcdf(fname, "draw_seismo_recv") as ds:
-        raw_names = np.asarray(ds["station_name"][:])
+        raw_names = ds["station_name"][:]
         names = [
             row.tobytes().decode("utf-8").rstrip("\x00 ")
             for row in raw_names
@@ -37,26 +37,34 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
             )
         if varnm not in ds.variables:
             raise ValueError(f"station output has no variable {varnm!r}")
-        time = np.asarray(ds["time"][:], dtype=float)
-        data = np.asarray(ds[varnm][:, startid - 1:endid], dtype=float)
+        time = torch.as_tensor(ds["time"][:], dtype=torch.float32)
+        data = torch.as_tensor(
+            ds[varnm][:, startid - 1:endid], dtype=torch.float32
+        )
 
     if include_t0:
-        time = np.concatenate(([float(cfg.time.start)], time))
-        data = np.vstack((np.zeros((1, data.shape[1]), dtype=data.dtype),
-                          data))
+        time = torch.cat((torch.tensor([cfg.time.start],
+                                       dtype=time.dtype), time))
+        data = torch.vstack((torch.zeros((1, data.shape[1]),
+                                         dtype=data.dtype), data))
 
-    seismodata = data.copy()
+    seismodata = data.clone()
     for i in range(seismodata.shape[1]):
-        maxabs = np.max(np.abs(seismodata[:, i]))
+        maxabs = torch.max(torch.abs(seismodata[:, i]))
         if maxabs > 0.0:
             seismodata[:, i] /= maxabs
-    seismot = np.tile(time[:, None], (1, seismodata.shape[1]))
+    seismot = time.unsqueeze(1).repeat(1, seismodata.shape[1])
 
     figs = []
     for iplot, irec in enumerate(range(startid, endid + 1)):
         fig, ax = plt.subplots()
         fig.patch.set_facecolor("white")
-        ax.plot(seismot[:, iplot], seismodata[:, iplot], "b", linewidth=1.0)
+        ax.plot(
+            to_plot_array(seismot[:, iplot]),
+            to_plot_array(seismodata[:, iplot]),
+            "b",
+            linewidth=1.0,
+        )
         ax.set_xlabel("Time (s)")
         ax.set_ylabel("Amplitude")
         ax.set_title(f"{varnm} recv No.{irec}")

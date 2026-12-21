@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import io
+import math
 import os
 
-import numpy as np
 import matplotlib.pyplot as plt
 from PIL import Image
 
 from ..config import load_config
+from ._shared import to_plot_array
 from .netcdf_io import gather_coord, gather_snap
 
 
@@ -39,7 +40,7 @@ def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",
     subc1 = [0, 0]
     for d in range(2):
         if subc[d] == -1:
-            subc1[d] = int(np.ceil((snap_subc[d] - subs[d] + 1) / subt[d]))
+            subc1[d] = int(math.ceil((snap_subc[d] - subs[d] + 1) / subt[d]))
         else:
             subc1[d] = int(subc[d])
 
@@ -67,11 +68,15 @@ def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",
         ax.clear()
         if scl_caxis is not None:
             mesh = ax.pcolormesh(
-                x, z, v, shading="gouraud", cmap=clrmp,
+                to_plot_array(x), to_plot_array(z), to_plot_array(v),
+                shading="gouraud", cmap=clrmp,
                 vmin=scl_caxis[0], vmax=scl_caxis[1],
             )
         else:
-            mesh = ax.pcolormesh(x, z, v, shading="gouraud", cmap=clrmp)
+            mesh = ax.pcolormesh(
+                to_plot_array(x), to_plot_array(z), to_plot_array(v),
+                shading="gouraud", cmap=clrmp,
+            )
         ax.set_xlabel(f"X axis ({str_unit})")
         ax.set_ylabel(f"Z axis ({str_unit})")
         if scl_daspect is not None and scl_daspect[0] == scl_daspect[1]:

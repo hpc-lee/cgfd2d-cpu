@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 
 import matplotlib.pyplot as plt
-import numpy as np
+import torch
 
 from ..config import load_config
-from ._shared import event_name
+from ._shared import event_name, to_plot_array
 from .netcdf_io import open_netcdf
 
 
@@ -27,36 +27,45 @@ def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
     with open_netcdf(fname, "draw_seismo_line") as ds:
         if varnm not in ds.variables:
             raise ValueError(f"line output has no variable {varnm!r}")
-        time = np.asarray(ds["time"][:], dtype=float)
-        data = np.asarray(ds[varnm][:], dtype=float).T
-        seq = np.asarray(ds["seq"][:], dtype=int)
+        time = torch.as_tensor(
+            ds["time"][:], dtype=torch.float32
+        )
+        data = torch.as_tensor(
+            ds[varnm][:], dtype=torch.float32
+        ).T
+        seq = torch.as_tensor(ds["seq"][:], dtype=torch.int64)
 
     if include_t0:
-        time = np.concatenate(([float(cfg.time.start)], time))
-        data = np.hstack((np.zeros((data.shape[0], 1), dtype=data.dtype),
-                          data))
+        time = torch.cat((torch.tensor([cfg.time.start],
+                                       dtype=time.dtype), time))
+        data = torch.hstack((torch.zeros((data.shape[0], 1),
+                                         dtype=data.dtype), data))
 
-    seismodata = data.copy()
+    seismodata = data.clone()
     for irec in range(seismodata.shape[0]):
-        ymax = np.max(seismodata[irec, :])
+        ymax = torch.max(seismodata[irec, :])
         if ymax != 0.0:
             seismodata[irec, :] /= ymax
     nrec = seismodata.shape[0]
-    seismot = np.tile(time[None, :], (nrec, 1))
+    seismot = time.unsqueeze(0).repeat(nrec, 1)
 
-    scl = np.max(np.abs(seismodata))
+    scl = torch.max(torch.abs(seismodata))
     ytickincre = 10
     fig, ax = plt.subplots()
     fig.patch.set_facecolor("white")
     for irec in range(nrec):
-        ax.plot(seismot[irec, :], seismodata[irec, :] + irec * (2 * scl), "b")
+        ax.plot(
+            to_plot_array(seismot[irec, :]),
+            to_plot_array(seismodata[irec, :] + irec * (2 * scl)),
+            "b",
+        )
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Receiver ID")
     ax.set_title(f"{varnm} at No.{lineid} Receiver Line ({line.name})")
-    tick_idx = np.arange(0, nrec, ytickincre)
-    ax.set_yticks(tick_idx * (2 * scl))
+    tick_idx = torch.arange(0, nrec, ytickincre)
+    ax.set_yticks(to_plot_array(tick_idx * (2 * scl)))
     ax.set_yticklabels([str(int(seq[i]) + 1) for i in tick_idx])
-    ax.set_ylim(-2 * (2 * scl), (nrec + 1) * (2 * scl))
+    ax.set_ylim(-2 * (2 * float(scl)), (nrec + 1) * (2 * float(scl)))
 
     if flag_print:
         os.makedirs(out_dir, exist_ok=True)

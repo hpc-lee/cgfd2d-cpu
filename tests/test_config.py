@@ -120,7 +120,7 @@ class TestConfig(unittest.TestCase):
 
     def test_keep_three_digits(self):
         dt = np.float32(0.003064)
-        self.assertEqual(_keep_three_digits(dt), np.float32(0.00306))
+        self.assertEqual(_keep_three_digits(dt), float(np.float32(0.00306)))
 
 
 if __name__ == "__main__":

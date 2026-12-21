@@ -38,6 +38,7 @@ ext_modules = [
             "src_cpp/solver/kernels.cpp",
             "src_cpp/solver/simulation.cpp",
             "src_cpp/bindings/converters.cpp",
+            "src_cpp/bindings/torch_tensor.cpp",
             "src_cpp/bindings/module.cpp",
         ],
         include_dirs=[

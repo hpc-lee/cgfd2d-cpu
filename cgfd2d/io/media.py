@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Iterator, List
 
-import numpy as np
+import torch
 
 from ..numeric import f32
 from .text import iter_media_tokens
@@ -55,7 +55,7 @@ GRID_FIELDS = {
 }
 
 
-def _f32(token: str) -> np.float32:
+def _f32(token: str) -> float:
     return f32(token)
 
 
@@ -120,10 +120,10 @@ def parse_layer_file(path: str) -> Dict[str, Any]:
                 f"{path}"
             )
 
-        xloc = np.zeros(npoint, dtype=np.float32)
-        elevation = np.zeros(npoint, dtype=np.float32)
+        xloc = torch.zeros(npoint, dtype=torch.float32)
+        elevation = torch.zeros(npoint, dtype=torch.float32)
         arrays = {
-            name: np.zeros(npoint, dtype=np.float32) for name in all_fields
+            name: torch.zeros(npoint, dtype=torch.float32) for name in all_fields
         }
         for ip in range(npoint):
             vals = _next_tokens(it, ncol, path)
@@ -217,7 +217,7 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
     inter_line = nx
     inter_slice = inter_line * NI
     arrays = {
-        name: np.zeros(inter_slice, dtype=np.float32) for name in columns
+        name: torch.zeros(inter_slice, dtype=torch.float32) for name in columns
     }
 
     for ni in range(NI):

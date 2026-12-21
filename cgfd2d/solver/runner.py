@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any, Dict
 import warnings
 
@@ -17,6 +18,7 @@ from .time import resolve_time
 
 
 def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
+    t_start = time.perf_counter()
     gd = prepare_grid(cfg, verbose=verbose)
     prepare_metric(cfg, gd, verbose=verbose)
     md = prepare_medium(cfg, gd, verbose=verbose)
@@ -115,6 +117,8 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     result = dict(meta)
     result["active_snapshots"] = len(meta["snapshots"])
     writers = OutputWriters(cfg, meta, src_cfg)
+    t_preprocess = time.perf_counter() - t_start
+    t_solve = time.perf_counter()
     try:
         chunk_steps = int(cfg.output.chunk_steps)
         for start in range(0, int(steps), chunk_steps):
@@ -122,6 +126,17 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
             writers.write(chunk)
     finally:
         writers.close()
+    t_solve = time.perf_counter() - t_solve
+    result["timings"] = {
+        "preprocess": t_preprocess,
+        "solve": t_solve,
+        "total": t_preprocess + t_solve,
+    }
+    log_info(
+        f"timing: preprocess={t_preprocess:.4f}s, solve={t_solve:.4f}s, "
+        f"total={t_preprocess + t_solve:.4f}s",
+        verbose,
+    )
     log_detail(
         f"result: receivers={len(result.get('receivers', []))}, "
         f"lines={len(result.get('lines', []))}, "

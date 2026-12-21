@@ -2,40 +2,39 @@
 
 from __future__ import annotations
 
-import numpy as np
-
 from .. import _core
 
 from ..config.models import SimulationConfig
+from ..numeric import f32
 from .progress import log_detail, log_diagnostic, log_info
 
 CFL_ESTIMATE = 1.3
 
 
-def _keep_three_digits(dt: float) -> np.float32:
+def _keep_three_digits(dt: float) -> float:
     """Keep three significant digits using C %4.3e and str[4]='0'."""
-    s = f"{float(np.float32(dt)):.3e}"
+    s = f"{f32(dt):.3e}"
     if len(s) > 4:
         s = s[:4] + "0" + s[5:]
-    return np.float32(float(s))
+    return f32(float(s))
 
 
 def resolve_time(cfg: SimulationConfig, gd: _core.Grid, md: _core.Medium,
                  verbose: int = 1):
-    dt = None if cfg.time.dt is None else np.float32(cfg.time.dt)
-    t0 = np.float32(cfg.time.start)
+    dt = None if cfg.time.dt is None else f32(cfg.time.dt)
+    t0 = f32(cfg.time.start)
     dtmax = None
 
     if cfg.time.check_stability:
         log_info("   estimate time step ...", verbose)
-        est = md.estimate_dtmax(gd, float(np.float32(CFL_ESTIMATE)))
-        dtmax = np.float32(est["dtmax"])
+        est = md.estimate_dtmax(gd, f32(CFL_ESTIMATE))
+        dtmax = f32(est["dtmax"])
         log_info(
             "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"
             % (
                 float(dtmax),
-                float(np.float32(est["Vp"])),
-                float(np.float32(est["L"])),
+                f32(est["Vp"]),
+                f32(est["L"]),
                 int(est["i"]),
                 int(est["k"]),
             ),
@@ -45,8 +44,8 @@ def resolve_time(cfg: SimulationConfig, gd: _core.Grid, md: _core.Medium,
             raise RuntimeError("ERROR: maximum dt <= 0, stop running")
         if dt is None:
             dt = _keep_three_digits(float(dtmax))
-            q = np.float32(cfg.time.duration / dt)
-            steps = int(float(q) + 0.5)
+            q = f32(cfg.time.duration / dt)
+            steps = int(q + 0.5)
             log_info(
                 "-> Set dt       = %f according to maximum allowed value"
                 % float(dt),

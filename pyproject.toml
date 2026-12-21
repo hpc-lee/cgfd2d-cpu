@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "2D curvilinear-grid finite-difference elastic wave simulator"
 license = {text = "MIT"}
 requires-python = ">=3.8"
-dependencies = ["numpy", "netCDF4"]
+dependencies = ["torch", "netCDF4"]
 
 [project.optional-dependencies]
 plotting = ["matplotlib", "pillow"]

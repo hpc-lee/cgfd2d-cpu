@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import math
 import os
 from typing import Any, Dict
 
-import numpy as np
+import torch
 from netCDF4 import Dataset
 
 
@@ -14,14 +15,34 @@ def _ensure_dir(path: str) -> None:
         os.makedirs(path, exist_ok=True)
 
 
+def _read_dataset(ds: Dataset) -> None:
+    # Disable masked-array output so netCDF4 hands back plain arrays that can
+    # be converted immediately to torch tensors.
+    ds.set_auto_mask(False)
+
+
+def _to_tensor(value: Any, dtype=torch.float32) -> torch.Tensor:
+    return torch.as_tensor(value, dtype=dtype)
+
+
+def _to_netcdf_array(value: Any) -> Any:
+    tensor = torch.as_tensor(value)
+    tensor = tensor.detach().cpu().contiguous()
+    return tensor.__array__()
+
+
+def _int32_attr(values) -> Any:
+    return torch.tensor(values, dtype=torch.int32).__array__()
+
+
 def counts_1based(nx: int, nz: int, subs, subc, subt):
     """Compute sample counts with 1-based start/count/stride."""
     if subc[0] == -1:
-        xc = int(np.ceil((nx - subs[0] + 1) / subt[0]))
+        xc = int(math.ceil((nx - subs[0] + 1) / subt[0]))
     else:
         xc = int(subc[0])
     if subc[1] == -1:
-        zc = int(np.ceil((nz - subs[1] + 1) / subt[1]))
+        zc = int(math.ceil((nz - subs[1] + 1) / subt[1]))
     else:
         zc = int(subc[1])
     return xc, zc
@@ -39,6 +60,7 @@ def subsample_bounds(nx: int, nz: int, subs, subc, subt):
 
 def read_2d_var(ds, varnm, subs, subc, subt, time_index=None):
     """Read a (k, i) variable with 1-based [x, z] sub-sampling."""
+    _read_dataset(ds)
     xzc = ds.getncattr("count_of_physical_points")
     nx, nz = int(xzc[0]), int(xzc[1])
     x0, z0, x1, z1 = subsample_bounds(nx, nz, subs, subc, subt)
@@ -47,14 +69,19 @@ def read_2d_var(ds, varnm, subs, subc, subt, time_index=None):
         v = data[time_index, z0:z1:int(subt[1]), x0:x1:int(subt[0])]
     else:
         v = data[z0:z1:int(subt[1]), x0:x1:int(subt[0])]
-    return np.asarray(v)
+    return _to_tensor(v)
+
+
+def _read_variable(ds: Dataset, name: str) -> torch.Tensor:
+    _read_dataset(ds)
+    return _to_tensor(ds.variables[name][:]).contiguous()
 
 
 def read_coord_file(directory: str):
     path = os.path.join(directory, "coord_px0_pz0.nc")
     with Dataset(path, "r") as ds:
-        x = np.array(ds.variables["x"][:], dtype=np.float32)
-        z = np.array(ds.variables["z"][:], dtype=np.float32)
+        x = _read_variable(ds, "x")
+        z = _read_variable(ds, "z")
     return x, z
 
 
@@ -64,7 +91,7 @@ def read_metric_file(directory: str):
     out = {}
     with Dataset(path, "r") as ds:
         for name in names:
-            out[name] = np.array(ds.variables[name][:], dtype=np.float32)
+            out[name] = _read_variable(ds, name)
     return out
 
 
@@ -73,17 +100,16 @@ def read_media_components(directory: str, names):
     out = {}
     with Dataset(path, "r") as ds:
         for name in names:
-            out[name] = np.array(ds.variables[name][:], dtype=np.float32)
+            out[name] = _read_variable(ds, name)
     return out
 
 
 def _create_2d_variable(ds: Dataset, name: str):
-    v = ds.createVariable(name, "f4", ("k", "i"))
-    return v
+    return ds.createVariable(name, "f4", ("k", "i"))
 
 
-def write_coord_file(directory: str, x: np.ndarray, z: np.ndarray, ni: int,
-                     nk: int) -> None:
+def write_coord_file(directory: str, x: torch.Tensor, z: torch.Tensor,
+                     ni: int, nk: int) -> None:
     _ensure_dir(directory)
     path = os.path.join(directory, "coord_px0_pz0.nc")
     with Dataset(path, "w", format="NETCDF3_CLASSIC") as ds:
@@ -91,15 +117,17 @@ def write_coord_file(directory: str, x: np.ndarray, z: np.ndarray, ni: int,
         ds.createDimension("k", nk)
         vx = _create_2d_variable(ds, "x")
         vz = _create_2d_variable(ds, "z")
-        ds.setncattr(
-            "count_of_physical_points", np.array([ni, nk], dtype=np.int32)
+        ds.setncattr("count_of_physical_points", _int32_attr([ni, nk]))
+        vx[:] = _to_netcdf_array(
+            torch.as_tensor(x, dtype=torch.float32).reshape(nk, ni)
         )
-        vx[:] = np.asarray(x, dtype=np.float32).reshape(nk, ni)
-        vz[:] = np.asarray(z, dtype=np.float32).reshape(nk, ni)
+        vz[:] = _to_netcdf_array(
+            torch.as_tensor(z, dtype=torch.float32).reshape(nk, ni)
+        )
 
 
-def write_metric_file(directory: str, metric: Dict[str, np.ndarray], ni: int,
-                      nk: int) -> None:
+def write_metric_file(directory: str, metric: Dict[str, torch.Tensor],
+                      ni: int, nk: int) -> None:
     _ensure_dir(directory)
     path = os.path.join(directory, "metric_px0_pz0.nc")
     with Dataset(path, "w", format="NETCDF3_CLASSIC") as ds:
@@ -109,16 +137,16 @@ def write_metric_file(directory: str, metric: Dict[str, np.ndarray], ni: int,
         variables = {
             name: _create_2d_variable(ds, name) for name in var_names
         }
-        ds.setncattr(
-            "count_of_physical_points", np.array([ni, nk], dtype=np.int32)
-        )
+        ds.setncattr("count_of_physical_points", _int32_attr([ni, nk]))
         for name in var_names:
-            variables[name][:] = np.asarray(
-                metric[name], dtype=np.float32
-            ).reshape(nk, ni)
+            variables[name][:] = _to_netcdf_array(
+                torch.as_tensor(metric[name], dtype=torch.float32).reshape(
+                    nk, ni
+                )
+            )
 
 
-def write_media_file(directory: str, components: Dict[str, np.ndarray],
+def write_media_file(directory: str, components: Dict[str, torch.Tensor],
                      ni: int, nk: int) -> None:
     _ensure_dir(directory)
     path = os.path.join(directory, "media_px0_pz0.nc")
@@ -128,10 +156,8 @@ def write_media_file(directory: str, components: Dict[str, np.ndarray],
         variables = {
             name: _create_2d_variable(ds, name) for name in components
         }
-        ds.setncattr(
-            "count_of_physical_points", np.array([ni, nk], dtype=np.int32)
-        )
+        ds.setncattr("count_of_physical_points", _int32_attr([ni, nk]))
         for name, data in components.items():
-            variables[name][:] = np.asarray(
-                data, dtype=np.float32
-            ).reshape(nk, ni)
+            variables[name][:] = _to_netcdf_array(
+                torch.as_tensor(data, dtype=torch.float32).reshape(nk, ni)
+            )
