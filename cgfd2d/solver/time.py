@@ -7,12 +7,9 @@ import numpy as np
 import cgfd2d_cpu as cpu
 
 from ..config.models import SimulationConfig
+from .progress import log_detail, log_diagnostic, log_info
 
 CFL_ESTIMATE = 1.3
-
-
-def _log(msg: str) -> None:
-    print(msg, flush=True)
 
 
 def _keep_three_digits(dt: float) -> np.float32:
@@ -23,17 +20,18 @@ def _keep_three_digits(dt: float) -> np.float32:
     return np.float32(float(s))
 
 
-def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium):
+def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium,
+                 verbose: int = 1):
     dt = np.float32(cfg.size_of_time_step)
     twl = np.float32(cfg.time_window_length)
     t0 = np.float32(cfg.time_start)
     nt_total = int(cfg.number_of_time_steps) + 1
 
     if int(cfg.check_stability) == 1:
-        _log("   estimate time step ...")
+        log_info("   estimate time step ...", verbose)
         est = md.estimate_dtmax(gd, float(np.float32(CFL_ESTIMATE)))
         dtmax = np.float32(est["dtmax"])
-        _log(
+        log_info(
             "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"
             % (
                 float(dtmax),
@@ -42,6 +40,7 @@ def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium):
                 int(est["i"]),
                 int(est["k"]),
             ),
+            verbose,
         )
         if dtmax <= 0.0:
             raise RuntimeError("ERROR: maximum dt <= 0, stop running")
@@ -49,11 +48,12 @@ def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium):
             dt = _keep_three_digits(float(dtmax))
             q = np.float32(twl / dt)
             nt_total = int(float(q) + 0.5)
-            _log(
+            log_info(
                 "-> Set dt       = %f according to maximum allowed value"
-                % float(dt)
+                % float(dt),
+                verbose,
             )
-            _log("-> Set nt_total = %d" % nt_total)
+            log_info("-> Set nt_total = %d" % nt_total, verbose)
         if dtmax < dt:
             raise RuntimeError(
                 "Serious Error: dt=%f > dtmax=%f, stop!"
@@ -64,4 +64,14 @@ def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium):
             raise RuntimeError(
                 "size_of_time_step < 0 requires check_stability == 1"
             )
+    log_detail(
+        f"time settings: dt={float(dt):g}, t0={float(t0):g}, "
+        f"nt_total={nt_total}, time_window_length={float(twl):g}",
+        verbose,
+    )
+    log_diagnostic(
+        f"stability settings: check_stability={cfg.check_stability}, "
+        f"CFL={CFL_ESTIMATE}",
+        verbose,
+    )
     return dt, t0, nt_total

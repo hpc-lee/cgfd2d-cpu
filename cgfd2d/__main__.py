@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from .solver.progress import log_info
+
 
 def _summary(cfg) -> str:
     dt = (
@@ -34,6 +36,17 @@ def main(argv=None) -> int:
     parser.add_argument(
         "config", nargs="?", help="Path to JSON configuration file"
     )
+    parser.add_argument(
+        "--verbose",
+        "-v",
+        type=int,
+        default=1,
+        metavar="LEVEL",
+        help=(
+            "Progress verbosity level (default: 1; >100 detailed; "
+            ">1000 diagnostics)"
+        ),
+    )
     args = parser.parse_args(argv)
     if not args.config:
         parser.error("the following arguments are required: config")
@@ -42,9 +55,9 @@ def main(argv=None) -> int:
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1
-    print(f"running: {_summary(cfg)}", flush=True)
+    log_info(f"running: {_summary(cfg)}", args.verbose)
     try:
-        run_config(cfg)
+        run_config(cfg, verbose=args.verbose)
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1

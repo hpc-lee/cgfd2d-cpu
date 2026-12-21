@@ -13,6 +13,7 @@ import numpy as np
 
 from cgfd2d import config, solver
 from cgfd2d.__main__ import main as cli_main
+from cgfd2d.solver.progress import log_detail, log_diagnostic, log_info
 from cgfd2d.solver.outputs import (
     SNAPSHOT_MEMORY_WARNING_BYTES,
     estimate_snapshot_bytes,
@@ -173,6 +174,28 @@ class TestSnapshotMemoryEstimate(unittest.TestCase):
             cfg = config.parse_config(raw)
             estimate = estimate_snapshot_bytes(cfg, 1001)
             self.assertGreater(estimate, SNAPSHOT_MEMORY_WARNING_BYTES)
+
+
+class TestProgressVerbosity(unittest.TestCase):
+    def _capture(self, fn):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            fn()
+        return buf.getvalue()
+
+    def test_numeric_thresholds(self):
+        self.assertEqual(self._capture(lambda: log_info("info", 1)), "info\n")
+        self.assertEqual(self._capture(lambda: log_info("info", 0)), "")
+        self.assertEqual(self._capture(lambda: log_detail("detail", 100)), "")
+        self.assertEqual(
+            self._capture(lambda: log_detail("detail", 101)), "detail\n"
+        )
+        self.assertEqual(
+            self._capture(lambda: log_diagnostic("diag", 1000)), ""
+        )
+        self.assertEqual(
+            self._capture(lambda: log_diagnostic("diag", 1001)), "diag\n"
+        )
 
 
 class TestCLI(unittest.TestCase):

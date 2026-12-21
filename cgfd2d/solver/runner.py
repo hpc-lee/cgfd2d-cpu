@@ -17,20 +17,32 @@ from .outputs import (
     write_outputs,
 )
 from .setup import prepare_grid, prepare_medium
-from .time import _log, resolve_time
+from .progress import log_detail, log_diagnostic, log_info
+from .time import resolve_time
 
 
-def run_config(cfg: SimulationConfig) -> Dict[str, Any]:
-    gd = prepare_grid(cfg)
-    md = prepare_medium(cfg, gd)
+def run_config(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
+    gd = prepare_grid(cfg, verbose=verbose)
+    md = prepare_medium(cfg, gd, verbose=verbose)
 
-    dt, t0, nt_total = resolve_time(cfg, gd, md)
+    dt, t0, nt_total = resolve_time(cfg, gd, md, verbose=verbose)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
+    log_detail(
+        f"source: file={cfg.source_file}, event={src_cfg.evtnm}, "
+        f"sources={src_cfg.in_num_source}, stf_given={src_cfg.stf_given}",
+        verbose,
+    )
     src = cpu.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
 
     stations = (
         parse_station_file(cfg.station_file) if cfg.station_file else []
+    )
+    log_detail(
+        f"outputs: station_file={cfg.station_file or '<none>'}, "
+        f"stations={len(stations)}, lines={len(cfg.receiver_lines)}, "
+        f"snapshots={len(cfg.snapshots)}",
+        verbose,
     )
     params = {
         "dt": float(dt),
@@ -43,6 +55,11 @@ def run_config(cfg: SimulationConfig) -> Dict[str, Any]:
     }
 
     snapshot_bytes = estimate_snapshot_bytes(cfg, int(nt_total))
+    log_detail(
+        f"snapshot memory estimate: "
+        f"{snapshot_bytes / (1024.0 * 1024.0):.2f} MiB",
+        verbose,
+    )
     if snapshot_bytes > SNAPSHOT_MEMORY_WARNING_BYTES:
         warnings.warn(
             "estimated snapshot storage is "
@@ -52,7 +69,7 @@ def run_config(cfg: SimulationConfig) -> Dict[str, Any]:
             RuntimeWarning,
             stacklevel=2,
         )
-    _log("start solver ...")
+    log_info("start solver ...", verbose)
     result = cpu.run_simulation(gd, md, src, params)
     skipped = list(result.get("skipped_stations", []))
     if skipped:
@@ -65,11 +82,25 @@ def run_config(cfg: SimulationConfig) -> Dict[str, Any]:
     result["evtnm"] = src_cfg.evtnm
     result["dt"] = float(dt)
     result["t0"] = float(t0)
+    log_detail(
+        f"result: receivers={len(result.get('receivers', []))}, "
+        f"lines={len(result.get('lines', []))}, "
+        f"snapshots={len(result.get('snapshots', []))}, "
+        f"nt_total={result.get('nt_total')}, ncmp={result.get('ncmp')}",
+        verbose,
+    )
+    log_diagnostic(
+        f"output directory: {cfg.output_dir}, "
+        f"medium_type={result.get('medium_type')}, "
+        f"visco_type={result.get('visco_type')}, "
+        f"active_snapshots={result.get('active_snapshots')}",
+        verbose,
+    )
 
     write_outputs(cfg, result, src_cfg, float(dt), int(nt_total))
     return result
 
 
-def run_from_config_file(path: str) -> Dict[str, Any]:
+def run_from_config_file(path: str, verbose: int = 1) -> Dict[str, Any]:
     cfg = config_mod.load_config(path)
-    return run_config(cfg)
+    return run_config(cfg, verbose=verbose)

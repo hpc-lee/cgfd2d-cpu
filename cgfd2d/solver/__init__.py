@@ -5,7 +5,7 @@ from .outputs import write_outputs
 from .runner import run_config, run_from_config_file
 from .setup import prepare_grid, prepare_medium
 from .strain import compute_strain_traces
-from .time import _keep_three_digits, _log, resolve_time
+from .time import _keep_three_digits, resolve_time
 
 __all__ = [
     "run_config",
@@ -17,5 +17,4 @@ __all__ = [
     "compute_strain_traces",
     "write_outputs",
     "_keep_three_digits",
-    "_log",
 ]

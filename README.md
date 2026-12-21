@@ -99,14 +99,17 @@ documents its files and exact command sequence.
 CLI usage (after `pip install .`, the `cgfd2d` command is also available):
 
 ```bash
-python3 -m cgfd2d <config.json>
-cgfd2d <config.json>
+python3 -m cgfd2d <config.json> [--verbose LEVEL]
+cgfd2d <config.json> [--verbose LEVEL]
 ```
 
 A run prints a one-line summary before solving and progress messages during
-setup and solving. Errors return a non-zero exit status with a message on
-stderr. Outputs are written to the `output_dir` specified in the
-configuration.
+setup and solving. `--verbose LEVEL` / `-v LEVEL` controls progress output:
+the default `LEVEL=1` prints normal progress, values greater than `100` add
+detailed setup diagnostics (grid, metric, medium, timing, source/output
+counts), and values greater than `1000` add extra export/stability/result
+diagnostics. Errors return a non-zero exit status with a message on stderr.
+Outputs are written to the `output_dir` specified in the configuration.
 
 ## Input and output formats
 
