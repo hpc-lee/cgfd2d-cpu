@@ -95,6 +95,7 @@ struct SimResult {
   int medium_type = 0;
   int visco_type = 0;
   std::vector<std::string> cmp_names;
+  std::vector<std::string> skipped_stations;
   std::vector<ReceiverResult> receivers;
   std::vector<LineResult> lines;
   std::vector<SnapshotResult> snapshots; // only active snapshots

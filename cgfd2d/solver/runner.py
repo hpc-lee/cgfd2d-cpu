@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Dict
+import warnings
 
 import cgfd2d_cpu as cpu
 
@@ -40,6 +41,14 @@ def run_config(cfg: Dict[str, Any], verbose: bool = True) -> Dict[str, Any]:
 
     _log(verbose, "start solver ...")
     result = cpu.run_simulation(gd, md, src, params)
+    skipped = list(result.get("skipped_stations", []))
+    if skipped:
+        warnings.warn(
+            "station(s) outside calculation area skipped: "
+            + ", ".join(str(name) for name in skipped),
+            RuntimeWarning,
+            stacklevel=2,
+        )
     result["evtnm"] = src.evtnm
     result["dt"] = float(dt)
     result["t0"] = float(t0)

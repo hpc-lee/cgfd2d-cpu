@@ -200,6 +200,7 @@ py::dict result_to_dict(const SimResult& res) {
   out["medium_type"] = res.medium_type;
   out["visco_type"] = res.visco_type;
   out["cmp_names"] = res.cmp_names;
+  out["skipped_stations"] = res.skipped_stations;
 
   py::list recv_list;
   for (const auto& r : res.receivers) {

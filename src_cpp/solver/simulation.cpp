@@ -1,7 +1,6 @@
 #include "run_context.hpp"
 #include "media_policy.hpp"
 
-#include <cstdio>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -87,13 +86,7 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
                                         one.mu0);
       res.receivers.push_back(std::move(one));
     } else {
-      std::printf("#########         ########\n");
-      std::printf("######### Warning ########\n");
-      std::printf("#########         ########\n");
-      std::printf(
-          "recv number %d physical coordinates are outside calculation area "
-          "!\n",
-          static_cast<int>(ir));
+      res.skipped_stations.push_back(st.name);
     }
   }
 
