@@ -1,0 +1,155 @@
+# Numerical Methods
+
+This document summarizes the discretization and time-stepping scheme used by
+`cgfd2d`, together with practical guidance for stability, absorbing
+boundaries, and adding a new medium.
+
+## Spatial discretization
+
+The solver advances the velocity-stress system on a 2D curvilinear grid
+(`x(ξ, ζ)`, `z(ξ, ζ)`). Metric derivatives (`xi_x`, `xi_z`, `zeta_x`,
+`zeta_z`) and the Jacobian are computed with a seven-point centered stencil,
+or can be imported from a NetCDF file.
+
+The interior spatial derivative uses a five-point DRP (dispersion-relation-
+preserving) stencil in both directions, evaluated in the reference
+coordinates and transformed by the metric terms. Near the top free surface,
+the vertical operator switches to the shorter boundary stencils:
+
+| Vertical layer (from free surface) | Stencil width |
+|---|---|
+| Surface row | 2-point one-sided |
+| Second row | 2-point one-sided |
+| Third row | 3-point one-sided |
+| Interior | 5-point DRP |
+
+The maximum supported stencil length is `kMaxStencil = 5`; the scheme
+constructor checks the configured operators against this bound.
+
+For an elastic medium with stiffness components `C_ij`, the constitutive
+rate at a point is
+
+```
+T_xx = C_11 * (xi_x*Vx_xi + zeta_x*Vx_zeta)
+     + C_13 * (xi_z*Vz_xi + zeta_z*Vz_zeta)      (isotropic/VTI form)
+...
+```
+
+The actual formulas are implemented once per medium policy in
+`src_cpp/solver/media_policy.hpp`:
+
+- `ElasticIsoPolicy` (`elastic_iso`): `lambda`, `mu`
+- `ElasticVtiPolicy` (`elastic_vti`): `c11`, `c13`, `c33`, `c55`
+- `ElasticAnisoPolicy` (`elastic_aniso`): `c11`, `c13`, `c15`, `c33`, `c35`, `c55`
+- `AcousticIsoPolicy` (`acoustic_iso`): scalar pressure update with `kappa`, `slowness`
+
+The shared interior, free-surface, CFSPML, and source kernels are templated
+on the medium policy so the time-loop code exists once and has no runtime
+virtual dispatch.
+
+## Time stepping
+
+Time integration uses a four-stage Runge-Kutta scheme with the coefficients
+
+```
+a = (0.5, 0.5, 1.0),    b = (1/6, 1/3, 1/3, 1/6)
+```
+
+and stage times `(0, 0.5, 0.5, 1) * dt`. The MacCormack forward/backward
+pairing alternates the sign of the one-sided difference operators across
+stages and pairs (`num_of_pairs = 4`). Each RK stage computes the
+velocity-stress right-hand side, updates the intermediate level, and the
+end-of-step level is formed from the weighted combination of stage rates.
+Receiver, line, and snapshot samples are recorded after the complete step
+and boundary damping, so no `t = 0` state is written.
+
+## Stability and time-step selection
+
+With `check_stability = 1`, the code estimates the maximum stable time step
+from the local maximum wave speed (`Vp`) and the smallest grid spacing
+measured along the two curvilinear coordinate directions, using a CFL
+factor of `1.3`:
+
+```
+dt_max = CFL * d_min / Vp
+```
+
+If `size_of_time_step < 0`, the solver chooses `dt` from the first three
+significant digits of `dt_max` and derives the number of steps from
+`time_window_length`. If `size_of_time_step` is positive, it must not exceed
+`dt_max`; otherwise the run stops with an error. For anisotropic media,
+`dt` estimation is not implemented, so an explicit positive
+`size_of_time_step` is required.
+
+## Absorbing boundaries
+
+### CFSPML
+
+Each side can be configured independently as `cfspml`:
+
+```json
+"boundary_x_left": {
+  "cfspml": {
+    "number_of_layers": 10,
+    "alpha_max": 3.14,
+    "beta_max": 2.0,
+    "ref_vel": 5000.0
+  }
+}
+```
+
+Parameters:
+
+- `number_of_layers`: thickness of the absorbing layer in grid cells. A
+  typical value is 8-20 layers; the layer width should be several times the
+  dominant wavelength.
+- `ref_vel`: reference velocity used to scale the damping profile. It should
+  approximate the fastest wave speed near that boundary.
+- `beta_max`: damping profile coefficient; `2.0` is the usual starting value
+  for a quadratic profile.
+- `alpha_max`: frequency-shift coefficient; `3.14` (pi) is a common default.
+
+The reflection coefficient is computed from the number of layers using the
+standard polynomial profile; the damping coefficient `D`, frequency shift
+`A`, and scaling `B` are evaluated at initialization and normalized by the
+local geometric length. `D` increases with the profile power while `A`
+decreases toward the inner boundary.
+
+### ABLEXP
+
+`ablexp` is a simple exponential damping sponge controlled by
+`number_of_layers` and `ref_vel`. It is cheaper than CFSPML and is useful as
+a quick absorbing layer, but CFSPML generally gives lower reflections. The
+damping mask is applied to the end-of-step wavefield.
+
+### Free surface
+
+`boundary_z_top` may be configured as `"free": "timg"`. The free surface is
+implemented by mirroring/zeroing the normal pressure component for acoustic
+media and by solving the 2x2 face-velocity matrix for elastic media. For
+elastic isotropic media, the local stiffness at the surface is also
+evaluated at station locations to output `Exx/Ezz/Exz` strain traces.
+
+## Adding a new medium
+
+The time loop is templated on a compile-time policy and does not need to be
+modified when a medium is added:
+
+1. Add the medium identity in `src_cpp/include/cgfd2d/medium_types.hpp`
+   and its accepted name/code in `cgfd2d/config/schema.py`.
+2. If the medium uses new stiffness fields, add storage to `Medium`
+   (`src_cpp/include/cgfd2d/medium.hpp`), populate them in
+   `src_cpp/medium/`, and expose pointers through `PolicyPoint` in
+   `src_cpp/solver/run_context.hpp`.
+3. Define one policy struct in `src_cpp/solver/media_policy.hpp` providing
+   `stress_rates`, `directional_stress_rates`, `free_surface_matrix`,
+   `source_force`, `source_moment`, and the component/trait methods (or the
+   acoustic update methods for a scalar medium).
+4. Register the policy once in `CG_MEDIUM_POLICY_LIST(X)`, for example
+   `X(Orthorhombic, OrthorhombicPolicy)`.
+5. Add pointwise constitutive and degenerate-limit tests to
+   `tests/test_media_policy_consistency.py` and, if needed, update the
+   configuration/input parser.
+
+The complete configuration reference is in
+[`docs/configuration.md`](configuration.md).

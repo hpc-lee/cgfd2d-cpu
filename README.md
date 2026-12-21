@@ -221,6 +221,7 @@ example/                runnable example (main usage entry point)
                         README.md, figure.png, output/ (generated)
 docs/
   configuration.md      complete configuration and input/output reference
+  numerical_methods.md  discretization, time stepping, stability, boundaries, media
 tests/                  self-contained unit tests (no external data)
 dev/                    development-only assets and validation tools
   benchmark/            cases, reference outputs, comparison script/report
