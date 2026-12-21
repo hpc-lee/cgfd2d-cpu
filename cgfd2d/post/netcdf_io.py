@@ -68,9 +68,12 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
         if nlayer < 0:
             raise ValueError(f"snapshot layer must be >= 0, got {nlayer}")
         if nlayer == 0:
-            v = ds[varnm][0:1, slice_z, slice_x]
-            shape = v.shape[1:]
-            return np.zeros(shape, dtype=np.float32), float(cfg.time.start)
+            zlen = len(range(z0, z1, int(subt[1])))
+            xlen = len(range(x0, x1, int(subt[0])))
+            return (
+                np.zeros((zlen, xlen), dtype=np.float32),
+                float(cfg.time.start),
+            )
 
         tdim = ds.dimensions["time"]
         ntime = len(tdim)

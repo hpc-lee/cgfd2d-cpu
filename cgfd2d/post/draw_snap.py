@@ -20,6 +20,14 @@ def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",
               savegif: int = 1, scl_daspect=(1, 1, 1), clrmp: str = "jet",
               taut: float = 0.5, save_dir: str = ".", show: bool = False):
     cfg = load_config(parfnm)
+    if nt <= 0:
+        raise ValueError(f"nt must be > 0, got {nt}")
+    if ns < 0 or ne < ns:
+        raise ValueError(f"invalid frame range ns={ns}, ne={ne}")
+    if id < 1 or id > len(cfg.snapshots):
+        raise ValueError(
+            f"snapshot id {id} out of range 1..{len(cfg.snapshots)}"
+        )
     snap = cfg.snapshots[id - 1]
     snap_subs = [snap.start[0], snap.start[1]]
     snap_subc = [snap.count[0], snap.count[1]]
@@ -43,6 +51,8 @@ def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",
     else:
         str_unit = "m"
 
+    if savegif or flag_print:
+        os.makedirs(save_dir, exist_ok=True)
     filename1 = os.path.join(save_dir, f"{varnm}.gif")
     frames = []
     fig, ax = plt.subplots()

@@ -16,17 +16,31 @@ def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
                      varnm: str = "Vx", flag_print: int = 0,
                      out_dir: str = ".", show: bool = False):
     cfg = load_config(parfnm)
+    if lineid < 1 or lineid > len(cfg.receiver_lines):
+        raise ValueError(
+            f"lineid {lineid} out of range "
+            f"1..{len(cfg.receiver_lines)}"
+        )
     lineprefix = event_name(cfg.source_file)
 
     line = cfg.receiver_lines[lineid - 1]
     linenm = line.name
-    nrec = int(line.count)
+    ni, nk = cfg.grid.shape
+    valid_seq = [
+        ipt for ipt in range(int(line.count))
+        if 0 <= line.start[0] + ipt * line.increment[0] < ni
+        and 0 <= line.start[1] + ipt * line.increment[1] < nk
+    ]
+    if not valid_seq:
+        raise ValueError(
+            f"receiver line {linenm!r} has no points inside the grid"
+        )
 
     seismodata = None
     seismot = None
-    for irec in range(nrec):
+    for row, seq in enumerate(valid_seq):
         sacnm = os.path.join(
-            output_dir, f"{lineprefix}.{linenm}.no{irec}.{varnm}.sac"
+            output_dir, f"{lineprefix}.{linenm}.no{seq}.{varnm}.sac"
         )
         sac = read_sac(sacnm)
         y = sac.data.astype(float)
@@ -37,11 +51,12 @@ def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
         else:
             data_row = y
         if seismodata is None:
-            seismodata = np.zeros((nrec, len(t)), dtype=float)
-            seismot = np.zeros((nrec, len(t)), dtype=float)
-        seismodata[irec, :] = data_row
-        seismot[irec, :] = t
+            seismodata = np.zeros((len(valid_seq), len(t)), dtype=float)
+            seismot = np.zeros((len(valid_seq), len(t)), dtype=float)
+        seismodata[row, :] = data_row
+        seismot[row, :] = t
 
+    nrec = len(valid_seq)
     scl = np.max(np.abs(seismodata))
     ytickincre = 10
     fig, ax = plt.subplots()
@@ -53,10 +68,11 @@ def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
     ax.set_title(f"{varnm} at No.{lineid} Receiver Line ({linenm})")
     tick_idx = np.arange(0, nrec, ytickincre)
     ax.set_yticks(tick_idx * (2 * scl))
-    ax.set_yticklabels([str(i + 1) for i in tick_idx])
+    ax.set_yticklabels([str(valid_seq[i] + 1) for i in tick_idx])
     ax.set_ylim(-2 * (2 * scl), (nrec + 1) * (2 * scl))
 
     if flag_print:
+        os.makedirs(out_dir, exist_ok=True)
         fig.set_size_inches(400 / 72, 1200 / 72)
         fig.savefig(
             os.path.join(out_dir, f"{varnm}_line_no{lineid}.png"), dpi=100

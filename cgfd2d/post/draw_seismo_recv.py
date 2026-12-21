@@ -18,6 +18,8 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
                      flag_print: int = 0, out_dir: str = ".",
                      show: bool = False):
     cfg = load_config(parfnm)
+    if not cfg.station_file:
+        raise ValueError("configuration does not define a station file")
     recvprefix = event_name(cfg.source_file)
 
     stations = parse_station_file(cfg.station_file)
@@ -58,6 +60,7 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
         plt.ylabel("Amplitude")
         plt.title(f"{varnm} recv No.{irec}")
         if flag_print:
+            os.makedirs(out_dir, exist_ok=True)
             fig.set_size_inches(800 / 72, 400 / 72)
             fig.savefig(
                 os.path.join(out_dir, f"{varnm}_rec_no{irec}.png"), dpi=100

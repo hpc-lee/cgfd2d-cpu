@@ -18,10 +18,10 @@ def draw_media(output_dir: str, subs=(1, 1), subc=(-1, -1), subt=(1, 1),
 
     if varnm == "Vp":
         rho = gather_media(output_dir, "rho", subs, subc, subt)
-        if media_type == "ac_iso":
+        if media_type in ("ac_iso", "acoustic_iso"):
             kappa = gather_media(output_dir, "kappa", subs, subc, subt)
             v = (kappa / rho) ** 0.5
-        elif media_type == "el_iso":
+        elif media_type in ("el_iso", "elastic_iso"):
             mu = gather_media(output_dir, "mu", subs, subc, subt)
             lam = gather_media(output_dir, "lambda", subs, subc, subt)
             v = ((lam + 2 * mu) / rho) ** 0.5
