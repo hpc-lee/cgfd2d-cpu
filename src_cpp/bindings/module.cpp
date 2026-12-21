@@ -143,7 +143,8 @@ PYBIND11_MODULE(_core, m) {
       .def(py::init([](const py::object& inputs, Medium& md,
                        const py::dict& params) {
              Grid g = read_grid(inputs);
-             Source src = parse_source_data(py::getattr(inputs, "source"));
+             Source src = parse_source_data(
+                 py::getattr(inputs, "source").cast<py::dict>());
              SimulationParams p = parse_params(params);
              p.fd = parse_fd_scheme(py::getattr(inputs, "fd"));
              return std::make_unique<Simulation>(g, md, src, p);

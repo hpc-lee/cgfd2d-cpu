@@ -111,14 +111,10 @@ Grid read_grid(const py::handle& inputs) {
   return g;
 }
 
-Source parse_source_data(const py::handle& data) {
+Source parse_source_data(const py::dict& data) {
   Source s;
-  py::dict mapping;
-  const bool is_dict = py::isinstance<py::dict>(data);
-  if (is_dict) mapping = py::reinterpret_borrow<py::object>(data);
   auto get = [&](const char* key) -> py::object {
-    if (is_dict) return mapping[py::str(key)];
-    return py::getattr(data, key);
+    return data[py::str(key)];
   };
   auto get_int = [&](const char* key) -> int {
     return get(key).cast<int>();
