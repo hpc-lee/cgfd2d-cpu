@@ -6,6 +6,7 @@ from .. import _core
 from .. import grid as grid_mod
 
 from ..config.models import SimulationConfig
+from ..config.schema import MEDIUM_KINDS, VISCO_KINDS
 from .inputs import SolverInputs
 from ..io import media as media_io
 from ..io import netcdf as io_netcdf
@@ -97,26 +98,31 @@ def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
         log_info("do not export metric", verbose)
 
 
+_MEDIUM_BASE_COMPONENTS = {
+    MEDIUM_KINDS["acoustic_iso"]: ("rho", "kappa"),
+    MEDIUM_KINDS["elastic_iso"]: ("rho", "lambda", "mu"),
+    MEDIUM_KINDS["elastic_vti"]: ("rho", "c11", "c13", "c33", "c55"),
+    MEDIUM_KINDS["elastic_aniso"]: (
+        "rho", "c11", "c13", "c15", "c33", "c35", "c55"
+    ),
+    MEDIUM_KINDS["viscoelastic_iso"]: ("rho", "lambda", "mu"),
+}
+
+
 def medium_component_names(kind: int, visco_kind: int,
                            nmaxwell: int):
-    if kind == 1:
-        return ["rho", "kappa"]
-    if kind == 2:
-        return ["rho", "lambda", "mu"]
-    if kind == 3:
-        return ["rho", "c11", "c13", "c33", "c55"]
-    if kind == 4:
-        return ["rho", "c11", "c13", "c15", "c33", "c35", "c55"]
-    if kind == 5:
-        names = ["rho", "lambda", "mu"]
-        if visco_kind == 2:
+    try:
+        names = list(_MEDIUM_BASE_COMPONENTS[kind])
+    except KeyError:
+        raise ValueError(f"Unsupported medium kind: {kind}")
+    if kind == MEDIUM_KINDS["viscoelastic_iso"]:
+        if visco_kind == VISCO_KINDS["gmb"]:
             names += ["Qp", "Qs"]
             for n in range(nmaxwell):
                 names += [f"Ylam{n + 1}", f"Ymu{n + 1}"]
         else:
             names.append("Qs")
-        return names
-    raise ValueError(f"Unsupported medium kind: {kind}")
+    return names
 
 
 def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
@@ -157,11 +163,11 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
         ),
         "input": way,
     }
-    names = medium_component_names(medium_kind, visco_kind, nmaxwell)
     if way == "code":
         log_info("generate simple medium in code ...", verbose)
     elif way == "import":
         log_info("import discrete medium file ...", verbose)
+        names = medium_component_names(medium_kind, visco_kind, nmaxwell)
         params["components"] = io_netcdf.read_media_components(
             med_cfg.directory, names
         )
@@ -181,8 +187,13 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
     md = _core.build_medium(inputs, params)
     if cfg.output.export_medium:
         log_info("export discrete medium to file ...", verbose)
+        # Medium.export() returns every physical component plus the internal
+        # slowness array, which is not written to media_px0_pz0.nc.
         all_components = md.export()
-        components = {name: all_components[name] for name in names}
+        components = {
+            name: value for name, value in all_components.items()
+            if name != "slowness"
+        }
         log_diagnostic(
             f"medium components: {', '.join(components)} -> "
             f"{cfg.output.medium_directory}",
