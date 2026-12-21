@@ -14,3 +14,16 @@ cgfd2d = "cgfd2d.__main__:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "cgfd2d._version.__version__"}
+
+[tool.ruff]
+line-length = 88
+target-version = "py38"
+exclude = ["build", "dev", "example"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.mypy]
+python_version = "3.8"
+files = ["cgfd2d"]
+ignore_missing_imports = true
