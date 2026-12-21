@@ -227,9 +227,6 @@ def export_metric_zeta_z(grid: Grid) -> torch.Tensor:
     return export_physical(grid, grid.zeta_z)
 
 
-def export_all_coords(grid: Grid) -> Tuple[torch.Tensor, torch.Tensor]:
-    return export_coord_x(grid), export_coord_z(grid)
-
 
 def export_metric(grid: Grid) -> Dict[str, torch.Tensor]:
     return {
