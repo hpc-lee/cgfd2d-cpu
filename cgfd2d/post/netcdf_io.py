@@ -46,11 +46,8 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
                 subs, subc, subt, snap_id: int = 1):
     """Read one snapshot layer, returning (v, t).
 
-    The solver does not save the t=0 wavefield: stored frames start from
-    step 1 (time t0 + dt), and the NetCDF ``time`` variable records the
-    actual time of each stored frame. Stored layers are therefore 1-based
-    (layer 1 is the first saved frame at t0 + dt). Layer 0 is a post-
-    processing convenience that returns an all-zero initial field at t0.
+    Stored layers 1..N are post-step frames starting at t0 + dt (no t=0),
+    with times from the NetCDF ``time`` variable; layer 0 returns zeros at t0.
     """
     cfg = load_config(parfnm)
     snap = cfg.snapshots[snap_id - 1]
@@ -87,6 +84,5 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
             )
         v = ds[varnm][nlayer - 1, slice_z, slice_x]
         v = np.asarray(v)
-        # NetCDF time stores the physical time of each saved frame.
         t = float(ds["time"][nlayer - 1])
     return v, t
