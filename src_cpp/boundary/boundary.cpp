@@ -361,8 +361,9 @@ void Boundary::calc_free_matrix(const Grid& gd, const Medium& md) {
   const int ni1 = gd.ni1;
   const int ni2 = gd.ni2;
   const int nk2 = gd.nk2;
+  if (detail::medium_is_acoustic(md)) return;
   const size_t siz_iz = gd.siz_iz;
-  float A[2][2], B[2][2], AB[2][2];
+  float A[2][2] = {}, B[2][2] = {}, AB[2][2] = {};
 
   for (int i = ni1; i <= ni2; i++) {
     size_t iptr = static_cast<size_t>(i) +

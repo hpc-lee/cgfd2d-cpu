@@ -28,12 +28,36 @@ inline float fd_noshift(const float* var, int len, const float* coef) {
   return deriv;
 }
 
+template <int N = kMaxStencil>
 inline float fd_macdrp_ptr(const float* var_ptr, const int* shift,
                            const float* coef) {
-  return coef[0] * var_ptr[shift[0]] + coef[1] * var_ptr[shift[1]] +
-         coef[2] * var_ptr[shift[2]] + coef[3] * var_ptr[shift[3]] +
-         coef[4] * var_ptr[shift[4]];
+  static_assert(N >= 1 && N <= kMaxStencil, "stencil length out of range");
+  float deriv = coef[0] * var_ptr[shift[0]];
+  if constexpr (N > 1) deriv += coef[1] * var_ptr[shift[1]];
+  if constexpr (N > 2) deriv += coef[2] * var_ptr[shift[2]];
+  if constexpr (N > 3) deriv += coef[3] * var_ptr[shift[3]];
+  if constexpr (N > 4) deriv += coef[4] * var_ptr[shift[4]];
+  return deriv;
 }
+
+// Named pointers to the wavefield components and their right-hand-side
+// buffers.  Component layout in a wavefield level is:
+//   elastic: Vx, Vz, Txx, Tzz, Txz [, viscoelastic memory variables...]
+//   acoustic: Vx, Vz, P
+struct WavefieldView {
+  float* vx = nullptr;
+  float* vz = nullptr;
+  float* txx = nullptr;
+  float* tzz = nullptr;
+  float* txz = nullptr;
+  float* p = nullptr;
+  float* rhs_vx = nullptr;
+  float* rhs_vz = nullptr;
+  float* rhs_txx = nullptr;
+  float* rhs_tzz = nullptr;
+  float* rhs_txz = nullptr;
+  float* rhs_p = nullptr;
+};
 
 struct PolicyPoint {
   const float* lam = nullptr;
@@ -81,6 +105,33 @@ struct RunContext {
   const float* xi_z;
   const float* zt_x;
   const float* zt_z;
+  WavefieldView rhs_view;
+
+  static WavefieldView split_wavefield(float* base, size_t siz_icmp,
+                                        int ncmp) {
+    WavefieldView v;
+    v.vx = base;
+    v.vz = base + siz_icmp;
+    if (ncmp == 3) {
+      v.p = base + 2 * siz_icmp;
+    } else {
+      v.txx = base + 2 * siz_icmp;
+      v.tzz = base + 3 * siz_icmp;
+      v.txz = base + 4 * siz_icmp;
+    }
+    return v;
+  }
+
+  WavefieldView wavefield(float* base) const {
+    WavefieldView v = split_wavefield(base, siz_icmp, ncmp);
+    v.rhs_vx = rhs_view.vx;
+    v.rhs_vz = rhs_view.vz;
+    v.rhs_txx = rhs_view.txx;
+    v.rhs_tzz = rhs_view.tzz;
+    v.rhs_txz = rhs_view.txz;
+    v.rhs_p = rhs_view.p;
+    return v;
+  }
 
   RunContext(Grid& g, Medium& m, Source& s, const FdScheme& f,
              const SimulationParams& p, Boundary&& b, float* pre, float* tmp,
@@ -116,7 +167,9 @@ struct RunContext {
         xi_x(g.xi_x.data()),
         xi_z(g.xi_z.data()),
         zt_x(g.zeta_x.data()),
-        zt_z(g.zeta_z.data()) {}
+        zt_z(g.zeta_z.data()) {
+    rhs_view = split_wavefield(w_rhs, siz_icmp, ncmp);
+  }
 
   PolicyPoint policy_point() const {
     PolicyPoint p;

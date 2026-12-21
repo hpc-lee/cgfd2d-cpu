@@ -1,5 +1,7 @@
 #include "cgfd2d/fd_operators.hpp"
 
+#include <stdexcept>
+
 namespace cgfd2d {
 
 FdScheme::FdScheme() {
@@ -21,14 +23,14 @@ FdScheme::FdScheme() {
   // Layer 1: second point from surface, 2-point
   // Layer 2: fourth-order, 3-point
   // Layer 3: DRP, 5-point (normal operator)
-  const int mac_all_indx[4][2][5] = {
+  const int mac_all_indx[4][2][kMaxStencil] = {
       {{0, 1, 0, 0, 0}, {-1, 0, 0, 0, 0}},
       {{0, 1, 0, 0, 0}, {-1, 0, 0, 0, 0}},
       {{0, 1, 2, 0, 0}, {-2, -1, 0, 0, 0}},
       {{-1, 0, 1, 2, 3}, {-3, -2, -1, 0, 1}},
   };
 
-  const double mac_all_coef[4][2][5] = {
+  const double mac_all_coef[4][2][kMaxStencil] = {
       {{-1.0, 1.0, 0.0, 0.0, 0.0}, {-1.0, 1.0, 0.0, 0.0, 0.0}},
       {{-1.0, 1.0, 0.0, 0.0, 0.0}, {-1.0, 1.0, 0.0, 0.0, 0.0}},
       {{-7.0 / 6.0, 8.0 / 6.0, -1.0 / 6.0, 0.0, 0.0},
@@ -53,6 +55,10 @@ FdScheme::FdScheme() {
       const int kdir = (kdir0 + istage) % 2;
 
       FdOp& fdx_op = pair_fdx_op[ipair][istage][0];
+      if (mac_all_total_len[3][idir] > kMaxStencil) {
+        throw std::runtime_error(
+            "finite-difference stencil exceeds kMaxStencil");
+      }
       fdx_op.total_len = mac_all_total_len[3][idir];
       fdx_op.half_len = mac_all_half_len[3][idir];
       fdx_op.left_len = mac_all_left_len[3][idir];
@@ -64,6 +70,10 @@ FdScheme::FdScheme() {
 
       for (int ilay = 0; ilay < num_of_fdz_op; ilay++) {
         FdOp& fdz_op = pair_fdz_op[ipair][istage][ilay];
+        if (mac_all_total_len[ilay][kdir] > kMaxStencil) {
+          throw std::runtime_error(
+              "finite-difference stencil exceeds kMaxStencil");
+        }
         fdz_op.total_len = mac_all_total_len[ilay][kdir];
         fdz_op.half_len = mac_all_half_len[ilay][kdir];
         fdz_op.left_len = mac_all_left_len[ilay][kdir];

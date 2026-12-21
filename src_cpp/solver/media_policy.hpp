@@ -66,16 +66,15 @@ struct ElasticIsoPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.w_rhs[iptr] += fx * V;
-    ctx.w_rhs[ctx.siz_icmp + iptr] += fz * V;
+    ctx.rhs_view.vx[iptr] += fx * V;
+    ctx.rhs_view.vz[iptr] += fz * V;
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mxx, float Mzz,
                                    float Mxz) {
-    const size_t base = 2 * ctx.siz_icmp;
-    ctx.w_rhs[base + iptr] -= Mxx * rjac;
-    ctx.w_rhs[base + ctx.siz_icmp + iptr] -= Mzz * rjac;
-    ctx.w_rhs[base + 2 * ctx.siz_icmp + iptr] -= Mxz * rjac;
+    ctx.rhs_view.txx[iptr] -= Mxx * rjac;
+    ctx.rhs_view.tzz[iptr] -= Mzz * rjac;
+    ctx.rhs_view.txz[iptr] -= Mxz * rjac;
   }
 
   static inline int ncmp(const Medium& md) {
@@ -160,16 +159,15 @@ struct ElasticVtiPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.w_rhs[iptr] += fx * V;
-    ctx.w_rhs[ctx.siz_icmp + iptr] += fz * V;
+    ctx.rhs_view.vx[iptr] += fx * V;
+    ctx.rhs_view.vz[iptr] += fz * V;
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mxx, float Mzz,
                                    float Mxz) {
-    const size_t base = 2 * ctx.siz_icmp;
-    ctx.w_rhs[base + iptr] -= Mxx * rjac;
-    ctx.w_rhs[base + ctx.siz_icmp + iptr] -= Mzz * rjac;
-    ctx.w_rhs[base + 2 * ctx.siz_icmp + iptr] -= Mxz * rjac;
+    ctx.rhs_view.txx[iptr] -= Mxx * rjac;
+    ctx.rhs_view.tzz[iptr] -= Mzz * rjac;
+    ctx.rhs_view.txz[iptr] -= Mxz * rjac;
   }
   static inline int ncmp(const Medium&) { return 5; }
   static inline void component_names(const Medium&,
@@ -252,16 +250,15 @@ struct ElasticAnisoPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.w_rhs[iptr] += fx * V;
-    ctx.w_rhs[ctx.siz_icmp + iptr] += fz * V;
+    ctx.rhs_view.vx[iptr] += fx * V;
+    ctx.rhs_view.vz[iptr] += fz * V;
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mxx, float Mzz,
                                    float Mxz) {
-    const size_t base = 2 * ctx.siz_icmp;
-    ctx.w_rhs[base + iptr] -= Mxx * rjac;
-    ctx.w_rhs[base + ctx.siz_icmp + iptr] -= Mzz * rjac;
-    ctx.w_rhs[base + 2 * ctx.siz_icmp + iptr] -= Mxz * rjac;
+    ctx.rhs_view.txx[iptr] -= Mxx * rjac;
+    ctx.rhs_view.tzz[iptr] -= Mzz * rjac;
+    ctx.rhs_view.txz[iptr] -= Mxz * rjac;
   }
   static inline int ncmp(const Medium&) { return 5; }
   static inline void component_names(const Medium&,
@@ -322,12 +319,12 @@ struct AcousticIsoPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.w_rhs[iptr] += fx * V;
-    ctx.w_rhs[ctx.siz_icmp + iptr] += fz * V;
+    ctx.rhs_view.vx[iptr] += fx * V;
+    ctx.rhs_view.vz[iptr] += fz * V;
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mii, float, float) {
-    ctx.w_rhs[2 * ctx.siz_icmp + iptr] -= Mii * rjac;
+    ctx.rhs_view.p[iptr] -= Mii * rjac;
   }
   static inline int ncmp(const Medium&) { return 3; }
   static inline void component_names(const Medium&,

@@ -411,24 +411,18 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
             }
           }
         };
-        const float* Vx_p = w_end + 0 * siz_icmp;
-        const float* Vz_p = w_end + 1 * siz_icmp;
-        const float* Txx_p = w_end + 2 * siz_icmp;
-        const float* Tzz_p = (is_acoustic ? w_end + 2 * siz_icmp
-                                          : w_end + 3 * siz_icmp);
-        const float* Txz_p = (is_acoustic ? w_end + 2 * siz_icmp
-                                          : w_end + 4 * siz_icmp);
+        const detail::WavefieldView view = ctx.wavefield(w_end);
         if (snap.out_vel == 1) {
-          pack_frame(Vx_p, snap.Vx);
-          pack_frame(Vz_p, snap.Vz);
+          pack_frame(view.vx, snap.Vx);
+          pack_frame(view.vz, snap.Vz);
         }
         if (snap.out_stress == 1) {
           if (is_acoustic) {
-            pack_frame(Txx_p, snap.Tii);
+            pack_frame(view.p, snap.Tii);
           } else {
-            pack_frame(Txx_p, snap.Txx);
-            pack_frame(Tzz_p, snap.Tzz);
-            pack_frame(Txz_p, snap.Txz);
+            pack_frame(view.txx, snap.Txx);
+            pack_frame(view.tzz, snap.Tzz);
+            pack_frame(view.txz, snap.Txz);
           }
         }
         if (snap.out_strain == 1 && !is_acoustic) {
@@ -453,10 +447,10 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
               float E2 = -lam_l /
                          (2.0 * mu_l * (3.0 * lam_l + 2.0f * mu_l));
               float E3 = 1.0 / mu_l;
-              float E0 = E2 * (Txx_p[iptr] + Tzz_p[iptr]);
-              dst_exx[idx] = E0 - (E2 - E1) * Txx_p[iptr];
-              dst_ezz[idx] = E0 - (E2 - E1) * Tzz_p[iptr];
-              dst_exz[idx] = 0.5 * E3 * Txz_p[iptr];
+              float E0 = E2 * (view.txx[iptr] + view.tzz[iptr]);
+              dst_exx[idx] = E0 - (E2 - E1) * view.txx[iptr];
+              dst_ezz[idx] = E0 - (E2 - E1) * view.tzz[iptr];
+              dst_exz[idx] = 0.5 * E3 * view.txz[iptr];
               idx++;
             }
           }
