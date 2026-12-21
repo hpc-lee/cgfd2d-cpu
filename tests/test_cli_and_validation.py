@@ -13,6 +13,10 @@ import numpy as np
 
 from cgfd2d import __version__, config, solver
 from cgfd2d.__main__ import main as cli_main
+from cgfd2d.solver.outputs import (
+    SNAPSHOT_MEMORY_WARNING_BYTES,
+    estimate_snapshot_bytes,
+)
 
 
 def _write_source(path, event="evt_test", x=150.0, z=-100.0,
@@ -148,6 +152,27 @@ class TestConfigValidation(unittest.TestCase):
             self.assertTrue(any("valid keys:" in m for m in messages))
             self.assertTrue(any("medium.imput_way" in m for m in messages))
             self.assertEqual(cfg.ni, raw["number_of_total_grid_points_x"])
+
+
+class TestSnapshotMemoryEstimate(unittest.TestCase):
+    def test_estimate_detects_large_snapshot(self):
+        with tempfile.TemporaryDirectory() as td:
+            source_path = os.path.join(td, "s.src")
+            station_path = os.path.join(td, "s.list")
+            _write_source(source_path)
+            _write_station(station_path, 180.0, -50.0)
+            raw = _base_raw(td, source_path, station_path,
+                            os.path.join(td, "out"), ni=801, nk=401,
+                            steps=1000)
+            raw["snapshot"] = [{
+                "name": "volume", "grid_index_start": [0, 0],
+                "grid_index_count": [801, 401], "grid_index_incre": [1, 1],
+                "time_index_start": 0, "time_index_incre": 1,
+                "save_velocity": 1, "save_stress": 1, "save_strain": 0,
+            }]
+            cfg = config.parse_config(raw)
+            estimate = estimate_snapshot_bytes(cfg, 1001)
+            self.assertGreater(estimate, SNAPSHOT_MEMORY_WARNING_BYTES)
 
 
 class TestCLI(unittest.TestCase):

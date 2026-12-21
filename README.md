@@ -150,6 +150,10 @@ to the `output_dir` specified in the configuration.
   `Vz`, stress components or `P`; `Exx/Ezz/Exz` are written for elastic
   isotropic station traces).
 
+Snapshots are buffered in memory until the run completes and files are
+written; a warning is emitted when the estimated snapshot storage exceeds
+256 MiB.
+
 Output time convention: the solver samples after each RK step and boundary
 damping; no `t=0` state is written. Snapshot times start at `dt` (saved time
 `t_end = (it + 1)*dt + t0`), and SAC traces contain `nt_total =
@@ -185,7 +189,7 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 46 tests cover configuration validation and unknown-key warnings, CLI
+The 47 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, grid/metric/media setup,
 media file parsers, source I/O, SAC I/O, media policy consistency, end-to-end

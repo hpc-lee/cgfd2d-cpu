@@ -11,7 +11,11 @@ from .. import config as config_mod
 from ..config.models import SimulationConfig, SourceConfig
 from ..io import source as source_io
 from ..io.station import parse_station_file
-from .outputs import write_outputs
+from .outputs import (
+    SNAPSHOT_MEMORY_WARNING_BYTES,
+    estimate_snapshot_bytes,
+    write_outputs,
+)
 from .setup import prepare_grid, prepare_medium
 from .time import _log, resolve_time
 
@@ -38,6 +42,16 @@ def run_config(cfg: SimulationConfig, verbose: bool = True) -> Dict[str, Any]:
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
     }
 
+    snapshot_bytes = estimate_snapshot_bytes(cfg, int(nt_total))
+    if snapshot_bytes > SNAPSHOT_MEMORY_WARNING_BYTES:
+        warnings.warn(
+            "estimated snapshot storage is "
+            f"{snapshot_bytes / (1024.0 * 1024.0):.1f} MiB, above the "
+            f"{SNAPSHOT_MEMORY_WARNING_BYTES // (1024 * 1024)} MiB warning "
+            "threshold; snapshots are held in memory until the run finishes",
+            RuntimeWarning,
+            stacklevel=2,
+        )
     _log(verbose, "start solver ...")
     result = cpu.run_simulation(gd, md, src, params)
     skipped = list(result.get("skipped_stations", []))

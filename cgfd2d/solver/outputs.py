@@ -12,6 +12,29 @@ from ..io import netcdf as io_netcdf
 from ..io import sac
 from .strain import compute_strain_traces
 
+SNAPSHOT_MEMORY_WARNING_BYTES = 256 * 1024 * 1024
+
+
+def estimate_snapshot_bytes(cfg: SimulationConfig, nt_total: int) -> int:
+    """Estimate in-memory snapshot storage in bytes."""
+    is_acoustic = cfg.medium.kind == 1
+    total = 0
+    for snap in cfg.snapshots:
+        if nt_total <= snap.time_start:
+            frames = 0
+        else:
+            frames = (nt_total - 1 - snap.time_start) // snap.time_incre + 1
+        npoints = max(0, snap.count_i) * max(0, snap.count_k)
+        ncomp = 0
+        if snap.save_velocity:
+            ncomp += 2
+        if snap.save_stress:
+            ncomp += 1 if is_acoustic else 3
+        if snap.save_strain and cfg.medium.kind in (2, 5):
+            ncomp += 3
+        total += frames * npoints * ncomp * 4
+    return total
+
 
 def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
                   src_cfg: SourceConfig, dt: float, nt_total: int) -> None:
