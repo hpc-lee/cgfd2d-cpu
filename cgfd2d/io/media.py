@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, Iterator, List
+from typing import Any, Dict
 
 import torch
 
@@ -47,24 +47,6 @@ MEDIA_FIELDS = {
 }
 
 
-def _f32(token: str) -> float:
-    return f32(token)
-
-
-def _tokens(path: str) -> Iterator[str]:
-    return iter_media_tokens(path)
-
-
-def _next_tokens(it: Iterator[str], n: int, what: str) -> List[str]:
-    out = []
-    for _ in range(n):
-        try:
-            out.append(next(it))
-        except StopIteration:
-            raise ValueError(f"Error: Insufficient data in {what}")
-    return out
-
-
 def _check_media_type(media_type: str, path: str) -> None:
     if media_type not in MEDIA_TYPE_CODES:
         raise ValueError(
@@ -80,7 +62,7 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
     ``NI * NX`` entries of ``elevation prop_1 ... prop_p`` ordered by row
     (top to bottom) and then by column.
     """
-    toks = list(_tokens(path))
+    toks = list(iter_media_tokens(path))
     if not toks:
         raise ValueError(
             f"Error: The GRID MEDIA FILE is wrong, please give a media_type! "
@@ -110,8 +92,8 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
         )
     try:
         NX = int(toks[pos])
-        MINX = _f32(toks[pos + 1])
-        DX = _f32(toks[pos + 2])
+        MINX = f32(toks[pos + 1])
+        DX = f32(toks[pos + 2])
     except ValueError:
         raise ValueError(
             f"Error: please check the given media mesh range in {path}!"
@@ -122,14 +104,14 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
     if float(DX) <= 0.0:
         raise ValueError("Error: grid media DX must be > 0!")
 
-    Xmin32 = _f32(Xmin)
-    Xmax32 = _f32(Xmax)
-    ratio0 = _f32(_f32(Xmin32 - MINX) / DX)
+    Xmin32 = f32(Xmin)
+    Xmax32 = f32(Xmax)
+    ratio0 = f32(f32(Xmin32 - MINX) / DX)
     ix0 = int(float(ratio0))
-    ratio1 = _f32(_f32(Xmax32 - MINX) / DX)
+    ratio1 = f32(f32(Xmax32 - MINX) / DX)
     ix1 = int(math.ceil(float(ratio1)))
     nx = ix1 - ix0 + 1
-    minx = _f32(_f32(_f32(ix0) * DX) + MINX)
+    minx = f32(f32(f32(ix0) * DX) + MINX)
 
     if ix0 < 0 or ix1 >= NX or nx <= 0:
         raise ValueError(
