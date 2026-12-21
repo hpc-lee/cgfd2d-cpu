@@ -2,9 +2,10 @@
 
 `cgfd2d-cpu` is a single-core CPU simulator for 2D elastic/acoustic wave
 propagation on Cartesian or curvilinear finite-difference grids. It combines
-a Python package (`cgfd2d`) for configuration, I/O, orchestration, and
-post-processing with a pybind11 C++17 extension (`cgfd2d._core`) for grid and
-media setup and time stepping.
+a Python package (`cgfd2d`) for configuration, I/O, torch-based grid/metric/
+operator/source/station preprocessing, orchestration, and post-processing,
+with a pybind11 C++17 extension (`cgfd2d._core`) for media construction,
+boundary setup, and time stepping.
 
 The project is configured through JSON files and is intended to be used
 through runnable examples under `example/`.
@@ -38,7 +39,7 @@ through runnable examples under `example/`.
 ## Requirements and installation
 
 - Python >= 3.8
-- `numpy`, `netCDF4`, `pybind11`; `matplotlib` and `Pillow` for
+- `torch`, `netCDF4`, `pybind11`; `matplotlib` and `Pillow` for
   example and post-processing plotting
 - A C++17 compiler (extension compiled with `-std=c++17 -O3`)
 
@@ -53,6 +54,27 @@ To enable host-specific SIMD instructions, build with
 `CGFD2D_NATIVE=1 python3 setup.py build_ext --inplace --force`; this adds
 `-march=native -ffp-contract=off` (contraction is disabled to preserve the
 FP32 reference results).
+
+## Python preprocessing and C++ interface
+
+Grid generation, coordinate import, metric calculation, finite-difference
+tables, source wavelets/injection arrays, and station/source localization are
+implemented in Python using FP32 PyTorch tensors (`cgfd2d/grid.py`,
+`cgfd2d/fd.py`, `cgfd2d/source.py`). They are assembled into one
+`SolverInputs` object (`cgfd2d/solver/inputs.py`) and handed to C++ once.
+Torch tensors cross the pybind11 boundary through pybind11's array/buffer
+interface without copying; C++ verifies float32 CPU contiguous tensors and
+returns torch tensors through the same interface.
+
+The C++ public interface has seven callables/constructors:
+
+- `build_medium(inputs, params)` and `Medium.export()`
+- `Medium.estimate_dtmax(inputs, cfl)`
+- `Simulation(inputs, medium, params)` with `.metadata()` and `.run_chunk(n)`
+- `_policy_rates(...)` (pointwise constitutive-consistency test helper)
+
+The Python package does not import NumPy; netCDF4 arrays are converted
+immediately to torch tensors at the I/O boundary.
 
 ## Quick start: run and modify an example
 
@@ -200,17 +222,19 @@ validation commands and the latest script-generated report.
 cgfd2d/                 Python package
   config/               configuration schema, section parsers, orchestration
   io/                   text, NetCDF, media, source, station I/O
-  solver/               solver orchestration, setup, time resolution, outputs
+  solver/               solver orchestration, setup, SolverInputs, outputs
   post/                 gather/plot helpers
   numeric.py            shared float32 conversion helper
+  grid.py               torch grid generation, metric calculation, localization
+  fd.py                 torch finite-difference operator tables
+  source.py             torch source wavelets and injection arrays
 src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers
-  core/                 finite-difference operators and grid
+  core/                 lightweight geometric-symmetry helper
   medium/               media storage, GBM coefficients, media discretization
-  source/               source wavelets and source construction
   boundary/             CFSPML/ABLEXP/free-surface boundary implementation
   solver/               driver context, numerical kernels, simulation loop
-  bindings/             pybind11 converters and module bindings
+  bindings/             pybind11 tensor bridge and compact module bindings
 example/                runnable example (main usage entry point)
   README.md             example overview and instructions
   elastic_iso_cfspml_code_analytic/

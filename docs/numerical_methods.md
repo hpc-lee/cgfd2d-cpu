@@ -7,9 +7,12 @@ boundaries, and adding a new medium.
 ## Spatial discretization
 
 The solver advances the velocity-stress system on a 2D curvilinear grid
-(`x(ξ, ζ)`, `z(ξ, ζ)`). Metric derivatives (`xi_x`, `xi_z`, `zeta_x`,
-`zeta_z`) and the Jacobian are computed with a seven-point centered stencil,
-or can be imported from a NetCDF file.
+(`x(ξ, ζ)`, `z(ξ, ζ)`). Grid generation/import, ghost-cell geometric
+symmetry, and metric derivatives (`xi_x`, `xi_z`, `zeta_x`, `zeta_z`) and
+the Jacobian are implemented with vectorized FP32 PyTorch operations in
+`cgfd2d/grid.py` (or metrics can be imported from a NetCDF file). The
+finite-difference operator tables are generated in `cgfd2d/fd.py` and
+passed to C++ through `SolverInputs`.
 
 The interior spatial derivative uses a five-point DRP (dispersion-relation-
 preserving) stencil in both directions, evaluated in the reference
@@ -50,14 +53,15 @@ virtual dispatch.
 ## Floating-point precision
 
 The time-stepping path, wavefield storage, snapshots, station/line traces,
-and station strain conversion use FP32 (`float` / `numpy.float32`) arithmetic. Geometry
-and metric setup, media conversion/discretization, GMB fitting, and PML/ABLEXP
-profile initialization compute analytic intermediate quantities in double
-precision before storing their results as FP32 coefficients; those setup
-routines do not execute inside the time loop. This distinction is intentional
-and keeps setup expressions close to their mathematical definitions while
-preserving an FP32 stepping path. Station strain in Python follows the same
-FP32 formula/order as the C++ snapshot strain conversion.
+source wavelets, and station strain conversion use FP32 (`float` /
+`torch.float32`) arithmetic. Geometry and metric setup, media
+conversion/discretization, GMB fitting, and PML/ABLEXP profile initialization
+compute analytic intermediate quantities in double precision before storing
+their results as FP32 coefficients; those setup routines do not execute
+inside the time loop. This distinction is intentional and keeps setup
+expressions close to their mathematical definitions while preserving an FP32
+stepping path. Station strain in Python follows the same FP32 formula/order
+as the C++ snapshot strain conversion.
 
 ## Time stepping
 
@@ -166,3 +170,17 @@ modified when a medium is added:
 
 The complete configuration reference is in
 [`docs/configuration.md`](configuration.md).
+
+
+## Python/C++ data exchange
+
+Prepared solver inputs live in `cgfd2d/solver/inputs.py` (`SolverInputs`):
+full-grid torch tensors (`x`, `z`, `jac`, `xi_x`, `xi_z`, `zeta_x`,
+`zeta_z`), finite-difference tables (`cgfd2d/fd.py`), and source injection
+arrays (`cgfd2d/source.py`, built from wavelets/localization in Python).
+C++ borrows pointers to these buffers through pybind11's array interface
+without copying; all arrays must be CPU, contiguous, float32 (or int32 for
+index tables). The C++ module exposes only `build_medium`, `Medium.export`,
+`Medium.estimate_dtmax`, `Simulation(inputs, medium, params)`,
+`Simulation.run_chunk`, `Simulation.metadata`, and the `_policy_rates`
+consistency test helper.
