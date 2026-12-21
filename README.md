@@ -69,7 +69,7 @@ The example is the recommended starting point for building a model:
 2. Run the model from the repository root:
 
    ```bash
-   python3 -m cgfd2d example/elastic_iso_cfspml_code_analytic/config.json --quiet
+   python3 -m cgfd2d example/elastic_iso_cfspml_code_analytic/config.json
    ```
 
 3. Plot the output snapshot:
@@ -99,12 +99,12 @@ documents its files and exact command sequence.
 CLI usage (after `pip install .`, the `cgfd2d` command is also available):
 
 ```bash
-python3 -m cgfd2d <config.json> [--quiet]
-cgfd2d <config.json> [--quiet]
+python3 -m cgfd2d <config.json>
+cgfd2d <config.json>
 ```
 
-A normal run prints a one-line summary before solving. `--quiet` suppresses
-progress messages. Errors return a non-zero exit status with a message on
+A run prints a one-line summary before solving and progress messages during
+setup and solving. Errors return a non-zero exit status with a message on
 stderr. Outputs are written to the `output_dir` specified in the
 configuration.
 

@@ -19,7 +19,7 @@ command-line entry point. It includes:
 From the repository root:
 
 ```bash
-python3 -m cgfd2d example/elastic_iso_cfspml_code_analytic/config.json --quiet
+python3 -m cgfd2d example/elastic_iso_cfspml_code_analytic/config.json
 python3 example/elastic_iso_cfspml_code_analytic/plot.py
 ```
 

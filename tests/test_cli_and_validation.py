@@ -200,7 +200,7 @@ class TestCLI(unittest.TestCase):
             cfg_path, out_dir = self._make_config(td)
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                rc = cli_main(["--quiet", cfg_path])
+                rc = cli_main([cfg_path])
             self.assertEqual(rc, 0)
             self.assertIn("running:", buf.getvalue())
             self.assertTrue(os.path.exists(

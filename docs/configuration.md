@@ -3,7 +3,7 @@
 The solver is normally run as:
 
 ```bash
-python3 -m cgfd2d path/to/config.json [--quiet]
+python3 -m cgfd2d path/to/config.json
 ```
 
 The JSON configuration contains all model, grid, boundary, medium, source,

@@ -24,7 +24,7 @@ Run these commands from the repository root:
 2. Run the simulation through the command-line entry point:
 
    ```bash
-   python3 -m cgfd2d example/elastic_iso_cfspml_code_analytic/config.json --quiet
+   python3 -m cgfd2d example/elastic_iso_cfspml_code_analytic/config.json
    ```
 
 3. Plot the final snapshot velocity component `Vx`:

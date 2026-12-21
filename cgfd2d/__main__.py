@@ -34,10 +34,6 @@ def main(argv=None) -> int:
     parser.add_argument(
         "config", nargs="?", help="Path to JSON configuration file"
     )
-    parser.add_argument(
-        "--quiet", "-q", action="store_true",
-        help="Suppress progress messages",
-    )
     args = parser.parse_args(argv)
     if not args.config:
         parser.error("the following arguments are required: config")
@@ -48,7 +44,7 @@ def main(argv=None) -> int:
         return 1
     print(f"running: {_summary(cfg)}", flush=True)
     try:
-        run_config(cfg, verbose=not args.quiet)
+        run_config(cfg, verbose=True)
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1
