@@ -16,13 +16,14 @@ from .outputs import (
     estimate_snapshot_bytes,
     write_outputs,
 )
-from .setup import prepare_grid, prepare_medium
+from .setup import prepare_grid, prepare_medium, prepare_metric
 from .progress import log_detail, log_diagnostic, log_info
 from .time import resolve_time
 
 
 def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     gd = prepare_grid(cfg, verbose=verbose)
+    prepare_metric(cfg, gd, verbose=verbose)
     md = prepare_medium(cfg, gd, verbose=verbose)
 
     dt, t0, nt_total = resolve_time(cfg, gd, md, verbose=verbose)

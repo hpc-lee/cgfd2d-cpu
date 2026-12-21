@@ -55,8 +55,14 @@ def prepare_grid(cfg: SimulationConfig,
         )
     else:
         log_info("do not export coord", verbose)
+    return gd
 
+
+def prepare_metric(cfg: SimulationConfig, gd: cpu.Grid,
+                   verbose: int = 1) -> None:
+    ni, nk = cfg.grid.shape
     metric_cfg = cfg.metric
+    log_info("prepare metric ...", verbose)
     log_detail(
         f"metric: type={metric_cfg.type}, "
         f"directory={metric_cfg.directory or '<none>'}",
@@ -97,7 +103,6 @@ def prepare_grid(cfg: SimulationConfig,
         )
     else:
         log_info("do not export metric", verbose)
-    return gd
 
 
 def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
