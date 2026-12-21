@@ -76,7 +76,7 @@ py::object torch_as_tensor() {
 }
 } // namespace
 
-py::object vec_to_tensor(std::vector<float>&& data,
+py::object vec_to_tensor(const std::vector<float>& data,
                          const std::vector<int64_t>& shape) {
   int64_t expected = 1;
   for (int64_t d : shape) expected *= d;
@@ -88,11 +88,6 @@ py::object vec_to_tensor(std::vector<float>&& data,
     std::memcpy(arr.mutable_data(), data.data(), data.size() * sizeof(float));
   }
   return torch_as_tensor()(arr);
-}
-
-py::object vec_to_tensor(const std::vector<float>& data,
-                         const std::vector<int64_t>& shape) {
-  return vec_to_tensor(std::vector<float>(data), shape);
 }
 
 } // namespace bindings
