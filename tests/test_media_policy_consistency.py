@@ -31,7 +31,7 @@ def _write_source(path: str, kind: str) -> None:
         source = {
             "event": "evt_force",
             "coordinate_type": "physical",
-            "depth_positive_down": False,
+            "depth_from_surface": False,
             "mechanism": "force",
             "stf": {"type": "analytic", "length": 0.2},
             "sources": [{
@@ -53,7 +53,7 @@ def _write_source(path: str, kind: str) -> None:
         source = {
             "event": "evt_discrete",
             "coordinate_type": "physical",
-            "depth_positive_down": False,
+            "depth_from_surface": False,
             "mechanism": "moment",
             "stf": {"type": "discrete", "dt": 0.002, "nt": 31},
             "sources": [{
@@ -71,7 +71,7 @@ def _write_source(path: str, kind: str) -> None:
         source = {
             "event": "evt_analytic",
             "coordinate_type": "physical",
-            "depth_positive_down": False,
+            "depth_from_surface": False,
             "mechanism": "moment",
             "stf": {"type": "analytic", "length": 0.2},
             "sources": [{

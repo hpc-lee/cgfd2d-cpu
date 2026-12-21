@@ -20,7 +20,7 @@ def _write_smoke_inputs(td, ablexp=False, discrete=False):
         source = {
             "event": "evt_smoke",
             "coordinate_type": "physical",
-            "depth_positive_down": False,
+            "depth_from_surface": False,
             "mechanism": "moment",
             "stf": {"type": "discrete", "dt": 0.001, "nt": 21},
             "sources": [{
@@ -38,7 +38,7 @@ def _write_smoke_inputs(td, ablexp=False, discrete=False):
         source = {
             "event": "evt_smoke",
             "coordinate_type": "physical",
-            "depth_positive_down": False,
+            "depth_from_surface": False,
             "mechanism": "moment",
             "stf": {"type": "analytic", "length": 0.04},
             "sources": [{

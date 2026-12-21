@@ -32,7 +32,7 @@ def _make_post_case(td):
     source = {
         "event": "evt_post",
         "coordinate_type": "physical",
-        "depth_positive_down": False,
+        "depth_from_surface": False,
         "mechanism": "moment",
         "stf": {"type": "analytic", "length": 0.04},
         "sources": [{

@@ -1,7 +1,6 @@
 {
   "event": "event_p2f",
   "coordinate_type": "physical",
-  "depth_positive_down": false,
   "mechanism": "force",
   "stf": {
     "type": "analytic",
@@ -32,5 +31,6 @@
         "z": 5000000000.0
       }
     }
-  ]
+  ],
+  "depth_from_surface": false
 }

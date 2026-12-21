@@ -13,7 +13,7 @@ class TestSourceIO(unittest.TestCase):
         raw = {
             "event": "event_test",
             "coordinate_type": "physical",
-            "depth_positive_down": False,
+            "depth_from_surface": False,
             "mechanism": "moment",
             "stf": {"type": "analytic", "length": 1.2},
             "sources": [{
@@ -52,7 +52,7 @@ class TestSourceIO(unittest.TestCase):
         raw = {
             "event": "evt",
             "coordinate_type": "index",
-            "depth_positive_down": True,
+            "depth_from_surface": True,
             "mechanism": "force",
             "stf": {"type": "discrete", "dt": 0.5, "nt": 3},
             "sources": [{

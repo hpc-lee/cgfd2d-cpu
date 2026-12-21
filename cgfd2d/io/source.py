@@ -10,7 +10,7 @@ import numpy as np
 from ..config.models import SourceConfig
 from ..numeric import f32
 
-_SOURCE_KEYS = ("event", "coordinate_type", "depth_positive_down",
+_SOURCE_KEYS = ("event", "coordinate_type", "depth_from_surface",
                 "mechanism", "stf", "sources")
 _MECHANISMS = ("force", "moment", "both")
 _FORCE_WEIGHT_KEYS = ("x", "z")
@@ -228,9 +228,9 @@ def parse_source_file(path: str) -> SourceConfig:
             "source.coordinate_type: invalid value "
             f"{coordinate_type!r}; expected 'physical' or 'index'"
         )
-    depth_positive_down = _boolean(
-        raw.get("depth_positive_down", False),
-        "source.depth_positive_down",
+    depth_from_surface = _boolean(
+        raw.get("depth_from_surface", False),
+        "source.depth_from_surface",
     )
     mechanism = _string(
         _required(raw, "mechanism", "source"), "source.mechanism"
@@ -304,6 +304,6 @@ def parse_source_file(path: str) -> SourceConfig:
         cmp_type=cmp_type,
         mechanism_type=0,
         is_coord=1 if coordinate_type == "physical" else 0,
-        is_depth=1 if depth_positive_down else 0,
+        is_depth=1 if depth_from_surface else 0,
         sources=sources,
     )

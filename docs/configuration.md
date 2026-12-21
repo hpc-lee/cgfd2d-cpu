@@ -213,7 +213,7 @@ The 2D source file is a JSON object with the following fields:
 |---|---|---|
 | `event` | string | Event name used in output SAC filenames. |
 | `coordinate_type` | string | `physical` for physical `x,z` or `index` for grid indices. |
-| `depth_positive_down` | bool | Default `false`. If true, `z` is depth measured downward from the surface. |
+| `depth_from_surface` | bool | Default `false`. If true, `z` is depth below the surface, positive downward; if false, `z` is the physical z coordinate. |
 | `mechanism` | string | `force`, `moment`, or `both`. |
 | `stf` | object | Source-time function mode: `{"type":"analytic","length":...}` or `{"type":"discrete","dt":...,"nt":...}`. |
 | `sources` | list | One object per source. |

@@ -1,7 +1,6 @@
 {
   "event": "event_example",
   "coordinate_type": "physical",
-  "depth_positive_down": false,
   "mechanism": "moment",
   "stf": {
     "type": "analytic",
@@ -33,5 +32,6 @@
         "xz": 0.0
       }
     }
-  ]
+  ],
+  "depth_from_surface": false
 }

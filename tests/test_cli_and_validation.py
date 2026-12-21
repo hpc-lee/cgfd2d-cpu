@@ -40,7 +40,7 @@ def _write_source(path, event="evt_test", x=150.0, z=-100.0,
     source = {
         "event": event,
         "coordinate_type": "physical",
-        "depth_positive_down": False,
+        "depth_from_surface": False,
         "mechanism": mechanism,
         "stf": {"type": "analytic", "length": 0.12},
         "sources": [source_item],
@@ -261,7 +261,7 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
         src_cfg = {
             "event": "evt_conv",
             "coordinate_type": "physical",
-            "depth_positive_down": False,
+            "depth_from_surface": False,
             "mechanism": "moment",
             "stf": {"type": "analytic", "length": 0.12},
             "sources": [{

@@ -1,7 +1,6 @@
 {
   "event": "event_bench",
   "coordinate_type": "physical",
-  "depth_positive_down": false,
   "mechanism": "moment",
   "stf": {
     "type": "discrete",
@@ -7225,5 +7224,6 @@
         ]
       }
     }
-  ]
+  ],
+  "depth_from_surface": false
 }
