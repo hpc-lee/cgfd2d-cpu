@@ -54,7 +54,7 @@
     "input": "code"
   },
   "source": {
-    "file": "dev/benchmark/assets/source_discrete.src"
+    "file": "dev/benchmark/assets/source_discrete.json"
   },
   "stations": {
     "file": "dev/benchmark/assets/station.list"

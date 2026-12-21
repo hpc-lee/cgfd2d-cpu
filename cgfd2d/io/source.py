@@ -1,129 +1,309 @@
-"""Parser for the source input file (.src)."""
+"""Parser for the 2D JSON source input file."""
 
 from __future__ import annotations
 
-from typing import Any, Dict
+import json
+from typing import Any, Dict, List
 
 import numpy as np
 
 from ..config.models import SourceConfig
 from ..numeric import f32
-from .text import LineReader
+
+_SOURCE_KEYS = ("event", "coordinate_type", "depth_positive_down",
+                "mechanism", "stf", "sources")
+_MECHANISMS = ("force", "moment", "both")
+_FORCE_WEIGHT_KEYS = ("x", "z")
+_MOMENT_WEIGHT_KEYS = ("xx", "zz", "xz")
+_SAMPLE_KEYS = {
+    "force": ("force_x", "force_z"),
+    "moment": ("moment_xx", "moment_zz", "moment_xz"),
+    "both": (
+        "force_x", "force_z",
+        "moment_xx", "moment_zz", "moment_xz",
+    ),
+}
+
+
+def _expect_dict(value: Any, path: str) -> Dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(
+            f"{path}: expected an object, got {type(value).__name__}"
+        )
+    return value
+
+
+def _required(mapping: Dict[str, Any], key: str, path: str) -> Any:
+    if key not in mapping:
+        raise ValueError(f"{path}.{key}: required field is missing")
+    return mapping[key]
+
+
+def _check_keys(mapping: Dict[str, Any], path: str, allowed) -> None:
+    for key in mapping:
+        if key not in allowed:
+            raise ValueError(
+                f"{path}.{key}: unsupported field; allowed fields: "
+                + ", ".join(allowed)
+            )
+
+
+def _number(value: Any, path: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{path}: expected a number, got {value!r}")
+    return float(f32(value))
+
+
+def _integer(value: Any, path: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{path}: expected an integer, got {value!r}")
+    return int(value)
+
+
+def _boolean(value: Any, path: str) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError(f"{path}: expected true or false, got {value!r}")
+    return value
+
+
+def _string(value: Any, path: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{path}: expected a string, got {value!r}")
+    if not value:
+        raise ValueError(f"{path}: must be a non-empty string")
+    return value
+
+
+def _number_list(value: Any, path: str) -> List[float]:
+    if not isinstance(value, list):
+        raise ValueError(f"{path}: expected a list of numbers")
+    return [_number(v, f"{path}[{i}]") for i, v in enumerate(value)]
+
+
+def _parse_analytic_source(data: Dict[str, Any], idx: int, mechanism: str,
+                           path: str) -> Dict[str, Any]:
+    allowed = ["x", "z", "tstart", "wavelet"]
+    if mechanism in ("force", "both"):
+        allowed.append("force")
+    if mechanism in ("moment", "both"):
+        allowed.append("moment")
+    _check_keys(data, path, allowed)
+
+    x = _number(_required(data, "x", path), f"{path}.x")
+    z = _number(_required(data, "z", path), f"{path}.z")
+    tstart = _number(data.get("tstart", 0.0), f"{path}.tstart")
+
+    wavelet = _expect_dict(
+        _required(data, "wavelet", path), f"{path}.wavelet"
+    )
+    _check_keys(wavelet, f"{path}.wavelet", ("type", "coefficients"))
+    wavelet_name = _string(
+        _required(wavelet, "type", f"{path}.wavelet"),
+        f"{path}.wavelet.type",
+    )
+    coefs = _number_list(
+        wavelet.get("coefficients", []), f"{path}.wavelet.coefficients"
+    )
+    if len(coefs) > 10:
+        raise ValueError(
+            f"{path}.wavelet.coefficients: expected at most 10 values, "
+            f"got {len(coefs)}"
+        )
+    coefs.extend([0.0] * (10 - len(coefs)))
+
+    rec: Dict[str, Any] = {
+        "x": x,
+        "z": z,
+        "tstart": tstart,
+        "wavelet_name": wavelet_name,
+        "coefs": coefs,
+        "fx": 0.0,
+        "fz": 0.0,
+        "mxx": 0.0,
+        "mzz": 0.0,
+        "mxz": 0.0,
+        "f1": np.zeros(0, dtype=np.float32),
+        "f3": np.zeros(0, dtype=np.float32),
+        "m11": np.zeros(0, dtype=np.float32),
+        "m33": np.zeros(0, dtype=np.float32),
+        "m13": np.zeros(0, dtype=np.float32),
+    }
+    if mechanism in ("force", "both"):
+        force = _expect_dict(
+            _required(data, "force", path), f"{path}.force"
+        )
+        _check_keys(force, f"{path}.force", _FORCE_WEIGHT_KEYS)
+        rec["fx"] = _number(
+            _required(force, "x", f"{path}.force"), f"{path}.force.x"
+        )
+        rec["fz"] = _number(
+            _required(force, "z", f"{path}.force"), f"{path}.force.z"
+        )
+    if mechanism in ("moment", "both"):
+        moment = _expect_dict(
+            _required(data, "moment", path), f"{path}.moment"
+        )
+        _check_keys(moment, f"{path}.moment", _MOMENT_WEIGHT_KEYS)
+        rec["mxx"] = _number(
+            _required(moment, "xx", f"{path}.moment"), f"{path}.moment.xx"
+        )
+        rec["mzz"] = _number(
+            _required(moment, "zz", f"{path}.moment"), f"{path}.moment.zz"
+        )
+        rec["mxz"] = _number(
+            _required(moment, "xz", f"{path}.moment"), f"{path}.moment.xz"
+        )
+    return rec
+
+
+def _parse_discrete_source(data: Dict[str, Any], mechanism: str,
+                           level: int, nt: int, path: str) -> Dict[str, Any]:
+    allowed = ["x", "z", "tstart", "samples"]
+    _check_keys(data, path, allowed)
+    x = _number(_required(data, "x", path), f"{path}.x")
+    z = _number(_required(data, "z", path), f"{path}.z")
+    tstart = _number(data.get("tstart", 0.0), f"{path}.tstart")
+    samples = _expect_dict(
+        _required(data, "samples", path), f"{path}.samples"
+    )
+    allowed_samples = _SAMPLE_KEYS[mechanism]
+    _check_keys(samples, f"{path}.samples", allowed_samples)
+    rec: Dict[str, Any] = {
+        "x": x,
+        "z": z,
+        "tstart": tstart,
+        "wavelet_name": "",
+        "coefs": [0.0] * 10,
+        "fx": 0.0,
+        "fz": 0.0,
+        "mxx": 0.0,
+        "mzz": 0.0,
+        "mxz": 0.0,
+    }
+    mapping = {
+        "force_x": "f1", "force_z": "f3",
+        "moment_xx": "m11", "moment_zz": "m33", "moment_xz": "m13",
+    }
+    for key in ("f1", "f3", "m11", "m33", "m13"):
+        rec[key] = np.zeros(nt, dtype=np.float32)
+    for sample_key in allowed_samples:
+        values = _number_list(
+            _required(samples, sample_key, f"{path}.samples"),
+            f"{path}.samples.{sample_key}",
+        )
+        if len(values) != nt:
+            raise ValueError(
+                f"{path}.samples.{sample_key}: expected {nt} samples, "
+                f"got {len(values)}"
+            )
+        rec[mapping[sample_key]] = np.asarray(values, dtype=np.float32)
+    return rec
 
 
 def parse_source_file(path: str) -> SourceConfig:
-    reader = LineReader(path)
+    """Read and validate a JSON source input file."""
     try:
-        evtnm = reader.next_line()
-        parts = reader.next_line().split()
-        if not parts:
-            raise ValueError("ERROR: invalid number of sources")
-        in_num_source = int(parts[0])
-        if in_num_source <= 0:
-            raise ValueError(f"ERROR: in_num_source={in_num_source} <=0")
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"source file not found: {path}") from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"invalid JSON in source file {path} "
+            f"(line {exc.lineno}, column {exc.colno}): {exc.msg}"
+        ) from exc
+    except OSError as exc:
+        raise OSError(f"cannot read source file {path}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f"source file {path} must contain a JSON object")
+    _check_keys(raw, "source", _SOURCE_KEYS)
 
-        parts = reader.next_line().split()
-        stf_given = int(parts[0])
-        stf_length = np.float32(0.0)
-        stf_dt = np.float32(0.0)
-        stf_nt = 1
-        if stf_given == 0:
-            if len(parts) < 2:
-                raise ValueError("ERROR: missing stf length for analytic source")
-            stf_length = f32(parts[1])
-        elif stf_given == 1:
-            if len(parts) < 3:
-                raise ValueError("ERROR: missing stf dt/nt for discrete source")
-            stf_dt = f32(parts[1])
-            stf_nt = int(parts[2])
-        else:
-            raise ValueError(
-                f"ERROR: in_stf_given={stf_given} invalid (either 0 or 1)"
-            )
-
-        parts = reader.next_line().split()
-        cmp_type = int(parts[0])
-        mechanism_type = int(parts[1]) if len(parts) > 1 else 0
-
-        parts = reader.next_line().split()
-        is_coord = int(parts[0])
-        is_depth = int(parts[1]) if len(parts) > 1 else 0
-
-        sources = []
-        for _is in range(in_num_source):
-            parts = reader.next_line().split()
-            rec: Dict[str, Any] = {
-                "x": float(f32(parts[0])),
-                "z": float(f32(parts[1])),
-                "tstart": 0.0,
-                "wavelet_name": "",
-                "coefs": [0.0] * 10,
-                "fx": 0.0,
-                "fz": 0.0,
-                "mxx": 0.0,
-                "mzz": 0.0,
-                "mxz": 0.0,
-                "f1": np.zeros(stf_nt if stf_given == 1 else 0, dtype=np.float32),
-                "f3": np.zeros(stf_nt if stf_given == 1 else 0, dtype=np.float32),
-                "m11": np.zeros(stf_nt if stf_given == 1 else 0, dtype=np.float32),
-                "m33": np.zeros(stf_nt if stf_given == 1 else 0, dtype=np.float32),
-                "m13": np.zeros(stf_nt if stf_given == 1 else 0, dtype=np.float32),
-            }
-            if stf_given == 0:
-                parts = reader.next_line().split()
-                rec["tstart"] = float(f32(parts[0]))
-                rec["wavelet_name"] = parts[1]
-                coefs = [0.0] * 10
-                for j, val in enumerate(parts[2:12]):
-                    coefs[j] = float(f32(val))
-                rec["coefs"] = coefs
-
-                parts = reader.next_line().split()
-                if cmp_type == 1:
-                    rec["fx"] = float(f32(parts[0]))
-                    rec["fz"] = float(f32(parts[1]))
-                elif cmp_type == 2:
-                    rec["mxx"] = float(f32(parts[0]))
-                    rec["mzz"] = float(f32(parts[1]))
-                    rec["mxz"] = float(f32(parts[2]))
-                else:
-                    rec["fx"] = float(f32(parts[0]))
-                    rec["fz"] = float(f32(parts[1]))
-                    rec["mxx"] = float(f32(parts[2]))
-                    rec["mzz"] = float(f32(parts[3]))
-                    rec["mxz"] = float(f32(parts[4]))
-            else:
-                parts = reader.next_line().split()
-                rec["tstart"] = float(f32(parts[0]))
-                for it in range(stf_nt):
-                    parts = reader.next_line().split()
-                    if cmp_type == 1:
-                        rec["f1"][it] = f32(parts[0])
-                        rec["f3"][it] = f32(parts[1])
-                    elif cmp_type == 2:
-                        rec["m11"][it] = f32(parts[0])
-                        rec["m33"][it] = f32(parts[1])
-                        rec["m13"][it] = f32(parts[2])
-                    else:
-                        rec["f1"][it] = f32(parts[0])
-                        rec["f3"][it] = f32(parts[1])
-                        rec["m11"][it] = f32(parts[2])
-                        rec["m33"][it] = f32(parts[3])
-                        rec["m13"][it] = f32(parts[4])
-            sources.append(rec)
-
-        return SourceConfig(
-            evtnm=evtnm,
-            in_num_source=in_num_source,
-            stf_given=stf_given,
-            stf_length=float(stf_length),
-            stf_dt=float(stf_dt),
-            stf_nt=stf_nt,
-            cmp_type=cmp_type,
-            mechanism_type=mechanism_type,
-            is_coord=is_coord,
-            is_depth=is_depth,
-            sources=sources,
+    event = _string(_required(raw, "event", "source"), "source.event")
+    coordinate_type = _string(
+        _required(raw, "coordinate_type", "source"),
+        "source.coordinate_type",
+    )
+    if coordinate_type not in ("physical", "index"):
+        raise ValueError(
+            "source.coordinate_type: invalid value "
+            f"{coordinate_type!r}; expected 'physical' or 'index'"
         )
-    finally:
-        reader.close()
+    depth_positive_down = _boolean(
+        raw.get("depth_positive_down", False),
+        "source.depth_positive_down",
+    )
+    mechanism = _string(
+        _required(raw, "mechanism", "source"), "source.mechanism"
+    )
+    if mechanism not in _MECHANISMS:
+        raise ValueError(
+            "source.mechanism: invalid value "
+            f"{mechanism!r}; expected one of " + ", ".join(_MECHANISMS)
+        )
+    stf = _expect_dict(_required(raw, "stf", "source"), "source.stf")
+    stf_type = _string(
+        _required(stf, "type", "source.stf"), "source.stf.type"
+    )
+    if stf_type == "analytic":
+        _check_keys(stf, "source.stf", ("type", "length"))
+        stf_length = _number(
+            _required(stf, "length", "source.stf"), "source.stf.length"
+        )
+        if stf_length <= 0.0:
+            raise ValueError(
+                f"source.stf.length: must be > 0, got {stf_length}"
+            )
+        stf_given = 0
+        stf_dt = 0.0
+        stf_nt = 1
+    elif stf_type == "discrete":
+        _check_keys(stf, "source.stf", ("type", "dt", "nt"))
+        stf_dt = _number(
+            _required(stf, "dt", "source.stf"), "source.stf.dt"
+        )
+        if stf_dt <= 0.0:
+            raise ValueError(
+                f"source.stf.dt: must be > 0, got {stf_dt}"
+            )
+        stf_nt = _integer(
+            _required(stf, "nt", "source.stf"), "source.stf.nt"
+        )
+        if stf_nt <= 0:
+            raise ValueError(
+                f"source.stf.nt: must be > 0, got {stf_nt}"
+            )
+        stf_given = 1
+        stf_length = 0.0
+    else:
+        raise ValueError(
+            "source.stf.type: invalid value "
+            f"{stf_type!r}; expected 'analytic' or 'discrete'"
+        )
+
+    raw_sources = raw.get("sources")
+    if not isinstance(raw_sources, list) or not raw_sources:
+        raise ValueError("source.sources: expected a non-empty list")
+    sources = []
+    for idx, item in enumerate(raw_sources):
+        path_i = f"source.sources[{idx}]"
+        data = _expect_dict(item, path_i)
+        if stf_type == "analytic":
+            rec = _parse_analytic_source(data, idx, mechanism, path_i)
+        else:
+            rec = _parse_discrete_source(data, mechanism, 0, stf_nt, path_i)
+        sources.append(rec)
+
+    cmp_type = {"force": 1, "moment": 2, "both": 3}[mechanism]
+    return SourceConfig(
+        evtnm=event,
+        in_num_source=len(sources),
+        stf_given=stf_given,
+        stf_length=float(f32(stf_length)),
+        stf_dt=float(f32(stf_dt)),
+        stf_nt=stf_nt,
+        cmp_type=cmp_type,
+        mechanism_type=0,
+        is_coord=1 if coordinate_type == "physical" else 0,
+        is_depth=1 if depth_positive_down else 0,
+        sources=sources,
+    )

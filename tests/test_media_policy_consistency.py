@@ -6,6 +6,7 @@ input files, and do not depend on any benchmark directory.
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -27,25 +28,62 @@ MEDIUM_KINDS = {
 
 def _write_source(path: str, kind: str) -> None:
     if kind == "force":
-        text = (
-            "evt_force\n1\n0 0.2\n1 0\n1 0\n140 -110\n"
-            "0.0 ricker 5 0.06 0 0 0 0 0 0 0 0\n1e8 0.5e8\n"
-        )
+        source = {
+            "event": "evt_force",
+            "coordinate_type": "physical",
+            "depth_positive_down": False,
+            "mechanism": "force",
+            "stf": {"type": "analytic", "length": 0.2},
+            "sources": [{
+                "x": 140.0,
+                "z": -110.0,
+                "tstart": 0.0,
+                "wavelet": {"type": "ricker", "coefficients": [5.0, 0.06]},
+                "force": {"x": 1e8, "z": 0.5e8},
+            }],
+        }
     elif kind == "discrete":
-        lines = ["evt_discrete", "1", "1 0.002 31", "2 0", "1 0", "140 -110", "0.0"]
+        values = []
         for it in range(31):
             t = it * 0.002
             u = (t - 0.03) * 2.0 * np.pi * 8.0
-            m = 1e8 * (1.0 - 0.5 * u * u) * np.exp(-0.25 * u * u)
-            lines.append(f"{m:.8e} {m:.8e} 0")
-        text = "\n".join(lines) + "\n"
+            values.append(
+                float(1e8 * (1.0 - 0.5 * u * u) * np.exp(-0.25 * u * u))
+            )
+        source = {
+            "event": "evt_discrete",
+            "coordinate_type": "physical",
+            "depth_positive_down": False,
+            "mechanism": "moment",
+            "stf": {"type": "discrete", "dt": 0.002, "nt": 31},
+            "sources": [{
+                "x": 140.0,
+                "z": -110.0,
+                "tstart": 0.0,
+                "samples": {
+                    "moment_xx": values,
+                    "moment_zz": values,
+                    "moment_xz": [0.0] * 31,
+                },
+            }],
+        }
     else:
-        text = (
-            "evt_analytic\n1\n0 0.2\n2 0\n1 0\n140 -110\n"
-            "0.0 ricker 5 0.06 0 0 0 0 0 0 0 0\n1e8 1e8 0\n"
-        )
+        source = {
+            "event": "evt_analytic",
+            "coordinate_type": "physical",
+            "depth_positive_down": False,
+            "mechanism": "moment",
+            "stf": {"type": "analytic", "length": 0.2},
+            "sources": [{
+                "x": 140.0,
+                "z": -110.0,
+                "tstart": 0.0,
+                "wavelet": {"type": "ricker", "coefficients": [5.0, 0.06]},
+                "moment": {"xx": 1e8, "zz": 1e8, "xz": 0.0},
+            }],
+        }
     with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
+        json.dump(source, f)
 
 
 def _write_station(path: str) -> None:
@@ -102,7 +140,7 @@ def _base_raw(td: str, medium_type: str, boundary_mode: str,
               source_kind: str, input_method: str = "code",
               import_dir: str = None):
     ni, nk = 31, 23
-    src = os.path.join(td, "source.src")
+    src = os.path.join(td, "source.json")
     sta = os.path.join(td, "station.list")
     if not os.path.exists(src):
         _write_source(src, source_kind)

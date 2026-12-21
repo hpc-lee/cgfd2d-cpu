@@ -55,7 +55,7 @@
     "directory": "dev/benchmark/assets/media/import"
   },
   "source": {
-    "file": "dev/benchmark/assets/source_analytic.src"
+    "file": "dev/benchmark/assets/source_analytic.json"
   },
   "stations": {
     "file": "dev/benchmark/assets/station.list"

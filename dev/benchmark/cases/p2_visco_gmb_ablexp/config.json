@@ -56,7 +56,7 @@
     }
   },
   "source": {
-    "file": "dev/benchmark/assets/phase2/source_p2.src"
+    "file": "dev/benchmark/assets/phase2/source_p2.json"
   },
   "stations": {
     "file": "dev/benchmark/assets/phase2/station_p2.list"

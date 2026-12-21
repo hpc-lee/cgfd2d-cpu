@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -23,22 +24,29 @@ from cgfd2d.solver.outputs import (
 def _write_source(path, event="evt_test", x=150.0, z=-100.0,
                   cmp_type=2, moment=(1e8, 1e8, 0.0), freq=10.0,
                   tlen=0.06):
-    if cmp_type == 2:
-        last = f"{moment[0]} {moment[1]} {moment[2]}"
+    mechanism = "moment" if cmp_type == 2 else "force"
+    source_item = {
+        "x": x,
+        "z": z,
+        "tstart": 0.0,
+        "wavelet": {"type": "ricker", "coefficients": [freq, tlen]},
+    }
+    if mechanism == "moment":
+        source_item["moment"] = {
+            "xx": moment[0], "zz": moment[1], "xz": moment[2],
+        }
     else:
-        last = f"{moment[0]} {moment[1]}"
-    content = f"""evt_test
-1
-0 0.12
-{cmp_type} 0
-1 0
-{x} {z}
-0.0 ricker {freq} {tlen} 0 0 0 0 0 0 0 0
-{last}
-"""
-    content = content.replace("evt_test", event, 1)
+        source_item["force"] = {"x": moment[0], "z": moment[1]}
+    source = {
+        "event": event,
+        "coordinate_type": "physical",
+        "depth_positive_down": False,
+        "mechanism": mechanism,
+        "stf": {"type": "analytic", "length": 0.12},
+        "sources": [source_item],
+    }
     with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
+        json.dump(source, f)
 
 
 def _write_station(path, x, z, depth=False):
@@ -93,7 +101,7 @@ def _base_raw(td, source_path, station_path, output_dir,
 
 class TestConfigValidation(unittest.TestCase):
     def _valid_raw(self, td):
-        source_path = os.path.join(td, "s.src")
+        source_path = os.path.join(td, "s.json")
         station_path = os.path.join(td, "s.list")
         _write_source(source_path)
         _write_station(station_path, 180.0, -50.0)
@@ -164,7 +172,7 @@ class TestConfigValidation(unittest.TestCase):
 class TestSnapshotMemoryEstimate(unittest.TestCase):
     def test_estimate_detects_large_snapshot(self):
         with tempfile.TemporaryDirectory() as td:
-            source_path = os.path.join(td, "s.src")
+            source_path = os.path.join(td, "s.json")
             station_path = os.path.join(td, "s.list")
             _write_source(source_path)
             _write_station(station_path, 180.0, -50.0)
@@ -207,13 +215,12 @@ class TestProgressVerbosity(unittest.TestCase):
 
 class TestCLI(unittest.TestCase):
     def _make_config(self, td):
-        source_path = os.path.join(td, "s.src")
+        source_path = os.path.join(td, "s.json")
         station_path = os.path.join(td, "s.list")
         _write_source(source_path)
         _write_station(station_path, 180.0, -50.0)
         out_dir = os.path.join(td, "out")
         cfg_path = os.path.join(td, "config.json")
-        import json
         with open(cfg_path, "w", encoding="utf-8") as f:
             json.dump(_base_raw(td, source_path, station_path, out_dir), f)
         return cfg_path, out_dir
@@ -251,21 +258,26 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
         return solver.run_simulation(cfg)
 
     def test_grid_and_time_refinement_convergence(self):
-        src_text = """evt_conv
-1
-0 0.12
-2 0
-1 0
-100 -70
-0.0 ricker 8 0.04 0 0 0 0 0 0 0 0
-1e+08 1e+08 0
-"""
+        src_cfg = {
+            "event": "evt_conv",
+            "coordinate_type": "physical",
+            "depth_positive_down": False,
+            "mechanism": "moment",
+            "stf": {"type": "analytic", "length": 0.12},
+            "sources": [{
+                "x": 100.0,
+                "z": -70.0,
+                "tstart": 0.0,
+                "wavelet": {"type": "ricker", "coefficients": [8.0, 0.04]},
+                "moment": {"xx": 1e8, "zz": 1e8, "xz": 0.0},
+            }],
+        }
         sta_text = "1\nrecv 1 1 140.0 60.0\n"
         with tempfile.TemporaryDirectory() as td:
-            src = os.path.join(td, "src.src")
+            src = os.path.join(td, "src.json")
             sta = os.path.join(td, "sta.list")
             with open(src, "w", encoding="utf-8") as f:
-                f.write(src_text)
+                json.dump(src_cfg, f)
             with open(sta, "w", encoding="utf-8") as f:
                 f.write(sta_text)
             cases = [
@@ -325,7 +337,7 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
             self.assertLess(err_medium, 0.2)
 
     def _elastic_trace(self, td, tag, ni, nk, origin, src_xy, recv_xy):
-        src = os.path.join(td, f"{tag}.src")
+        src = os.path.join(td, f"{tag}.json")
         sta = os.path.join(td, f"{tag}.list")
         _write_source(src, event="evt_bc", x=src_xy[0], z=src_xy[1],
                       cmp_type=2, moment=(1e8, 1e8, 0.0), freq=10.0,
@@ -386,7 +398,7 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
 
     def test_free_surface_acoustic_pressure_zero(self):
         with tempfile.TemporaryDirectory() as td:
-            src = os.path.join(td, "free.src")
+            src = os.path.join(td, "free.json")
             sta = os.path.join(td, "free.list")
             _write_source(src, event="evt_free", x=300.0, z=-100.0,
                           cmp_type=2, moment=(1e8, 0.0, 0.0),

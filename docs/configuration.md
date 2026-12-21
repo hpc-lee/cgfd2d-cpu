@@ -128,7 +128,7 @@ Medium coefficient storage: the C++ `Medium` object keeps physical density in
 
 | Section | Key | Type | Description |
 |---|---|---|---|
-| `source` | `file` | string | Required path to the `.src` source file. |
+| `source` | `file` | string | Required path to the JSON source file. |
 | `stations` | `file` | string | Optional path to the station list; omit the section for no stations. |
 
 ## `receiver_lines` and `snapshots`
@@ -205,21 +205,55 @@ after the first time step and the last sample to the state at
 
 ## Input file formats
 
-### Source `.src`
+### Source `.json`
 
-1. Event name.
-2. Number of sources.
-3. Source-time function mode: `0 <length>` for analytic wavelets or
-   `1 <dt> <nt>` for discrete samples.
-4. Component/mechanism type: `1` force, `2` moment, `3` force and moment,
-   followed by mechanism type (optional, default `0`).
-5. Coordinate/depth flags: `is_coord` and `is_depth` (default `0`).
-6. For each source:
-   - position line `<x> <z>`;
-   - analytic mode: `<tstart> <wavelet_name> <coefs...>` and force/moment
-     weights;
-   - discrete mode: `<tstart>` followed by `nt` sample lines of
-     force/moment values.
+The 2D source file is a JSON object with the following fields:
+
+| Key | Type | Description |
+|---|---|---|
+| `event` | string | Event name used in output SAC filenames. |
+| `coordinate_type` | string | `physical` for physical `x,z` or `index` for grid indices. |
+| `depth_positive_down` | bool | Default `false`. If true, `z` is depth measured downward from the surface. |
+| `mechanism` | string | `force`, `moment`, or `both`. |
+| `stf` | object | Source-time function mode: `{"type":"analytic","length":...}` or `{"type":"discrete","dt":...,"nt":...}`. |
+| `sources` | list | One object per source. |
+
+Analytic source item:
+
+```json
+{
+  "x": 300.0,
+  "z": -100.0,
+  "tstart": 0.0,
+  "wavelet": {"type": "ricker", "coefficients": [5.0, 0.08]},
+  "moment": {"xx": 1.0e10, "zz": 1.0e10, "xz": 0.0}
+}
+```
+
+- `wavelet.type` is the wavelet name (`ricker`, `ricker_deriv`, etc.);
+  `wavelet.coefficients` is a list of at most 10 numbers, padded with zeros.
+- For `mechanism: "force"`, provide `"force": {"x": ..., "z": ...}`.
+- For `mechanism: "moment"`, provide `"moment": {"xx": ..., "zz": ...,
+  "xz": ...}`.
+- For `mechanism: "both"`, provide both objects.
+
+Discrete source item:
+
+```json
+{
+  "x": 300.0,
+  "z": -100.0,
+  "tstart": 0.0,
+  "samples": {
+    "moment_xx": [ ... nt values ... ],
+    "moment_zz": [ ... nt values ... ],
+    "moment_xz": [ ... nt values ... ]
+  }
+}
+```
+
+For force sources use `force_x`/`force_z`; for `both` provide all five sample
+arrays. Each sample array must have exactly `stf.nt` values.
 
 ### Station list
 

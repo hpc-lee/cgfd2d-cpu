@@ -8,7 +8,7 @@ moment source.
 ## Files
 
 - `config.json`: simulation configuration (`dt=0.002` s, 100 steps).
-- `inputs/source.src`: manually maintained analytic moment source file.
+- `inputs/source.json`: manually maintained analytic moment source file.
 - `inputs/station.list`: manually maintained list of five station locations.
 - `plot.py`: writes `figure.png` from the final `Vx` snapshot.
 - `figure.png`: generated output figure.
@@ -18,7 +18,7 @@ moment source.
 
 Run these commands from the repository root:
 
-1. Review and edit `config.json`, `inputs/source.src`, and
+1. Review and edit `config.json`, `inputs/source.json`, and
    `inputs/station.list` directly; the example inputs are maintained by hand.
 
 2. Run the simulation through the command-line entry point:

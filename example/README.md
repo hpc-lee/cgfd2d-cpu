@@ -7,7 +7,7 @@ command-line entry point. It includes:
 - `config.json`: a 61x41 Cartesian-grid elastic isotropic case with CFSPML
   absorbing boundaries, a free top surface, a code-generated medium, and an
   analytic moment source.
-- `inputs/source.src` and `inputs/station.list`: manually maintained input
+- `inputs/source.json` and `inputs/station.list`: manually maintained input
   files.
 - `plot.py`: reads the solver output and writes `figure.png` (final Vx
   snapshot).
@@ -42,7 +42,7 @@ input ways, and equivalent-medium methods.
    grid, time step, boundaries (`cfspml`/`ablexp`/`free`), medium type/input
    method, source, station file, receiver lines, snapshots, and output
    directory.
-3. Edit `inputs/source.src`, `inputs/station.list`, and any media files
+3. Edit `inputs/source.json`, `inputs/station.list`, and any media files
    referenced by the configuration by hand for your model.
 4. Run `python3 -m cgfd2d example/my_model/config.json` and inspect the
    `output/` directory (or adapt `plot.py` to plot another variable/frame).

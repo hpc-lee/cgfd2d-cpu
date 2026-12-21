@@ -54,7 +54,7 @@
     "input": "code"
   },
   "source": {
-    "file": "example/elastic_iso_cfspml_code_analytic/inputs/source.src"
+    "file": "example/elastic_iso_cfspml_code_analytic/inputs/source.json"
   },
   "stations": {
     "file": "example/elastic_iso_cfspml_code_analytic/inputs/station.list"

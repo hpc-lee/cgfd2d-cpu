@@ -11,27 +11,49 @@ from cgfd2d import config, solver
 
 
 def _write_smoke_inputs(td, ablexp=False, discrete=False):
-    source_path = os.path.join(td, "source.src")
+    source_path = os.path.join(td, "source.json")
     if discrete:
-        lines = ["evt_smoke", "1", "1 0.001 21", "2 0", "1 0",
-                 "250 -150", "0.0"]
-        for it in range(21):
-            v = np.sin(2.0 * np.pi * 20.0 * it * 0.001) ** 3
-            lines.append(f"{v:.8e} {v:.8e} 0")
-        with open(source_path, "w") as f:
-            f.write("\n".join(lines) + "\n")
+        values = [
+            float(np.sin(2.0 * np.pi * 20.0 * it * 0.001) ** 3)
+            for it in range(21)
+        ]
+        source = {
+            "event": "evt_smoke",
+            "coordinate_type": "physical",
+            "depth_positive_down": False,
+            "mechanism": "moment",
+            "stf": {"type": "discrete", "dt": 0.001, "nt": 21},
+            "sources": [{
+                "x": 250.0,
+                "z": -150.0,
+                "tstart": 0.0,
+                "samples": {
+                    "moment_xx": values,
+                    "moment_zz": values,
+                    "moment_xz": [0.0] * 21,
+                },
+            }],
+        }
     else:
-        content = """evt_smoke
-1
-0 0.04
-2 0
-1 0
-250 -150
-0.0 ricker_deriv 20 0.01 0 0 0 0 0 0 0 0
-1e+08 1e+08 0
-"""
-        with open(source_path, "w") as f:
-            f.write(content)
+        source = {
+            "event": "evt_smoke",
+            "coordinate_type": "physical",
+            "depth_positive_down": False,
+            "mechanism": "moment",
+            "stf": {"type": "analytic", "length": 0.04},
+            "sources": [{
+                "x": 250.0,
+                "z": -150.0,
+                "tstart": 0.0,
+                "wavelet": {
+                    "type": "ricker_deriv",
+                    "coefficients": [20.0, 0.01],
+                },
+                "moment": {"xx": 1e8, "zz": 1e8, "xz": 0.0},
+            }],
+        }
+    with open(source_path, "w", encoding="utf-8") as f:
+        json.dump(source, f)
 
     station_path = os.path.join(td, "station.list")
     with open(station_path, "w") as f:

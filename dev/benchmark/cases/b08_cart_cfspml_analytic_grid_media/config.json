@@ -56,7 +56,7 @@
     "equivalent_method": "loc"
   },
   "source": {
-    "file": "dev/benchmark/assets/source_analytic.src"
+    "file": "dev/benchmark/assets/source_analytic.json"
   },
   "stations": {
     "file": "dev/benchmark/assets/station.list"

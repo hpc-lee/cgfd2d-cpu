@@ -28,18 +28,26 @@ from cgfd2d.post import (
 
 
 def _make_post_case(td):
-    source_path = os.path.join(td, "source.src")
-    with open(source_path, "w") as f:
-        f.write(
-            "evt_post\n"
-            "1\n"
-            "0 0.04\n"
-            "2 0\n"
-            "1 0\n"
-            "250 -150\n"
-            "0.0 ricker_deriv 20 0.01 0 0 0 0 0 0 0 0\n"
-            "1e+08 1e+08 0\n"
-        )
+    source_path = os.path.join(td, "source.json")
+    source = {
+        "event": "evt_post",
+        "coordinate_type": "physical",
+        "depth_positive_down": False,
+        "mechanism": "moment",
+        "stf": {"type": "analytic", "length": 0.04},
+        "sources": [{
+            "x": 250.0,
+            "z": -150.0,
+            "tstart": 0.0,
+            "wavelet": {
+                "type": "ricker_deriv",
+                "coefficients": [20.0, 0.01],
+            },
+            "moment": {"xx": 1e8, "zz": 1e8, "xz": 0.0},
+        }],
+    }
+    with open(source_path, "w", encoding="utf-8") as f:
+        json.dump(source, f)
     station_path = os.path.join(td, "station.list")
     with open(station_path, "w") as f:
         f.write(

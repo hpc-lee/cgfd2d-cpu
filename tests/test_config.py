@@ -39,7 +39,7 @@ def _minimal_raw():
             "type": "elastic_iso",
             "input": "code",
         },
-        "source": {"file": "source.src"},
+        "source": {"file": "source.json"},
         "stations": {"file": "station.list"},
         "receiver_lines": [],
         "snapshots": [],
