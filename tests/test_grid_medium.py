@@ -10,6 +10,7 @@ from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d.solver.inputs import SolverInputs
 from cgfd2d.io import media as media_io
+from cgfd2d import prepare_medium as prepare_mod
 
 
 def make_inputs(gd):
@@ -28,7 +29,6 @@ def build_medium(gd, **overrides):
         "min_freq": 0.0,
         "max_freq": 0.0,
         "input": "code",
-        "equivalent_method": "loc",
     }
     params.update(overrides)
     return _core.build_medium(make_inputs(gd), params)
@@ -95,7 +95,7 @@ class TestGridMedium(unittest.TestCase):
         self.assertEqual(int(est["i"]), 3)
         self.assertEqual(int(est["k"]), 3)
 
-    def test_layer_medium_uniform_matches_code(self):
+    def test_converted_layer_medium_uniform_matches_code(self):
         content = """elastic_isotropic
 1
 2
@@ -104,18 +104,21 @@ class TestGridMedium(unittest.TestCase):
 """
         gd = grid_mod.generate_cartesian(21, 11, 10.0, 10.0, 0.0, -100.0)
         with tempfile.TemporaryDirectory() as td:
-            path = os.path.join(td, "m.md2lay")
-            with open(path, "w") as f:
+            layer_path = os.path.join(td, "m.md2lay")
+            grid_path = os.path.join(td, "m.md2grd")
+            with open(layer_path, "w") as f:
                 f.write(content)
-            lm = media_io.parse_layer_file(path)
-            md = build_medium(gd, input="layer", layer=lm)
+            prepare_mod.convert_layer_file(layer_path, grid_path)
+            gm = media_io.parse_grid_file(grid_path, float(gd.xmin),
+                                          float(gd.xmax))
+            md = build_medium(gd, input="grid", grid_model=gm)
         md_code = build_medium(gd)
         e1, e2 = md.export(), md_code.export()
         for name in ("rho", "lambda", "mu"):
             np.testing.assert_array_equal(e1[name], e2[name])
 
     def test_grid_medium_uniform_matches_code(self):
-        lines = ["elastic_isotropic", "1", "1", "101 -30 10"]
+        lines = ["elastic_isotropic", "1", "101 -30 10"]
         for _ in range(101):
             lines.append("0 1500 3000 2000")
         content = "\n".join(lines) + "\n"

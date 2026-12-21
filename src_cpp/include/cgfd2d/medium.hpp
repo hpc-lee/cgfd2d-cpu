@@ -51,11 +51,8 @@ struct Medium {
   void set_component_physical(const Grid& g, const std::string& name,
                               const float* phys);
 
-  // Layer/grid discretization (implemented in media_discretize.cpp)
-  void set_layer(const Grid& g, const LayerModel& lm,
-                 const std::string& method);
-  void set_grid(const Grid& g, const GridModel& gm,
-                const std::string& method);
+  // Grid-medium pointwise interpolation (implemented in media_grid.cpp)
+  void set_grid(const Grid& g, const GridModel& gm);
 
   std::vector<std::string> component_names() const;
   bool has_component(const std::string& name) const;

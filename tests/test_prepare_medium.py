@@ -105,6 +105,16 @@ class TestPrepareMedium(unittest.TestCase):
             rows[0, :, 2], torch.tensor([3400.0, 3500.0])
         )
 
+    def test_unknown_layer_media_type(self):
+        content = "bogus_type\n1\n2\n0 0 1 1\n0 1 1 1\n"
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "bad.md2lay")
+            out = os.path.join(td, "bad.md2grd")
+            with open(inp, "w") as f:
+                f.write(content)
+            with self.assertRaises(ValueError):
+                pm.convert_layer_file(inp, out)
+
     def test_cli_layer_and_regular(self):
         layer_text = """acoustic_isotropic
 1

@@ -130,8 +130,7 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
     nmaxwell = int(visco_cfg.number_of_maxwell) if visco_cfg is not None else 0
     way = med_cfg.input
     log_detail(
-        f"medium: type={med_cfg.type}, kind={medium_kind}, input={way}, "
-        f"equivalent_method={med_cfg.equivalent_method}",
+        f"medium: type={med_cfg.type}, kind={medium_kind}, input={way}",
         verbose,
     )
     if visco_cfg is not None:
@@ -157,7 +156,6 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
             float(visco_cfg.max_frequency) if visco_cfg is not None else 0.0
         ),
         "input": way,
-        "equivalent_method": med_cfg.equivalent_method,
     }
     names = medium_component_names(medium_kind, visco_kind, nmaxwell)
     if way == "code":
@@ -167,13 +165,15 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
         params["components"] = io_netcdf.read_media_components(
             med_cfg.directory, names
         )
-    elif way == "layer":
-        log_info("read and discretize layer medium file ...", verbose)
-        params["layer"] = media_io.parse_layer_file(med_cfg.layer_file)
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
         params["grid_model"] = media_io.parse_grid_file(
             med_cfg.grid_file, float(inputs.xmin), float(inputs.xmax)
+        )
+    elif way == "layer":
+        raise ValueError(
+            "medium.input 'layer' is no longer supported by the simulation; "
+            "convert the .md2lay file with 'cgfd2d-prepare-medium layer'"
         )
     else:
         raise ValueError(f"Unsupported medium input: {way}")

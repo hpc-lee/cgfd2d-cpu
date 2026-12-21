@@ -52,8 +52,7 @@
   "medium": {
     "type": "elastic_aniso",
     "input": "grid",
-    "grid_file": "dev/benchmark/assets/phase2/aniso_tti_bond.md2grd",
-    "equivalent_method": "loc"
+    "grid_file": "dev/benchmark/assets/phase2/aniso_tti_bond.md2grd"
   },
   "source": {
     "file": "dev/benchmark/assets/phase2/source_p2.json"

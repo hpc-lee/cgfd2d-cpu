@@ -118,6 +118,27 @@ class TestConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.parse_config(raw)
 
+    def test_removed_layer_and_equivalent_method_rejected(self):
+        raw = _minimal_raw()
+        raw["medium"] = {
+            "type": "elastic_iso",
+            "input": "layer",
+            "layer_file": "m.md2lay",
+        }
+        with self.assertRaises(ValueError) as ctx:
+            config.parse_config(raw)
+        self.assertIn("cgfd2d-prepare-medium", str(ctx.exception))
+        raw = _minimal_raw()
+        raw["medium"] = {
+            "type": "elastic_iso",
+            "input": "grid",
+            "grid_file": "m.md2grd",
+            "equivalent_method": "har",
+        }
+        with self.assertRaises(ValueError) as ctx:
+            config.parse_config(raw)
+        self.assertIn("equivalent_method", str(ctx.exception))
+
     def test_keep_three_digits(self):
         dt = np.float32(0.003064)
         self.assertEqual(_keep_three_digits(dt), float(np.float32(0.00306)))

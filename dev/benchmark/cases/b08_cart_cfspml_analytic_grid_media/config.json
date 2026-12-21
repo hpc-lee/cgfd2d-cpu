@@ -52,8 +52,7 @@
   "medium": {
     "type": "elastic_iso",
     "input": "grid",
-    "grid_file": "dev/benchmark/assets/media/uniform_el_iso.md2grd",
-    "equivalent_method": "loc"
+    "grid_file": "dev/benchmark/assets/media/uniform_el_iso.md2grd"
   },
   "source": {
     "file": "dev/benchmark/assets/source_analytic.json"

@@ -152,11 +152,7 @@ def _base_raw(td: str, medium_type: str, boundary_mode: str,
         _write_source(src, source_kind)
     if not os.path.exists(sta):
         _write_station(sta)
-    input_map = {
-        "code": "code", "import": "import",
-        "infile_layer": "layer", "infile_grid": "grid",
-    }
-    input_name = input_map.get(input_method, input_method)
+    input_name = input_method
     medium = {"type": medium_type, "input": input_name}
     if input_name == "import":
         medium["directory"] = import_dir

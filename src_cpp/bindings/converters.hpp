@@ -22,7 +22,6 @@ namespace bindings {
 
 std::vector<float> array_to_vec(const py::handle& obj, const char* name);
 
-LayerModel parse_layer_model(const py::dict& d);
 GridModel parse_grid_model(const py::dict& d);
 Grid read_grid(const py::handle& inputs);
 Source parse_source_data(const py::handle& data);

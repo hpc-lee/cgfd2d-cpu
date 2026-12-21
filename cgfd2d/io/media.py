@@ -1,4 +1,4 @@
-"""Parsers for the 2D layer (.md2lay) and grid (.md2grd) media ASCII files."""
+"""Parser for the regular-grid (.md2grd) media ASCII table."""
 
 from __future__ import annotations
 
@@ -20,19 +20,6 @@ MEDIA_TYPE_CODES = {
     "elastic_tti_thomsen": 25,
     "elastic_tti_bond": 26,
     "elastic_aniso_cij": 27,
-}
-
-# Layer base property names (each has *_grad and *_pow columns following it).
-LAYER_FIELDS = {
-    "one_component": ["var"],
-    "acoustic_isotropic": ["rho", "vp"],
-    "elastic_isotropic": ["rho", "vp", "vs"],
-    "elastic_vti_prem": ["rho", "vph", "vpv", "vsv", "eta"],
-    "elastic_vti_thomsen": ["rho", "vp0", "vs0", "epsilon", "delta"],
-    "elastic_vti_cij": ["rho", "c11", "c33", "c55", "c13"],
-    "elastic_tti_thomsen": ["rho", "vp0", "vs0", "epsilon", "delta", "dip"],
-    "elastic_tti_bond": ["rho", "c11", "c33", "c55", "c13", "dip"],
-    "elastic_aniso_cij": ["rho", "c11", "c13", "c15", "c33", "c35", "c55"],
 }
 
 # Grid fields per row; elevation is always the first column.
@@ -81,121 +68,54 @@ def _check_media_type(media_type: str, path: str) -> None:
         )
 
 
-def parse_layer_file(path: str) -> Dict[str, Any]:
-    """Parse a 2D layer file (.md2lay) for any supported media type."""
-    it = _tokens(path)
-    try:
-        media_type = next(it)
-    except StopIteration:
-        raise ValueError(f"Error: Please give a media_type in {path}")
-    _check_media_type(media_type, path)
-
-    try:
-        NI = int(next(it))
-    except (StopIteration, ValueError):
-        raise ValueError(f"Error: please give a number of layers in {path}")
-    if NI < 1:
-        raise ValueError(
-            f"Error: No enough interfaces (minimum is 1), please check file "
-            f"{path}"
-        )
-
-    base_fields = LAYER_FIELDS[media_type]
-    all_fields: List[str] = []
-    for name in base_fields:
-        all_fields.extend([name, name + "_grad", name + "_pow"])
-    ncol = 2 + len(all_fields)
-
-    interfaces = []
-    for ni in range(NI):
-        try:
-            npoint = int(next(it))
-        except (StopIteration, ValueError):
-            raise ValueError(
-                f"Error: please check the given interfaces mesh in {path}"
-            )
-        if npoint < 2:
-            raise ValueError(
-                f"Error: No enough point (minimum is 2), please check file "
-                f"{path}"
-            )
-
-        xloc = torch.zeros(npoint, dtype=torch.float32)
-        elevation = torch.zeros(npoint, dtype=torch.float32)
-        arrays = {
-            name: torch.zeros(npoint, dtype=torch.float32) for name in all_fields
-        }
-        for ip in range(npoint):
-            vals = _next_tokens(it, ncol, path)
-            xloc[ip] = _f32(vals[0])
-            elevation[ip] = _f32(vals[1])
-            for j, name in enumerate(all_fields):
-                arrays[name][ip] = _f32(vals[2 + j])
-            if ip > 0 and xloc[ip] < xloc[ip - 1]:
-                raise ValueError(
-                    f"Error: interface point must be sorted in increasing X, "
-                    f"please check #{ip} point of #{ni} interface in {path}"
-                )
-
-        entry: Dict[str, Any] = {
-            "npoint": npoint,
-            "xloc": xloc,
-            "elevation": elevation,
-        }
-        entry.update(arrays)
-        interfaces.append(entry)
-
-    return {
-        "media_type": media_type,
-        "media_type_code": MEDIA_TYPE_CODES[media_type],
-        "NI": NI,
-        "interfaces": interfaces,
-    }
-
-
 def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
-    """Parse a 2D grid media file (.md2grd) restricted to [Xmin, Xmax]."""
-    it = _tokens(path)
-    try:
-        media_type = next(it)
-    except StopIteration:
+    """Parse a regular-grid media file (.md2grd) restricted to [Xmin, Xmax].
+
+    File layout: media type, NI rows, then ``NX MINX DX``, followed by
+    ``NI * NX`` entries of ``elevation prop_1 ... prop_p`` ordered by row
+    (top to bottom) and then by column.
+    """
+    toks = list(_tokens(path))
+    if not toks:
         raise ValueError(
             f"Error: The GRID MEDIA FILE is wrong, please give a media_type! "
             f"({path})"
         )
+    media_type = toks[0]
     _check_media_type(media_type, path)
-
-    try:
-        NL = int(next(it))
-    except (StopIteration, ValueError):
+    pos = 1
+    if pos >= len(toks):
         raise ValueError(
-            f"Error: The GRID MEDIA FILE is wrong, please give a number of "
-            f"layers! ({path})"
+            f"Error: The GRID MEDIA FILE is wrong, please give the number "
+            f"of rows! ({path})"
         )
-    if NL < 1:
-        raise ValueError("Error: No enough layers (minimum is 1)!")
-
-    NGz = []
-    for i in range(NL):
-        try:
-            NGz.append(int(next(it)))
-        except (StopIteration, ValueError):
-            raise ValueError(
-                f"Error: please give the number of grids in the {i}-th layer! "
-                f"({path})"
-            )
-    NI = int(sum(NGz))
-
     try:
-        NX = int(next(it))
-        MINX = _f32(next(it))
-        DX = _f32(next(it))
-    except (StopIteration, ValueError):
+        NI = int(toks[pos])
+    except ValueError:
         raise ValueError(
-            f"Error: please check the given interfaces mesh in {path}!"
+            f"Error: The GRID MEDIA FILE is wrong, please give the number "
+            f"of rows! ({path})"
         )
+    pos += 1
+    if NI < 1:
+        raise ValueError("Error: No enough rows (minimum is 1)!")
+    if pos + 3 > len(toks):
+        raise ValueError(
+            f"Error: please check the given media mesh range in {path}!"
+        )
+    try:
+        NX = int(toks[pos])
+        MINX = _f32(toks[pos + 1])
+        DX = _f32(toks[pos + 2])
+    except ValueError:
+        raise ValueError(
+            f"Error: please check the given media mesh range in {path}!"
+        )
+    pos += 3
     if NX < 2:
         raise ValueError("Error: No enough point (NX >= 2)!")
+    if float(DX) <= 0.0:
+        raise ValueError("Error: grid media DX must be > 0!")
 
     Xmin32 = _f32(Xmin)
     Xmax32 = _f32(Xmax)
@@ -214,45 +134,23 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
 
     columns = GRID_FIELDS[media_type]
     ncol = len(columns)
-    inter_line = nx
-    inter_slice = inter_line * NI
-    arrays = {
-        name: torch.zeros(inter_slice, dtype=torch.float32) for name in columns
-    }
-
-    for ni in range(NI):
-        for ix in range(NX):
-            vals = _next_tokens(it, ncol, path)
-            if ix0 <= ix <= ix1:
-                ip = (ix - ix0) + ni * inter_line
-                for j, name in enumerate(columns):
-                    arrays[name][ip] = _f32(vals[j])
-
-    # checkGridData: adjacent layer boundary elevations must match
-    if NL >= 2:
-        elevation = arrays["elevation"]
-        ipoint = 0
-        for i in range(NL - 1):
-            ipoint += NGz[i]
-            for indx in range(nx):
-                indx_top = indx + (ipoint - 1) * nx
-                indx_bot = indx + ipoint * nx
-                if elevation[indx_top] != elevation[indx_bot]:
-                    raise ValueError(
-                        f"Error: The last elevations of #{i} layer should "
-                        f"equal to the first elevations of #{i + 1} layer!, "
-                        f"please check {path}!"
-                    )
+    nvalues = NI * NX * ncol
+    if pos + nvalues > len(toks):
+        raise ValueError(f"Error: Insufficient data in {path}")
+    values = torch.tensor(
+        [float(tok) for tok in toks[pos:pos + nvalues]],
+        dtype=torch.float32,
+    ).reshape(NI, NX, ncol)
+    sub = values[:, ix0:ix1 + 1, :]
 
     result: Dict[str, Any] = {
         "media_type": media_type,
         "media_type_code": MEDIA_TYPE_CODES[media_type],
-        "NL": NL,
-        "NGz": NGz,
         "NI": NI,
         "NX": nx,
         "MINX": float(minx),
         "DX": float(DX),
     }
-    result.update(arrays)
+    for j, name in enumerate(columns):
+        result[name] = sub[:, :, j].contiguous().reshape(-1)
     return result

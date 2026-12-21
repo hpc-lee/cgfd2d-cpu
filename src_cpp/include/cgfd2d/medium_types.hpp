@@ -33,35 +33,8 @@ enum class MediumKind : int {
 
 enum class ViscoKind : int { None = 0, Graves = 1, GMB = 2 };
 
-struct LayerInterface {
-  int npoint = 0;
-  std::vector<float> xloc;
-  std::vector<float> elevation;
-  // Property arrays keyed by exact C field names (rho, rho_grad, vp, ...).
-  std::unordered_map<std::string, std::vector<float>> fields;
-
-  const std::vector<float>& get(const std::string& name) const {
-    auto it = fields.find(name);
-    if (it == fields.end()) {
-      throw std::runtime_error("missing layer media field: " + name);
-    }
-    return it->second;
-  }
-  bool has(const std::string& name) const {
-    return fields.find(name) != fields.end();
-  }
-};
-
-struct LayerModel {
-  int media_type_code = -1;
-  int NI = 0;
-  std::vector<LayerInterface> interfaces;
-};
-
 struct GridModel {
   int media_type_code = -1;
-  int NL = 0;
-  std::vector<int> NGz;
   int NI = 0;
   int NX = 0;
   float MINX = 0.0f;

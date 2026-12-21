@@ -81,9 +81,7 @@ class MediumConfig:
     kind: int
     input: str
     directory: str = ""
-    layer_file: str = ""
     grid_file: str = ""
-    equivalent_method: str = "loc"
     viscoelastic: Optional[ViscoelasticConfig] = None
 
 

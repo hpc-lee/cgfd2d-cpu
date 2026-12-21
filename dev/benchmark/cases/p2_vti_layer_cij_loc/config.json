@@ -51,9 +51,8 @@
   },
   "medium": {
     "type": "elastic_vti",
-    "input": "layer",
-    "layer_file": "dev/benchmark/assets/phase2/vti_cij.md2lay",
-    "equivalent_method": "loc"
+    "input": "grid",
+    "grid_file": "dev/benchmark/assets/converted/vti_cij.md2grd"
   },
   "source": {
     "file": "dev/benchmark/assets/phase2/source_p2.json"

@@ -7,47 +7,19 @@ std::vector<float> array_to_vec(const py::handle& obj, const char* name) {
   return tensor_to_vec(obj, name);
 }
 
-LayerModel parse_layer_model(const py::dict& d) {
-  LayerModel lm;
-  lm.media_type_code = d.contains("media_type_code")
-                           ? d["media_type_code"].cast<int>()
-                           : -1;
-  lm.NI = d["NI"].cast<int>();
-  py::list ifaces = d["interfaces"].cast<py::list>();
-  lm.interfaces.resize(lm.NI);
-  for (int i = 0; i < lm.NI; i++) {
-    py::dict itf = ifaces[i].cast<py::dict>();
-    LayerInterface& li = lm.interfaces[i];
-    li.npoint = itf["npoint"].cast<int>();
-    li.xloc = array_to_vec(itf["xloc"], "layer.xloc");
-    li.elevation = array_to_vec(itf["elevation"], "layer.elevation");
-    for (auto item : itf) {
-      std::string key = py::str(item.first);
-      if (key == "npoint" || key == "xloc" || key == "elevation") continue;
-      if (is_tensor_like(item.second)) {
-        li.fields[key] = array_to_vec(item.second, key.c_str());
-      }
-    }
-  }
-  return lm;
-}
-
 GridModel parse_grid_model(const py::dict& d) {
   GridModel gm;
   gm.media_type_code = d.contains("media_type_code")
                            ? d["media_type_code"].cast<int>()
                            : -1;
-  gm.NL = d["NL"].cast<int>();
-  gm.NGz = d["NGz"].cast<std::vector<int>>();
   gm.NI = d["NI"].cast<int>();
   gm.NX = d["NX"].cast<int>();
   gm.MINX = d["MINX"].cast<float>();
   gm.DX = d["DX"].cast<float>();
   for (auto item : d) {
     std::string key = py::str(item.first);
-    if (key == "media_type_code" || key == "media_type" || key == "NL" ||
-        key == "NGz" || key == "NI" || key == "NX" || key == "MINX" ||
-        key == "DX") {
+    if (key == "media_type_code" || key == "media_type" || key == "NI" ||
+        key == "NX" || key == "MINX" || key == "DX") {
       continue;
     }
     if (is_tensor_like(item.second)) {
@@ -84,12 +56,13 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
       }
       md.set_component_physical(gd, name, view.data());
     }
-  } else if (input == "layer") {
-    LayerModel lm = parse_layer_model(d["layer"].cast<py::dict>());
-    md.set_layer(gd, lm, d["equivalent_method"].cast<std::string>());
   } else if (input == "grid") {
     GridModel gm = parse_grid_model(d["grid_model"].cast<py::dict>());
-    md.set_grid(gd, gm, d["equivalent_method"].cast<std::string>());
+    md.set_grid(gd, gm);
+  } else if (input == "layer") {
+    throw std::runtime_error(
+        "layer medium input is no longer supported; convert the .md2lay "
+        "file with cgfd2d-prepare-medium layer");
   } else {
     throw std::runtime_error("Unsupported medium input: " + input);
   }

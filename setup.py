@@ -28,7 +28,6 @@ ext_modules = [
             "src_cpp/medium/media_geometry.cpp",
             "src_cpp/medium/media_convert.cpp",
             "src_cpp/medium/media_eval.cpp",
-            "src_cpp/medium/media_layer.cpp",
             "src_cpp/medium/media_grid.cpp",
             "src_cpp/medium/media_dispatch.cpp",
             "src_cpp/boundary/boundary.cpp",
