@@ -43,6 +43,7 @@ Source build_source(const Grid& gd, const ParsedSource& ps, float t0, float dt,
       sx = sx + static_cast<float>(gd.fdx_nghosts);
       sz = sz + static_cast<float>(gd.fdz_nghosts);
       if (ps.is_depth == 1) {
+        // Index mode: depth_from_surface=true counts k downward from the top.
         sz = static_cast<float>(nk2) - sz + static_cast<float>(gd.fdz_nghosts);
       }
       si = static_cast<int>(sx + 0.5f);

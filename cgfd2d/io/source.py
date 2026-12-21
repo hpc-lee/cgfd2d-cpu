@@ -1,4 +1,9 @@
-"""Parser for the 2D JSON source input file."""
+"""Parser for the 2D JSON source input file.
+
+For ``coordinate_type == "index"``, ``depth_from_surface: true`` means the
+vertical index is counted downward from the top row (0 = top); with
+``depth_from_surface: false`` it is the bottom-based grid index (0 = bottom).
+"""
 
 from __future__ import annotations
 

@@ -81,6 +81,28 @@ class TestSourceIO(unittest.TestCase):
         np.testing.assert_array_equal(rec["f3"], [2.0, 4.0, 6.0])
         np.testing.assert_array_equal(rec["m11"], [0.0, 0.0, 0.0])
 
+    def test_index_depth_flag_is_supported(self):
+        raw = {
+            "event": "evt_index",
+            "coordinate_type": "index",
+            "depth_from_surface": True,
+            "mechanism": "force",
+            "stf": {"type": "analytic", "length": 1.0},
+            "sources": [{
+                "x": 3,
+                "z": 5,
+                "wavelet": {"type": "ricker", "coefficients": [5.0, 0.1]},
+                "force": {"x": 1.0, "z": 0.0},
+            }],
+        }
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "index.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(raw, f)
+            s = source_io.parse_source_file(path)
+        self.assertEqual(s.is_coord, 0)
+        self.assertEqual(s.is_depth, 1)
+
     def test_invalid_source(self):
         raw = {
             "event": "evt",
