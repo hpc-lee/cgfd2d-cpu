@@ -1,5 +1,7 @@
 #include "cgfd2d/medium.hpp"
 
+#include <cstdio>
+
 #include <cmath>
 #include <vector>
 
@@ -210,9 +212,10 @@ void Medium::cal_gmb_coeffs(float freq, float fmin, float fmax) {
         Ylam[n][iptr] = (1 + ratio_coef) * YP[n] - ratio_coef * YS[n];
         Ymu[n][iptr] = YS[n];
         if (Ylam[n][iptr] > 1 || Ymu[n][iptr] > 1) {
-          std::printf("attention, the coef over the normal range!");
-          std::printf("Ylam[%d][%d][%d]=%f,Ymu[%d][%d][%d]=%f\n", n, i, k,
-                      Ylam[n][iptr], n, i, k, Ymu[n][iptr]);
+          std::fprintf(stderr,
+                       "Warning: GMB coefficient out of normal range: "
+                       "Ylam[%d][%d][%d]=%f, Ymu[%d][%d][%d]=%f\n",
+                       n, i, k, Ylam[n][iptr], n, i, k, Ymu[n][iptr]);
         }
       }
     }

@@ -222,6 +222,9 @@ PYBIND11_MODULE(cgfd2d_cpu, m) {
       .def_readonly("it_end", &Source::it_end)
       .def_readonly("si", &Source::si)
       .def_readonly("sk", &Source::sk)
+      .def_readonly("sx_inc", &Source::sx_inc)
+      .def_readonly("sz_inc", &Source::sz_inc)
+      .def_readonly("skipped_source_indices", &Source::skipped_source_indices)
       .def_readonly("ext_num", &Source::ext_num);
 
   m.def("build_source", &build_source_py, py::arg("grid"),

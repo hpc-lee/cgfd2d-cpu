@@ -52,7 +52,9 @@ struct Source {
   std::string evtnm;
 
   std::vector<int> si, sk;
+  std::vector<float> sx_inc, sz_inc;
   std::vector<int> it_begin, it_end;
+  std::vector<int> skipped_source_indices;
   std::vector<int> ext_num;
   std::vector<int> ext_indx;
   std::vector<float> ext_coef;

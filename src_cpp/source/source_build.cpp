@@ -1,7 +1,6 @@
 #include "cgfd2d/source.hpp"
 
 #include <cmath>
-#include <cstdio>
 #include <stdexcept>
 
 namespace cgfd2d {
@@ -40,11 +39,6 @@ Source build_source(const Grid& gd, const ParsedSource& ps, float t0, float dt,
         gd.depth_to_axis(sx, sz);
       }
       gd.coord_to_local_indx(sx, sz, si, sk, sx_inc, sz_inc);
-      if (is % 1000 == 0) {
-        std::printf("-- loc %d-th src index, finish %2.0f%%\n", is,
-                    static_cast<float>(is + 1) / in_num_source * 100.0f);
-        std::fflush(stdout);
-      }
     } else {
       sx = sx + static_cast<float>(gd.fdx_nghosts);
       sz = sz + static_cast<float>(gd.fdz_nghosts);
@@ -66,25 +60,6 @@ Source build_source(const Grid& gd, const ParsedSource& ps, float t0, float dt,
       all_in_thread[is] = 1;
     }
   }
-
-  std::printf("src located results:\n");
-  for (int is = 0; is < in_num_source; is++) {
-    std::printf("-- %d: indx=(%d,%d), inc=(%f,%f)\n", is, si_all[is],
-                sk_all[is], sx_inc_all[is], sz_inc_all[is]);
-  }
-  std::fflush(stdout);
-  for (int is = 0; is < in_num_source; is++) {
-    if (all_in_thread[is] == 0) {
-      std::printf("#########         ########\n");
-      std::printf("######### Warning ########\n");
-      std::printf("#########         ########\n");
-      std::printf(
-          "source number %d physical coordinates are outside calculation "
-          "area !\n",
-          is);
-    }
-  }
-  std::fflush(stdout);
 
   int num_of_src_here = 0;
   for (int is = 0; is < in_num_source; is++) {
@@ -116,15 +91,19 @@ Source build_source(const Grid& gd, const ParsedSource& ps, float t0, float dt,
   src.force_actived = force_actived;
   src.moment_actived = moment_actived;
 
-  std::printf("number of source is %d\n", num_of_src_here);
+  for (int is = 0; is < in_num_source; is++) {
+    if (all_in_thread[is] == 0) {
+      src.skipped_source_indices.push_back(is);
+    }
+  }
   if (num_of_src_here < 1) {
-    std::printf("number of source at least 1\n");
-    std::fflush(stdout);
-    throw std::runtime_error("number of source at least 1");
+    throw std::runtime_error("no source inside calculation area");
   }
 
   src.si.resize(num_of_src_here);
   src.sk.resize(num_of_src_here);
+  src.sx_inc.resize(num_of_src_here);
+  src.sz_inc.resize(num_of_src_here);
   src.it_begin.resize(num_of_src_here);
   src.it_end.resize(num_of_src_here);
   src.ext_num.resize(num_of_src_here);
@@ -157,6 +136,8 @@ Source build_source(const Grid& gd, const ParsedSource& ps, float t0, float dt,
 
     float sx_inc = sx_inc_all[is];
     float sz_inc = sz_inc_all[is];
+    src.sx_inc[is_local] = sx_inc;
+    src.sz_inc[is_local] = sz_inc;
 
     float delt[49];
     float SUM = 0.0f;

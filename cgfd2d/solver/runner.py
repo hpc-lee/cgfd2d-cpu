@@ -28,12 +28,29 @@ def run_config(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     dt, t0, nt_total = resolve_time(cfg, gd, md, verbose=verbose)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
+    src = cpu.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
+    skipped_sources = list(src.skipped_source_indices)
+    if skipped_sources:
+        warnings.warn(
+            "source(s) outside calculation area skipped: "
+            + ", ".join(str(idx) for idx in skipped_sources),
+            RuntimeWarning,
+            stacklevel=2,
+        )
     log_detail(
         f"source: file={cfg.source_file}, event={src_cfg.evtnm}, "
-        f"sources={src_cfg.in_num_source}, stf_given={src_cfg.stf_given}",
+        f"requested={src_cfg.in_num_source}, located={src.total_number}, "
+        f"skipped={len(skipped_sources)}, stf_given={src_cfg.stf_given}",
         verbose,
     )
-    src = cpu.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
+    log_detail("src located results:", verbose)
+    for idx in range(src.total_number):
+        log_detail(
+            f"-- {idx}: indx=({src.si[idx]},{src.sk[idx]}), "
+            f"inc=({src.sx_inc[idx]:.6f},{src.sz_inc[idx]:.6f}), "
+            f"it=[{src.it_begin[idx]},{src.it_end[idx]}]",
+            verbose,
+        )
 
     stations = (
         parse_station_file(cfg.station_file) if cfg.station_file else []

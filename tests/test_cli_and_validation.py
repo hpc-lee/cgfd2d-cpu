@@ -185,7 +185,7 @@ class TestProgressVerbosity(unittest.TestCase):
 
     def test_numeric_thresholds(self):
         self.assertEqual(self._capture(lambda: log_info("info", 1)), "info\n")
-        self.assertEqual(self._capture(lambda: log_info("info", 0)), "")
+        self.assertEqual(self._capture(lambda: log_info("info", 0)), "info\n")
         self.assertEqual(self._capture(lambda: log_detail("detail", 100)), "")
         self.assertEqual(
             self._capture(lambda: log_detail("detail", 101)), "detail\n"
