@@ -30,12 +30,13 @@ GridModel parse_grid_model(const py::dict& d) {
 }
 
 Medium build_medium_py(const Grid& gd, const py::dict& d) {
-  const int kind = d["kind"].cast<int>();
-  const int visco_kind = d["visco_kind"].cast<int>();
+  const MediumKind kind =
+      static_cast<MediumKind>(d["kind"].cast<int>());
+  const ViscoKind visco_kind =
+      static_cast<ViscoKind>(d["visco_kind"].cast<int>());
   const int nmaxwell = d["nmaxwell"].cast<int>();
-  Medium md(gd, static_cast<MediumKind>(kind),
-            static_cast<ViscoKind>(visco_kind), nmaxwell);
-  if (kind == 5) {
+  Medium md(gd, kind, visco_kind, nmaxwell);
+  if (kind == MediumKind::ViscoelasticIso) {
     md.set_visco_Qs_freq(d["Qs_freq"].cast<float>());
   }
   const std::string input = d["input"].cast<std::string>();
@@ -66,7 +67,8 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
   } else {
     throw std::runtime_error("Unsupported medium input: " + input);
   }
-  if (kind == 5 && visco_kind == 2) {
+  if (kind == MediumKind::ViscoelasticIso &&
+      visco_kind == ViscoKind::GMB) {
     md.cal_gmb_coeffs(d["refer_freq"].cast<float>(),
                       d["min_freq"].cast<float>(),
                       d["max_freq"].cast<float>());
