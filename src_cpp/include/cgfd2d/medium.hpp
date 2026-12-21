@@ -58,12 +58,6 @@ struct Medium {
   bool has_component(const std::string& name) const;
   std::vector<float> export_component(const std::string& name) const;
 
-  std::vector<float> export_rho() const;
-  std::vector<float> export_slowness() const;
-  std::vector<float> export_lambda() const;
-  std::vector<float> export_mu() const;
-  std::vector<float> export_kappa() const;
-
   // Fill slowness[] with 1/density[] without modifying the physical density.
   void prepare_for_time_stepping();
   void cal_gmb_coeffs(float fr, float fmin, float fmax);

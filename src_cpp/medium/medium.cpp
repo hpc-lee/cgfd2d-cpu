@@ -161,21 +161,6 @@ std::vector<float> Medium::export_component(const std::string& name) const {
   return export_medium_physical(*v, nx, nz, siz_iz);
 }
 
-std::vector<float> Medium::export_rho() const {
-  return export_medium_physical(density, nx, nz, siz_iz);
-}
-std::vector<float> Medium::export_slowness() const {
-  return export_medium_physical(slowness, nx, nz, siz_iz);
-}
-std::vector<float> Medium::export_lambda() const {
-  return export_medium_physical(lambda, nx, nz, siz_iz);
-}
-std::vector<float> Medium::export_mu() const {
-  return export_medium_physical(mu, nx, nz, siz_iz);
-}
-std::vector<float> Medium::export_kappa() const {
-  return export_medium_physical(kappa, nx, nz, siz_iz);
-}
 
 void Medium::set_component_physical(const Grid& g, const std::string& name,
                                     const float* phys) {
