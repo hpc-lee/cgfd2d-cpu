@@ -32,6 +32,9 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
             f"range {startid}..{endid}"
         )
 
+    # The solver does not save a t=0 sample: station SAC traces start from
+    # step 1 (physical time t0 + dt). The plotted time axis comes from the
+    # SAC header (delta = dt, b = 0, e = delta * (npts - 1)).
     seismodata_list = []
     seismot_list = []
     for irec in range(startid, endid + 1):

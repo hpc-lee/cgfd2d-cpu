@@ -36,6 +36,9 @@ def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
             f"receiver line {linenm!r} has no points inside the grid"
         )
 
+    # The solver does not save a t=0 sample: receiver-line SAC traces start
+    # from step 1 (physical time t0 + dt). The plotted time axis comes from
+    # the SAC header (delta = dt, b = 0, e = delta * (npts - 1)).
     seismodata = None
     seismot = None
     for row, seq in enumerate(valid_seq):
