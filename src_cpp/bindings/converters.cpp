@@ -173,15 +173,10 @@ void load_fd_ops(FdOp* ops, const IntTensorView& indx,
 
 FdScheme parse_fd_scheme(const py::handle& obj) {
   FdScheme fd;
-  py::dict mapping;
-  const bool is_dict = py::isinstance<py::dict>(obj);
-  if (is_dict) mapping = obj.cast<py::dict>();
   auto get = [&](const char* name) -> py::object {
-    if (is_dict) return mapping[py::str(name)];
     return py::getattr(obj, name);
   };
   auto get_int = [&](const char* name) -> int {
-    if (is_dict) return mapping[py::str(name)].cast<int>();
     return py::getattr(obj, name).cast<int>();
   };
   TensorView rk_a(get("rk_a"), "fd.rk_a");
@@ -234,9 +229,6 @@ SimulationParams parse_params(const py::dict& d) {
   p.t0 = d["t0"].cast<float>();
   p.chunk_steps =
       d.contains("chunk_steps") ? d["chunk_steps"].cast<int>() : 10;
-  if (d.contains("fd")) {
-    p.fd = parse_fd_scheme(d["fd"]);
-  }
 
   py::dict bd = d["boundary"].cast<py::dict>();
   const char* side_names[4] = {"x_left", "x_right", "z_bottom", "z_top"};
