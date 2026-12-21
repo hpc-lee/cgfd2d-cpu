@@ -11,20 +11,20 @@ from ..io import netcdf as io_netcdf
 from .time import _log
 
 
-def prepare_grid(cfg: SimulationConfig, verbose: bool = True) -> cpu.Grid:
+def prepare_grid(cfg: SimulationConfig) -> cpu.Grid:
     ni = int(cfg.ni)
     nk = int(cfg.nk)
 
-    _log(verbose, "allocate grid vars ...")
+    _log("allocate grid vars ...")
     gd = cpu.Grid(ni, nk)
     grid_cfg = cfg.grid
     if grid_cfg.method == "cartesian":
-        _log(verbose, "generate cartesian grid in code ...")
+        _log("generate cartesian grid in code ...")
         dx, dz = grid_cfg.interval
         x0, z0 = grid_cfg.origin
         gd.generate_cartesian(dx, dz, x0, z0)
     else:
-        _log(verbose, "import grid vars ...")
+        _log("import grid vars ...")
         x, z = io_netcdf.read_coord_file(grid_cfg.import_dir)
         if x.shape != (nk, ni) or z.shape != (nk, ni):
             raise ValueError(
@@ -35,7 +35,7 @@ def prepare_grid(cfg: SimulationConfig, verbose: bool = True) -> cpu.Grid:
     gd.set_minmax()
 
     if int(cfg.is_export_grid) == 1:
-        _log(verbose, "export coord to file ...")
+        _log("export coord to file ...")
         io_netcdf.write_coord_file(
             cfg.grid_export_dir,
             gd.export_coord_x(),
@@ -44,14 +44,14 @@ def prepare_grid(cfg: SimulationConfig, verbose: bool = True) -> cpu.Grid:
             nk,
         )
     else:
-        _log(verbose, "do not export coord")
+        _log("do not export coord")
 
     metric_cfg = cfg.metric
     if metric_cfg.method == "calculate":
-        _log(verbose, "calculate metrics ...")
+        _log("calculate metrics ...")
         gd.calc_metric()
     else:
-        _log(verbose, "import metric file ...")
+        _log("import metric file ...")
         metric = io_netcdf.read_metric_file(metric_cfg.import_dir)
         gd.import_metric(
             metric["jac"],
@@ -62,7 +62,7 @@ def prepare_grid(cfg: SimulationConfig, verbose: bool = True) -> cpu.Grid:
         )
 
     if int(cfg.is_export_metric) == 1:
-        _log(verbose, "export metric to file ...")
+        _log("export metric to file ...")
         io_netcdf.write_metric_file(
             cfg.grid_export_dir,
             {
@@ -76,15 +76,14 @@ def prepare_grid(cfg: SimulationConfig, verbose: bool = True) -> cpu.Grid:
             nk,
         )
     else:
-        _log(verbose, "do not export metric")
+        _log("do not export metric")
     return gd
 
 
-def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
-                   verbose: bool = True) -> cpu.Medium:
+def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid) -> cpu.Medium:
     ni = int(cfg.ni)
     nk = int(cfg.nk)
-    _log(verbose, "allocate media vars ...")
+    _log("allocate media vars ...")
     med_cfg = cfg.medium
     visco_cfg = cfg.visco_config
     medium_kind = int(med_cfg.kind)
@@ -95,10 +94,10 @@ def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
         md.set_visco_Qs_freq(float(visco_cfg.Qs_freq))
     way = med_cfg.input_way
     if way == "code":
-        _log(verbose, "generate simple medium in code ...")
+        _log("generate simple medium in code ...")
         md.set_code()
     elif way == "import":
-        _log(verbose, "import discrete medium file ...")
+        _log("import discrete medium file ...")
         names = list(md.component_names())
         comps = io_netcdf.read_media_components(
             med_cfg.import_dir, names
@@ -112,11 +111,11 @@ def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
                 )
             md.set_component_physical(gd, name, arr)
     elif way == "infile_layer":
-        _log(verbose, "read and discretize layer medium file ...")
+        _log("read and discretize layer medium file ...")
         lm = media_io.parse_layer_file(med_cfg.infile_layer)
         md.set_layer(gd, lm, med_cfg.equivalent_medium_method)
     elif way == "infile_grid":
-        _log(verbose, "read and discretize grid medium file ...")
+        _log("read and discretize grid medium file ...")
         gm = media_io.parse_grid_file(
             med_cfg.infile_grid, float(gd.xmin), float(gd.xmax)
         )
@@ -132,7 +131,7 @@ def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
         )
 
     if int(cfg.is_export_media) == 1:
-        _log(verbose, "export discrete medium to file ...")
+        _log("export discrete medium to file ...")
         components = {
             name: md.export_component(name)
             for name in md.component_names()
@@ -141,5 +140,5 @@ def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
             cfg.media_export_dir, components, ni, nk
         )
     else:
-        _log(verbose, "do not export medium")
+        _log("do not export medium")
     return md

@@ -215,7 +215,7 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
         raw["in_station_file"] = station_path
         raw["output_dir"] = os.path.join(td, tag)
         cfg = config.parse_config(raw)
-        return solver.run_config(cfg, verbose=False)
+        return solver.run_config(cfg)
 
     def test_grid_and_time_refinement_convergence(self):
         src_text = """evt_conv

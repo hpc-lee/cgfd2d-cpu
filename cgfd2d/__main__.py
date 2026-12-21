@@ -44,7 +44,7 @@ def main(argv=None) -> int:
         return 1
     print(f"running: {_summary(cfg)}", flush=True)
     try:
-        run_config(cfg, verbose=True)
+        run_config(cfg)
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1

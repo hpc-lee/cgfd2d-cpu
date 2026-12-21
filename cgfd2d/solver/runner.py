@@ -20,11 +20,11 @@ from .setup import prepare_grid, prepare_medium
 from .time import _log, resolve_time
 
 
-def run_config(cfg: SimulationConfig, verbose: bool = True) -> Dict[str, Any]:
-    gd = prepare_grid(cfg, verbose=verbose)
-    md = prepare_medium(cfg, gd, verbose=verbose)
+def run_config(cfg: SimulationConfig) -> Dict[str, Any]:
+    gd = prepare_grid(cfg)
+    md = prepare_medium(cfg, gd)
 
-    dt, t0, nt_total = resolve_time(cfg, gd, md, verbose)
+    dt, t0, nt_total = resolve_time(cfg, gd, md)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
     src = cpu.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
@@ -52,7 +52,7 @@ def run_config(cfg: SimulationConfig, verbose: bool = True) -> Dict[str, Any]:
             RuntimeWarning,
             stacklevel=2,
         )
-    _log(verbose, "start solver ...")
+    _log("start solver ...")
     result = cpu.run_simulation(gd, md, src, params)
     skipped = list(result.get("skipped_stations", []))
     if skipped:
@@ -70,6 +70,6 @@ def run_config(cfg: SimulationConfig, verbose: bool = True) -> Dict[str, Any]:
     return result
 
 
-def run_from_config_file(path: str, verbose: bool = True) -> Dict[str, Any]:
+def run_from_config_file(path: str) -> Dict[str, Any]:
     cfg = config_mod.load_config(path)
-    return run_config(cfg, verbose=verbose)
+    return run_config(cfg)

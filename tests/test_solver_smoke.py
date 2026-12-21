@@ -94,7 +94,7 @@ class TestSolverSmoke(unittest.TestCase):
     def test_cfspml_analytic_end_to_end(self):
         with tempfile.TemporaryDirectory() as td:
             cfg = config.parse_config(_write_smoke_inputs(td))
-            res = solver.run_config(cfg, verbose=False)
+            res = solver.run_config(cfg)
             self.assertEqual(len(res["receivers"]), 2)
             self.assertEqual(len(res["lines"]), 1)
             self.assertEqual(len(res["snapshots"]), 2)
@@ -127,7 +127,7 @@ class TestSolverSmoke(unittest.TestCase):
             cfg = config.parse_config(
                 _write_smoke_inputs(td, ablexp=True, discrete=True)
             )
-            res = solver.run_config(cfg, verbose=False)
+            res = solver.run_config(cfg)
             self.assertEqual(len(res["receivers"]), 2)
             self.assertEqual(len(res["lines"]), 1)
             for recv in res["receivers"]:

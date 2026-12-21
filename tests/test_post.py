@@ -94,7 +94,7 @@ def _make_post_case(td):
     cfg_path = os.path.join(td, "config.json")
     with open(cfg_path, "w") as f:
         json.dump(raw, f)
-    solver.run_from_config_file(cfg_path, verbose=False)
+    solver.run_from_config_file(cfg_path)
     return cfg_path
 
 
