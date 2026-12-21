@@ -831,3 +831,20 @@ Reference outputs are never modified during the refactor.
   -> 30 tests OK; all 71 benchmark cases rerun serially and compared with
   `tests/compare_baselines.py` -> 71/71 PASS, all components
   `max_abs/max|ref| = 0.0` and `rel_L2 = 0.0` (worst `0.0`; 0 failures).
+
+### Step 2 -- C++ headers/modules and bindings refactor (completed)
+
+- Moved public headers to `src_cpp/include/cgfd2d/`; split `medium.hpp`
+  into `medium_types.hpp` + `medium.hpp` and `solver.hpp` into
+  `simulation.hpp` + `solver.hpp`; reduced `grid.hpp` coupling via a
+  forward declaration of `FdScheme`.
+- Reorganized sources into `core/` (`fd_operators.cpp`, `grid.cpp`),
+  `medium/` (`medium.cpp`, `medium_gmb.cpp`, `media_internal.hpp`,
+  `media_geometry.cpp`, `media_convert.cpp`, `media_eval.cpp`,
+  `media_layer.cpp`, `media_grid.cpp`, `media_dispatch.cpp`),
+  `source/` (`wavelets.cpp`, `source_build.cpp`), `boundary/`, and
+  `bindings/` (`converters.hpp/.cpp`, `module.cpp`).
+- Verification: clean rebuild with `-std=c++17 -O3` succeeded; 30 tests
+  OK; all 71 cases rerun serially and compared -> 71/71 PASS, all
+  components `max_abs/max|ref| = 0.0` and `rel_L2 = 0.0` (worst `0.0`;
+  0 failures).

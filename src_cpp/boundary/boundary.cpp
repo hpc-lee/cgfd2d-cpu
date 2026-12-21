@@ -1,4 +1,4 @@
-#include "boundary.hpp"
+#include "cgfd2d/boundary.hpp"
 
 #include <cmath>
 #include <stdexcept>

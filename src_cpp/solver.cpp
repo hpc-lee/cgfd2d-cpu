@@ -1,4 +1,4 @@
-#include "solver.hpp"
+#include "cgfd2d/solver.hpp"
 
 #include <cmath>
 #include <cstdio>

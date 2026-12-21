@@ -1,4 +1,5 @@
-#include "grid.hpp"
+#include "cgfd2d/grid.hpp"
+#include "cgfd2d/fd_operators.hpp"
 
 #include <cmath>
 #include <cstdio>

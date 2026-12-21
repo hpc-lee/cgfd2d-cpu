@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-#include "constants.hpp"
-#include "grid.hpp"
+#include "cgfd2d/constants.hpp"
+#include "cgfd2d/grid.hpp"
 
 namespace cgfd2d {
 

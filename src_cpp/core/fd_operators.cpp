@@ -1,4 +1,4 @@
-#include "fd_operators.hpp"
+#include "cgfd2d/fd_operators.hpp"
 
 namespace cgfd2d {
 

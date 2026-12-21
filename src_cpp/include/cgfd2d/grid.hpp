@@ -3,10 +3,11 @@
 #include <cstddef>
 #include <vector>
 
-#include "constants.hpp"
-#include "fd_operators.hpp"
+#include "cgfd2d/constants.hpp"
 
 namespace cgfd2d {
+
+struct FdScheme;
 
 struct Grid {
   int ni = 0, nk = 0;

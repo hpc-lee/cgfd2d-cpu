@@ -5,12 +5,12 @@
 #include <string>
 #include <vector>
 
-#include "boundary.hpp"
-#include "constants.hpp"
-#include "fd_operators.hpp"
-#include "grid.hpp"
-#include "medium.hpp"
-#include "source.hpp"
+#include "cgfd2d/boundary.hpp"
+#include "cgfd2d/constants.hpp"
+#include "cgfd2d/fd_operators.hpp"
+#include "cgfd2d/grid.hpp"
+#include "cgfd2d/medium.hpp"
+#include "cgfd2d/source.hpp"
 
 namespace cgfd2d {
 
@@ -99,9 +99,5 @@ struct SimResult {
   std::vector<LineResult> lines;
   std::vector<SnapshotResult> snapshots; // only active snapshots
 };
-
-SimResult run_simulation(Grid& gd, Medium& md, Source& src,
-                         const SimulationParams& params,
-                         const FdScheme& fd);
 
 } // namespace cgfd2d

@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <vector>
 
-#include "constants.hpp"
-#include "grid.hpp"
-#include "medium.hpp"
+#include "cgfd2d/constants.hpp"
+#include "cgfd2d/grid.hpp"
+#include "cgfd2d/medium.hpp"
 
 namespace cgfd2d {
 
