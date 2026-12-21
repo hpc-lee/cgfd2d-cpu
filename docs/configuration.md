@@ -135,6 +135,15 @@ The `medium` object selects the material type and how it is supplied:
 }
 ```
 
+### Medium coefficient storage
+
+The C++ `Medium` object stores the density field internally in
+`Medium::slowness`. During setup this array holds density (`rho`); before
+time stepping, `Medium::convert_density_to_slowness()` converts it in place
+to slowness (`1 / rho`), which is the quantity used by the velocity update
+kernels (`ctx.slw`). The Python property name and exported medium component
+remain `rho` (physical density).
+
 ### `medium.type`
 
 | Value | Meaning |

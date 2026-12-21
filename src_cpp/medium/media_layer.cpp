@@ -37,7 +37,7 @@ void layer_ac_iso_har(Medium& md, const Grid& g, const LayerModel& lm,
         return on;
       },
       [&](size_t, size_t, size_t indx, int num_dis) {
-        md.rho[indx] = static_cast<float>(ari_rho / (1.0 * num_dis));
+        md.slowness[indx] = static_cast<float>(ari_rho / (1.0 * num_dis));
         md.kappa[indx] = static_cast<float>(1.0 * num_dis / har_kappa);
         ari_rho = 0.0f;
         har_kappa = 0.0f;
@@ -62,7 +62,7 @@ void layer_ac_iso_ari(Medium& md, const Grid& g, const LayerModel& lm,
         return on;
       },
       [&](size_t, size_t, size_t indx, int num_dis) {
-        md.rho[indx] = static_cast<float>(ari_rho / (1.0 * num_dis));
+        md.slowness[indx] = static_cast<float>(ari_rho / (1.0 * num_dis));
         md.kappa[indx] = static_cast<float>(ari_kappa / (1.0 * num_dis));
         ari_rho = 0.0f;
         ari_kappa = 0.0f;
@@ -156,7 +156,7 @@ void layer_el_vti_har(Medium& md, const Grid& g, const LayerModel& lm,
         md.c13[indx] = static_cast<float>(1.0 * num_dis / har_c13);
         md.c33[indx] = static_cast<float>(1.0 * num_dis / har_c33);
         md.c55[indx] = static_cast<float>(1.0 * num_dis / har_c55);
-        md.rho[indx] = static_cast<float>(ari_rho / num_dis);
+        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
         har_c11 = har_c13 = har_c33 = har_c55 = ari_rho = 0.0f;
       });
 }
@@ -187,7 +187,7 @@ void layer_el_vti_ari(Medium& md, const Grid& g, const LayerModel& lm,
         md.c13[indx] = static_cast<float>(ari_c13 / num_dis);
         md.c33[indx] = static_cast<float>(ari_c33 / num_dis);
         md.c55[indx] = static_cast<float>(ari_c55 / num_dis);
-        md.rho[indx] = static_cast<float>(ari_rho / num_dis);
+        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
         ari_c11 = ari_c13 = ari_c33 = ari_c55 = ari_rho = 0.0f;
       });
 }
@@ -224,7 +224,7 @@ void layer_el_aniso_har(Medium& md, const Grid& g, const LayerModel& lm,
         md.c33[indx] = static_cast<float>((1.0 * num_dis) / har_c33);
         md.c35[indx] = static_cast<float>((1.0 * num_dis) / har_c35);
         md.c55[indx] = static_cast<float>((1.0 * num_dis) / har_c55);
-        md.rho[indx] = static_cast<float>(ari_rho / num_dis);
+        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
         har_c11 = har_c13 = har_c15 = har_c33 = har_c35 = har_c55 = 0.0f;
         ari_rho = 0.0f;
       });
@@ -262,7 +262,7 @@ void layer_el_aniso_ari(Medium& md, const Grid& g, const LayerModel& lm,
         md.c33[indx] = static_cast<float>(ari_c33 / num_dis);
         md.c35[indx] = static_cast<float>(ari_c35 / num_dis);
         md.c55[indx] = static_cast<float>(ari_c55 / num_dis);
-        md.rho[indx] = static_cast<float>(ari_rho / num_dis);
+        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
         ari_c11 = ari_c13 = ari_c15 = ari_c33 = ari_c35 = ari_c55 = 0.0f;
         ari_rho = 0.0f;
       });

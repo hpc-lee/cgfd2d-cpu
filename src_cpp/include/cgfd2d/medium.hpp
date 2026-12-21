@@ -16,9 +16,10 @@ struct Medium {
   size_t siz_iz = 0;
   size_t siz_icmp = 0;
 
-  // Stored for the full grid including ghosts. After run() starts, rho holds
-  // slowness (1/rho) after rho_to_slow().
-  std::vector<float> rho;
+  // Stored for the full grid including ghosts. During setup this holds
+  // density; before time stepping, convert_density_to_slowness() converts it
+  // in place to slowness (1/rho), which ctx.slw points to.
+  std::vector<float> slowness;
   std::vector<float> kappa;   // acoustic
   std::vector<float> lambda;  // elastic iso / visco
   std::vector<float> mu;      // elastic iso / visco
@@ -74,7 +75,8 @@ struct Medium {
   std::vector<float> export_mu() const;
   std::vector<float> export_kappa() const;
 
-  void rho_to_slow();
+  // Convert density storage in slowness[] to slowness (1/rho) in place.
+  void convert_density_to_slowness();
   void cal_gmb_coeffs(float fr, float fmin, float fmax);
   DtEstimate estimate_dtmax(const Grid& g, float CFL) const;
 };

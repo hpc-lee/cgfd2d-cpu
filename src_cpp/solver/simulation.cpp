@@ -196,7 +196,7 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
     bdry_holder.calc_free_matrix(gd, md);
   }
 
-  md.rho_to_slow();
+  md.convert_density_to_slowness();
 
   // Allocate wavefield: pre/tmp/rhs/end levels
   std::vector<float> wav(4 * siz_ilevel, 0.0f);

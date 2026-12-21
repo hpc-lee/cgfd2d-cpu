@@ -154,7 +154,7 @@ struct RunContext {
         siz_ilevel(static_cast<size_t>(ncmp_) * g.siz_icmp),
         lam(m.lambda.empty() ? nullptr : m.lambda.data()),
         mu(m.mu.empty() ? nullptr : m.mu.data()),
-        slw(m.rho.data()),
+        slw(m.slowness.data()),
         kappa(m.kappa.empty() ? nullptr : m.kappa.data()),
         c11(m.c11.empty() ? nullptr : m.c11.data()),
         c13(m.c13.empty() ? nullptr : m.c13.data()),
