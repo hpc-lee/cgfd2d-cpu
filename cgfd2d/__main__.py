@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import __version__
 from ._runtime import configure_single_thread
 
 
@@ -42,13 +41,6 @@ def main(argv=None) -> int:
         "--quiet", "-q", action="store_true",
         help="Suppress progress messages",
     )
-    parser.add_argument(
-        "--check", action="store_true",
-        help="Validate the configuration and print its summary only",
-    )
-    parser.add_argument(
-        "--version", action="version", version=f"cgfd2d {__version__}"
-    )
     args = parser.parse_args(argv)
     if not args.config:
         parser.error("the following arguments are required: config")
@@ -57,9 +49,6 @@ def main(argv=None) -> int:
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1
-    if args.check:
-        print(f"config OK: {_summary(cfg)}")
-        return 0
     print(f"running: {_summary(cfg)}", flush=True)
     try:
         run_config(cfg, verbose=not args.quiet)

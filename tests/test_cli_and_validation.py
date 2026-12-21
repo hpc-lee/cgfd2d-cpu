@@ -11,7 +11,7 @@ import warnings
 
 import numpy as np
 
-from cgfd2d import __version__, config, solver
+from cgfd2d import config, solver
 from cgfd2d.__main__ import main as cli_main
 from cgfd2d.solver.outputs import (
     SNAPSHOT_MEMORY_WARNING_BYTES,
@@ -187,28 +187,6 @@ class TestCLI(unittest.TestCase):
         with open(cfg_path, "w", encoding="utf-8") as f:
             json.dump(_base_raw(td, source_path, station_path, out_dir), f)
         return cfg_path, out_dir
-
-    def test_version(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            with self.assertRaises(SystemExit) as ctx:
-                cli_main(["--version"])
-        self.assertEqual(ctx.exception.code, 0)
-        self.assertIn(__version__, buf.getvalue())
-
-    def test_check_does_not_run(self):
-        with tempfile.TemporaryDirectory() as td:
-            cfg_path, out_dir = self._make_config(td)
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                rc = cli_main(["--check", cfg_path])
-            self.assertEqual(rc, 0)
-            text = buf.getvalue()
-            self.assertIn("medium=elastic_iso", text)
-            self.assertIn("grid=31x21", text)
-            self.assertIn("dt=0.001", text)
-            self.assertIn("steps=4", text)
-            self.assertFalse(os.path.exists(out_dir))
 
     def test_error_returns_nonzero(self):
         err = io.StringIO()
