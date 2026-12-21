@@ -5,14 +5,15 @@ namespace media_detail {
 
 void layer_loc_medium(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   for (int k = 0; k < g.nz; k++) {
     for (int i = 0; i < g.nx; i++) {
       size_t indx = static_cast<size_t>(i) +
                     static_cast<size_t>(k) * g.siz_iz;
       Point2 A(g.x2d[indx], g.z2d[indx]);
       float var[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-      assign_layer_point(static_cast<size_t>(i), static_cast<size_t>(k), A, lm,
-                         media_type, var);
+      assign_layer_point(static_cast<size_t>(i), static_cast<size_t>(k), A,
+                         cache, var);
       convert_point_var_to_medium(md, indx, var, media_type);
     }
   }
@@ -20,13 +21,14 @@ void layer_loc_medium(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_ac_iso_har(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, har_kappa = 0.0f;
   run_layer_submesh(
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, ACOUSTIC_ISOTROPIC, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float vp = var[1], rho = var[0];
           ari_rho += rho;
@@ -44,13 +46,14 @@ void layer_ac_iso_har(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_ac_iso_ari(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, ari_kappa = 0.0f;
   run_layer_submesh(
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, ACOUSTIC_ISOTROPIC, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float vp = var[1], rho = var[0];
           ari_kappa += (vp * vp * rho);
@@ -68,13 +71,14 @@ void layer_ac_iso_ari(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_el_iso_har(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, har_kappa = 0.0f, har_mu = 0.0f;
   run_layer_submesh(
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, ELASTIC_ISOTROPIC, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float vp = var[1], vs = var[2], rho = var[0];
           float mu = vs * vs * rho;
@@ -98,13 +102,14 @@ void layer_el_iso_har(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_el_iso_ari(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, ari_lam = 0.0f, ari_mu = 0.0f;
   run_layer_submesh(
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, ELASTIC_ISOTROPIC, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float vp = var[1], vs = var[2], rho = var[0];
           float mu = vs * vs * rho;
@@ -127,13 +132,14 @@ void layer_el_iso_ari(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_el_vti_har(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float har_c11 = 0.0f, har_c13 = 0.0f, har_c33 = 0.0f, har_c55 = 0.0f, ari_rho = 0.0f;
   run_layer_submesh(
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, media_type, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float c11_p, c33_p, c55_p, c13_p, rho_p;
           para2vti(var, media_type, c11_p, c33_p, c55_p, c13_p, rho_p);
@@ -157,13 +163,14 @@ void layer_el_vti_har(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_el_vti_ari(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float ari_c11 = 0.0f, ari_c13 = 0.0f, ari_c33 = 0.0f, ari_c55 = 0.0f, ari_rho = 0.0f;
   run_layer_submesh(
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, media_type, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float c11_p, c33_p, c55_p, c13_p, rho_p;
           para2vti(var, media_type, c11_p, c33_p, c55_p, c13_p, rho_p);
@@ -187,6 +194,7 @@ void layer_el_vti_ari(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_el_aniso_har(Medium& md, const Grid& g, const LayerModel& lm,
                         int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float har_c11 = 0.0f, har_c13 = 0.0f, har_c15 = 0.0f, har_c33 = 0.0f,
         har_c35 = 0.0f, har_c55 = 0.0f, ari_rho = 0.0f;
@@ -194,7 +202,7 @@ void layer_el_aniso_har(Medium& md, const Grid& g, const LayerModel& lm,
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, media_type, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float c11_p, c13_p, c15_p, c33_p, c35_p, c55_p, rho_p;
           para2tti(var, media_type, c11_p, c13_p, c15_p, c33_p, c35_p, c55_p,
@@ -224,6 +232,7 @@ void layer_el_aniso_har(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_el_aniso_ari(Medium& md, const Grid& g, const LayerModel& lm,
                         int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_loc_medium(md, g, lm, media_type);
   float ari_c11 = 0.0f, ari_c13 = 0.0f, ari_c15 = 0.0f, ari_c33 = 0.0f,
         ari_c35 = 0.0f, ari_c55 = 0.0f, ari_rho = 0.0f;
@@ -231,7 +240,7 @@ void layer_el_aniso_ari(Medium& md, const Grid& g, const LayerModel& lm,
       g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, P, lm, media_type, var);
+        int on = assign_layer_point(i, k, P, cache, var);
         if (on == 0) {
           float c11_p, c13_p, c15_p, c33_p, c35_p, c55_p, rho_p;
           para2tti(var, media_type, c11_p, c13_p, c15_p, c33_p, c35_p, c55_p,
@@ -264,6 +273,7 @@ void layer_el_aniso_ari(Medium& md, const Grid& g, const LayerModel& lm,
 // ---------------------------------------------------------------------------
 void layer_el_iso_tti(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_el_iso_har(md, g, lm, media_type);
   for (size_t i = 0; i < g.siz_icmp; ++i) {
     md.c11[i] = md.c13[i] + 2.0 * md.c55[i];
@@ -279,20 +289,20 @@ void layer_el_iso_tti(Medium& md, const Grid& g, const LayerModel& lm,
   for (size_t k = 1; k < g.nz - 1; k++) {
     for (size_t i = 1; i < g.nx - 1; i++) {
       size_t indx = i + k * g.nx;
-      std::vector<int> v(4);
+      int v[4];
       v[0] = MaterNum[indx - 1 - g.nx];
       v[1] = MaterNum[indx - g.nx];
       v[2] = MaterNum[indx];
       v[3] = MaterNum[indx - 1];
-      if (NumOfValues(v, NI) != 2) continue;
+      if (NumOfValues(v, 4, NI) != 2) continue;
       Mesh2 M = GenerateHalfMesh(GRID_CURV, i, k, indx, g.nx, g.nx * g.nz, Hx,
                                  Hz);
-      int sum = std::accumulate(v.begin(), v.end(), 0);
+      int sum = v[0] + v[1] + v[2] + v[3];
       int interNum = -1;
       sum = sum / 4 + 1;
-      for (auto& sign : v) {
-        interNum = std::max(interNum, sign);
-        sign -= sum;
+      for (int jv = 0; jv < 4; jv++) {
+        interNum = std::max(interNum, v[jv]);
+        v[jv] -= sum;
       }
       int cubeState = 0;
       if (v[0] < 0) cubeState |= 1;
@@ -326,12 +336,13 @@ void layer_el_iso_tti(Medium& md, const Grid& g, const LayerModel& lm,
       if (P1.x > P2.x) x_new = P1 - P2;
       double theta = std::atan2(x_new.z, x_new.x);
       float tmp1 = 0.0f, tmp2 = 0.0f, harM = 0.0f, harmu = 0.0f;
-      std::vector<Point2> SubGrid = MeshSubdivide(M);
+      Point2 SubGrid[(NG_SUB + 1) * (NG_SUB + 1)];
+      MeshSubdivide(M, SubGrid);
       int nsg = (NG_SUB + 1) * (NG_SUB + 1);
       int num_dis = nsg;
       for (int isg = 0; isg < nsg; isg++) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, SubGrid[isg], lm, media_type, var);
+        int on = assign_layer_point(i, k, SubGrid[isg], cache, var);
         if (on == 1) {
           num_dis--;
         } else {
@@ -359,6 +370,7 @@ void layer_el_iso_tti(Medium& md, const Grid& g, const LayerModel& lm,
 
 void layer_el_vti_tti(Medium& md, const Grid& g, const LayerModel& lm,
                       int media_type) {
+  LayerFieldCache cache(lm, media_type);
   layer_el_vti_har(md, g, lm, media_type);
   for (size_t i = 0; i < g.siz_icmp; ++i) {
     md.c15[i] = 0.0f;
@@ -372,20 +384,20 @@ void layer_el_vti_tti(Medium& md, const Grid& g, const LayerModel& lm,
   for (size_t k = 1; k < g.nz - 1; k++) {
     for (size_t i = 1; i < g.nx - 1; i++) {
       size_t indx = i + k * g.nx;
-      std::vector<int> v(4);
+      int v[4];
       v[0] = MaterNum[indx - 1 - g.nx];
       v[1] = MaterNum[indx - g.nx];
       v[2] = MaterNum[indx];
       v[3] = MaterNum[indx - 1];
-      if (NumOfValues(v, NI) != 2) continue;
+      if (NumOfValues(v, 4, NI) != 2) continue;
       Mesh2 M = GenerateHalfMesh(GRID_CURV, i, k, indx, g.nx, g.nx * g.nz, Hx,
                                  Hz);
-      int sum = std::accumulate(v.begin(), v.end(), 0);
+      int sum = v[0] + v[1] + v[2] + v[3];
       int interNum = -1;
       sum = sum / 4 + 1;
-      for (auto& sign : v) {
-        interNum = std::max(interNum, sign);
-        sign -= sum;
+      for (int jv = 0; jv < 4; jv++) {
+        interNum = std::max(interNum, v[jv]);
+        v[jv] -= sum;
       }
       int cubeState = 0;
       if (v[0] < 0) cubeState |= 1;
@@ -419,12 +431,13 @@ void layer_el_vti_tti(Medium& md, const Grid& g, const LayerModel& lm,
       if (P1.x > P2.x) x_new = P1 - P2;
       double theta = std::atan2(x_new.z, x_new.x);
       float tmp1 = 0.0f, tmp2 = 0.0f, har33 = 0.0f, har55 = 0.0f;
-      std::vector<Point2> SubGrid = MeshSubdivide(M);
+      Point2 SubGrid[(NG_SUB + 1) * (NG_SUB + 1)];
+      MeshSubdivide(M, SubGrid);
       int nsg = (NG_SUB + 1) * (NG_SUB + 1);
       int num_dis = nsg;
       for (int isg = 0; isg < nsg; isg++) {
         float var[8] = {0};
-        int on = assign_layer_point(i, k, SubGrid[isg], lm, media_type, var);
+        int on = assign_layer_point(i, k, SubGrid[isg], cache, var);
         if (on == 1) {
           num_dis--;
         } else {

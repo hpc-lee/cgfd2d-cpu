@@ -1,6 +1,6 @@
 # Numerical Comparison (cgfd2d vs CGFD2D-elastic C)
 
-- Generated: 2026-12-20 16:09:49 UTC
+- Generated: 2026-12-21 02:06:12 UTC
 - Reference root: `/data/lihl/code/CGFD2D-elastic/benchmark/output`
 - Candidate root: `benchmark/output`
 - Precision: FP32 single precision end-to-end

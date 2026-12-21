@@ -80,11 +80,10 @@ float LinearInterpolation(const std::vector<float>& x, const float* v,
                         (xq - x[i - 1]);
 }
 
-int findLastGreaterEqualIndex(float value, const std::vector<float>& x) {
+int findLastGreaterEqualIndex(float value, const float* x, int n) {
   if (value > x[0]) return -1;
   float dist = FLT_MAX, newDist;
   int indx = -1;
-  int n = static_cast<int>(x.size());
   for (int i = 0; i < n; i++) {
     if (x[i] == -FLT_MAX) continue;
     newDist = x[i] - value;
@@ -97,10 +96,13 @@ int findLastGreaterEqualIndex(float value, const std::vector<float>& x) {
   return indx;
 }
 
-int findFirstGreaterEqualIndex(float value, const std::vector<float>& x) {
+int findLastGreaterEqualIndex(float value, const std::vector<float>& x) {
+  return findLastGreaterEqualIndex(value, x.data(), static_cast<int>(x.size()));
+}
+
+int findFirstGreaterEqualIndex(float value, const float* x, int n) {
   float dist = FLT_MAX, newDist;
   int idx = -1;
-  int n = static_cast<int>(x.size());
   for (int i = 0; i < n; i++) {
     if (x[i] == -FLT_MAX) continue;
     newDist = x[i] - value;
@@ -113,13 +115,24 @@ int findFirstGreaterEqualIndex(float value, const std::vector<float>& x) {
   return idx;
 }
 
-int NumOfValues(std::vector<int> v, int NI) {
-  std::vector<int> tab(NI, 0);
+int findFirstGreaterEqualIndex(float value, const std::vector<float>& x) {
+  return findFirstGreaterEqualIndex(value, x.data(),
+                                    static_cast<int>(x.size()));
+}
+
+int NumOfValues(const int* v, int n, int NI) {
+  (void)NI;
   int num = 0;
-  for (size_t i = 0; i < v.size(); i++) {
+  for (int i = 0; i < n; i++) {
     if (v[i] == -1) return 0;
-    if (tab[v[i]] == 0) num++;
-    tab[v[i]]++;
+    bool seen = false;
+    for (int j = 0; j < i; j++) {
+      if (v[j] == v[i]) {
+        seen = true;
+        break;
+      }
+    }
+    if (!seen) num++;
   }
   return num;
 }
@@ -192,10 +205,8 @@ Mesh2 GenerateHalfMesh(int grid_type, size_t ix, size_t iz, size_t indx,
   return M;
 }
 
-std::vector<Point2> MeshSubdivide(const Mesh2& M) {
+void MeshSubdivide(const Mesh2& M, Point2* gd) {
   int siz_line = NG_SUB + 1;
-  int siz_slice = (NG_SUB + 1) * siz_line;
-  std::vector<Point2> gd(siz_slice);
   for (int k = 0; k <= NG_SUB; k++) {
     for (int i = 0; i <= NG_SUB; i++) {
       int indx = i + k * siz_line;
@@ -204,7 +215,6 @@ std::vector<Point2> MeshSubdivide(const Mesh2& M) {
       gd[indx] = Lx0 + (Lx1 - Lx0) / NG_SUB * k;
     }
   }
-  return gd;
 }
 
 
