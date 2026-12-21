@@ -6,6 +6,7 @@ from .. import _core
 from .. import grid as grid_mod
 
 from ..config.models import SimulationConfig
+from .inputs import SolverInputs
 from ..io import media as media_io
 from ..io import netcdf as io_netcdf
 from .progress import log_detail, log_diagnostic, log_info
@@ -118,7 +119,7 @@ def medium_component_names(kind: int, visco_kind: int,
     raise ValueError(f"Unsupported medium kind: {kind}")
 
 
-def prepare_medium(cfg: SimulationConfig, gd: grid_mod.Grid,
+def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
                    verbose: int = 1) -> _core.Medium:
     ni, nk = cfg.grid.shape
     log_info("allocate media vars ...", verbose)
@@ -172,12 +173,12 @@ def prepare_medium(cfg: SimulationConfig, gd: grid_mod.Grid,
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
         params["grid_model"] = media_io.parse_grid_file(
-            med_cfg.grid_file, float(gd.xmin), float(gd.xmax)
+            med_cfg.grid_file, float(inputs.xmin), float(inputs.xmax)
         )
     else:
         raise ValueError(f"Unsupported medium input: {way}")
 
-    md = _core.build_medium(gd.cpp, params)
+    md = _core.build_medium(inputs, params)
     if cfg.output.export_medium:
         log_info("export discrete medium to file ...", verbose)
         all_components = md.export()

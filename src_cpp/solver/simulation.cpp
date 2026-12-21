@@ -9,7 +9,7 @@
 
 namespace cgfd2d {
 
-Simulation::Simulation(Grid& gd, Medium& md, Source& src,
+Simulation::Simulation(Grid gd, Medium& md, Source src,
                        const SimulationParams& params)
     : gd_(gd),
       md_(md),

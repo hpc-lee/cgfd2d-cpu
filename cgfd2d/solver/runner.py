@@ -15,6 +15,7 @@ from ..config.models import SimulationConfig
 from ..io import source as source_io
 from ..io.station import parse_station_file
 from .outputs import OutputWriters, estimate_snapshot_bytes
+from .inputs import SolverInputs
 from .setup import prepare_grid, prepare_medium, prepare_metric
 from .progress import log_detail, log_diagnostic, log_info
 from .time import resolve_time
@@ -25,15 +26,16 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     gd = prepare_grid(cfg, verbose=verbose)
     fd_tables = fd_mod.build_fd_tables()
     prepare_metric(cfg, gd, fd_tables=fd_tables, verbose=verbose)
-    md = prepare_medium(cfg, gd, verbose=verbose)
+    inputs = SolverInputs.from_grid_and_fd(gd, fd_tables)
+    md = prepare_medium(cfg, inputs, verbose=verbose)
 
-    dt, t0, steps = resolve_time(cfg, gd, md, verbose=verbose)
+    dt, t0, steps = resolve_time(cfg, inputs, md, verbose=verbose)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
     src_data = source_mod.build_source_data(
         gd, src_cfg, float(t0), float(dt), fd_tables.rk_rhs_time
     )
-    src = _core.build_source(src_data.to_dict())
+    inputs.source = src_data.to_dict()
     skipped_sources = list(src_data.skipped_source_indices)
     if skipped_sources:
         warnings.warn(
@@ -110,7 +112,6 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         "lines": [line.to_dict() for line in cfg.receiver_lines],
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
         "chunk_steps": int(cfg.output.chunk_steps),
-        "fd": fd_tables.to_dict(),
     }
 
     snapshot_bytes = estimate_snapshot_bytes(cfg, int(steps))
@@ -120,7 +121,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         verbose,
     )
     log_info("start solver ...", verbose)
-    sim = _core.Simulation(gd.cpp, md, src, params)
+    sim = _core.Simulation(inputs, md, params)
     meta = sim.metadata()
     result = dict(meta)
     result["active_snapshots"] = len(meta["snapshots"])

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from .. import _core
-
 from ..config.models import SimulationConfig
+from .inputs import SolverInputs
 from ..numeric import f32
 from .progress import log_detail, log_diagnostic, log_info
 
@@ -19,15 +18,15 @@ def _keep_three_digits(dt: float) -> float:
     return f32(float(s))
 
 
-def resolve_time(cfg: SimulationConfig, gd: _core.Grid, md: _core.Medium,
-                 verbose: int = 1):
+def resolve_time(cfg: SimulationConfig, inputs: SolverInputs,
+                 md, verbose: int = 1):
     dt = None if cfg.time.dt is None else f32(cfg.time.dt)
     t0 = f32(cfg.time.start)
     dtmax = None
 
     if cfg.time.check_stability:
         log_info("   estimate time step ...", verbose)
-        est = md.estimate_dtmax(gd.cpp, f32(CFL_ESTIMATE))
+        est = md.estimate_dtmax(inputs, f32(CFL_ESTIMATE))
         dtmax = f32(est["dtmax"])
         log_info(
             "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"

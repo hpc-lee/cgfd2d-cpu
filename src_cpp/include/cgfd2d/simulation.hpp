@@ -107,7 +107,7 @@ struct SimulationChunk {
 
 class Simulation {
  public:
-  Simulation(Grid& gd, Medium& md, Source& src,
+  Simulation(Grid gd, Medium& md, Source src,
              const SimulationParams& params);
   ~Simulation();
 
@@ -127,9 +127,9 @@ class Simulation {
   const SimulationChunk& run_chunk(int max_steps);
 
  private:
-  Grid& gd_;
+  Grid gd_;
   Medium& md_;
-  Source& src_;
+  Source src_;
   float dt_;
   int steps_;
   float t0_;

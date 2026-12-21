@@ -205,13 +205,6 @@ void Medium::set_component_physical(const Grid& g, const std::string& name,
   }
 }
 
-void Medium::import_el_iso(const Grid& g, const float* rho_phys,
-                           const float* lam_phys, const float* mu_phys) {
-  set_component_physical(g, "rho", rho_phys);
-  set_component_physical(g, "lambda", lam_phys);
-  set_component_physical(g, "mu", mu_phys);
-}
-
 void Medium::set_code_ac_iso() {
   for (int k = 0; k < nz; k++) {
     for (int i = 0; i < nx; i++) {

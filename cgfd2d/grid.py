@@ -73,14 +73,6 @@ class Grid:
         self.xmax = float(self.x.max())
         self.zmin = float(self.z.min())
         self.zmax = float(self.z.max())
-        self._cpp = None
-
-    @property
-    def cpp(self):
-        if self._cpp is None:
-            from . import _core
-            self._cpp = _core.Grid(self)
-        return self._cpp
 
     def has_metric(self) -> bool:
         return all(
@@ -149,7 +141,6 @@ def import_metric(grid: Grid, metric: Dict[str, torch.Tensor]) -> None:
         dst[grid.nk1:grid.nk2 + 1, grid.ni1:grid.ni2 + 1] = arr
         _symmetry(dst, grid.ni, grid.nk)
         setattr(grid, name, dst)
-    grid._cpp = None
 
 
 def _metric_offset(arr: torch.Tensor, indx, coef: torch.Tensor,
@@ -206,7 +197,6 @@ def calc_metric(grid: Grid, coef=None, indx=None) -> None:
     ):
         _symmetry(arr, grid.ni, grid.nk)
         setattr(grid, name, arr)
-    grid._cpp = None
 
 
 def export_coord_x(grid: Grid) -> torch.Tensor:

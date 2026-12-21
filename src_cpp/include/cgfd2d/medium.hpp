@@ -47,9 +47,7 @@ struct Medium {
                         float fmax);
   void set_visco_Qs_freq(float f) { visco_Qs_freq = f; }
 
-  // Import helpers
-  void import_el_iso(const Grid& g, const float* rho_phys,
-                     const float* lam_phys, const float* mu_phys);
+  // Import helper
   void set_component_physical(const Grid& g, const std::string& name,
                               const float* phys);
 
@@ -58,14 +56,6 @@ struct Medium {
                  const std::string& method);
   void set_grid(const Grid& g, const GridModel& gm,
                 const std::string& method);
-
-  // Convenience wrappers using the default equivalent-medium method.
-  void set_layer_el_iso(const Grid& g, const LayerModel& lm) {
-    set_layer(g, lm, "loc");
-  }
-  void set_grid_el_iso(const Grid& g, const GridModel& gm) {
-    set_grid(g, gm, "loc");
-  }
 
   std::vector<std::string> component_names() const;
   bool has_component(const std::string& name) const;

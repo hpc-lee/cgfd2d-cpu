@@ -257,7 +257,7 @@ class TestPolicyConstitutiveRelations(unittest.TestCase):
         mu = np.full(self.n, 5.0e9, dtype=np.float32)
         slw = np.full(self.n, 1.0 / 2200.0, dtype=np.float32)
         coeffs = {"lam": lam, "mu": mu, "slw": slw}
-        out = _core._policy_interior_rates(MEDIUM_KINDS["elastic_iso"], coeffs, self.packed)
+        out = _core._policy_rates(MEDIUM_KINDS["elastic_iso"], coeffs, self.packed)
         lam2mu = lam.astype(np.float64) + 2.0 * mu.astype(np.float64)
         xix, xiz, ztx, ztz = map(lambda a: a.astype(np.float64),
                                  (self.xix, self.xiz, self.ztx, self.ztz))
@@ -282,8 +282,8 @@ class TestPolicyConstitutiveRelations(unittest.TestCase):
         np.testing.assert_allclose(out["hTzz"], hTzz_ref, rtol=2e-6, atol=1e-5)
         np.testing.assert_allclose(out["hTxz"], hTxz_ref, rtol=2e-6, atol=1e-5)
 
-        dout = _core._policy_directional_rates(
-            MEDIUM_KINDS["elastic_iso"], coeffs, self.dir_packed)
+        dout = _core._policy_rates(
+            MEDIUM_KINDS["elastic_iso"], coeffs, self.dir_packed, True)
         m1 = self.m1.astype(np.float64)
         m2 = self.m2.astype(np.float64)
         D1Vx = self.D1Vx.astype(np.float64)
@@ -312,7 +312,7 @@ class TestPolicyConstitutiveRelations(unittest.TestCase):
         c55 = np.full(self.n, 7.0e9, dtype=np.float32)
         slw = np.full(self.n, 1.0 / 2200.0, dtype=np.float32)
         coeffs = {"c11": c11, "c13": c13, "c33": c33, "c55": c55, "slw": slw}
-        out = _core._policy_interior_rates(MEDIUM_KINDS["elastic_vti"], coeffs, self.packed)
+        out = _core._policy_rates(MEDIUM_KINDS["elastic_vti"], coeffs, self.packed)
         xix, xiz, ztx, ztz = map(lambda a: a.astype(np.float64),
                                  (self.xix, self.xiz, self.ztx, self.ztz))
         DxVx, DzVx, DxVz, DzVz = map(lambda a: a.astype(np.float64),
@@ -327,7 +327,7 @@ class TestPolicyConstitutiveRelations(unittest.TestCase):
         c15 = np.full(self.n, 1.2e9, dtype=np.float32)
         c35 = np.full(self.n, 0.8e9, dtype=np.float32)
         acoeffs = dict(coeffs, c15=c15, c35=c35)
-        aout = _core._policy_interior_rates(
+        aout = _core._policy_rates(
             MEDIUM_KINDS["elastic_aniso"], acoeffs, self.packed)
         aTxx = (c11 * xix + c15 * xiz) * DxVx + \
                (c15 * xix + c13 * xiz) * DxVz + \
@@ -351,7 +351,7 @@ class TestPolicyConstitutiveRelations(unittest.TestCase):
         slw = np.full(self.n, 1.0 / rho, dtype=np.float32)
         kappa = np.full(self.n, kappa_v, dtype=np.float32)
         coeffs = {"slw": slw, "kappa": kappa}
-        out = _core._policy_interior_rates(
+        out = _core._policy_rates(
             MEDIUM_KINDS["acoustic_iso"], coeffs, self.packed)
         xix, xiz, ztx, ztz = map(lambda a: a.astype(np.float64),
                                  (self.xix, self.xiz, self.ztx, self.ztz))
@@ -383,7 +383,7 @@ class TestPolicyConstitutiveRelations(unittest.TestCase):
         packed[:, 7] = DzVz_a
         packed[:, 14] = DxP_a
         packed[:, 15] = DzP_a
-        aout = _core._policy_interior_rates(
+        aout = _core._policy_rates(
             MEDIUM_KINDS["acoustic_iso"], coeffs, packed)
         np.testing.assert_allclose(
             aout["hVx"], -(1.0 / rho) * DxP_a, rtol=2e-5, atol=1e-9)

@@ -7,12 +7,6 @@ std::vector<float> array_to_vec(const py::handle& obj, const char* name) {
   return tensor_to_vec(obj, name);
 }
 
-void check_2d_array(const py::handle& arr, int rows, int cols,
-                    const char* name) {
-  TensorView view(arr, name);
-  check_2d_tensor(view, rows, cols, name);
-}
-
 LayerModel parse_layer_model(const py::dict& d) {
   LayerModel lm;
   lm.media_type_code = d.contains("media_type_code")
@@ -108,24 +102,68 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
   return md;
 }
 
-Source build_source_py(const py::dict& d) {
+Grid read_grid(const py::handle& inputs) {
+  Grid g;
+  g.ni = py::getattr(inputs, "ni").cast<int>();
+  g.nk = py::getattr(inputs, "nk").cast<int>();
+  g.nx = py::getattr(inputs, "nx").cast<int>();
+  g.nz = py::getattr(inputs, "nz").cast<int>();
+  g.ni1 = py::getattr(inputs, "ni1").cast<int>();
+  g.ni2 = py::getattr(inputs, "ni2").cast<int>();
+  g.nk1 = py::getattr(inputs, "nk1").cast<int>();
+  g.nk2 = py::getattr(inputs, "nk2").cast<int>();
+  g.fdx_nghosts = py::getattr(inputs, "fdx_nghosts").cast<int>();
+  g.fdz_nghosts = py::getattr(inputs, "fdz_nghosts").cast<int>();
+  g.npoint_ghosts = g.fdz_nghosts;
+  g.siz_iz = static_cast<size_t>(g.nx);
+  g.siz_icmp = static_cast<size_t>(g.nx) * static_cast<size_t>(g.nz);
+  g.xmin = py::getattr(inputs, "xmin").cast<float>();
+  g.xmax = py::getattr(inputs, "xmax").cast<float>();
+  g.zmin = py::getattr(inputs, "zmin").cast<float>();
+  g.zmax = py::getattr(inputs, "zmax").cast<float>();
+  auto bind_tensor = [&](const char* name, const float** dst) {
+    TensorView tv(py::getattr(inputs, name), name);
+    check_2d_tensor(tv, g.nz, g.nx, name);
+    *dst = tv.data();
+  };
+  bind_tensor("x", &g.x2d);
+  bind_tensor("z", &g.z2d);
+  bind_tensor("jac", &g.jac);
+  bind_tensor("xi_x", &g.xi_x);
+  bind_tensor("xi_z", &g.xi_z);
+  bind_tensor("zeta_x", &g.zeta_x);
+  bind_tensor("zeta_z", &g.zeta_z);
+  return g;
+}
+
+Source parse_source_data(const py::handle& data) {
   Source s;
-  s.total_number = d["total_number"].cast<int>();
-  s.max_nt = d["max_nt"].cast<int>();
-  s.max_stage = d["max_stage"].cast<int>();
-  s.max_ext = d["max_ext"].cast<int>();
-  s.force_actived = d["force_actived"].cast<int>();
-  s.moment_actived = d["moment_actived"].cast<int>();
-  IntTensorView it_begin(d[py::str("it_begin")], "source.it_begin");
-  IntTensorView it_end(d[py::str("it_end")], "source.it_end");
-  IntTensorView ext_num(d[py::str("ext_num")], "source.ext_num");
-  IntTensorView ext_indx(d[py::str("ext_indx")], "source.ext_indx");
-  TensorView ext_coef(d[py::str("ext_coef")], "source.ext_coef");
-  TensorView Fx(d[py::str("Fx")], "source.Fx");
-  TensorView Fz(d[py::str("Fz")], "source.Fz");
-  TensorView Mxx(d[py::str("Mxx")], "source.Mxx");
-  TensorView Mzz(d[py::str("Mzz")], "source.Mzz");
-  TensorView Mxz(d[py::str("Mxz")], "source.Mxz");
+  py::dict mapping;
+  const bool is_dict = py::isinstance<py::dict>(data);
+  if (is_dict) mapping = py::reinterpret_borrow<py::object>(data);
+  auto get = [&](const char* key) -> py::object {
+    if (is_dict) return mapping[py::str(key)];
+    return py::getattr(data, key);
+  };
+  auto get_int = [&](const char* key) -> int {
+    return get(key).cast<int>();
+  };
+  s.total_number = get_int("total_number");
+  s.max_nt = get_int("max_nt");
+  s.max_stage = get_int("max_stage");
+  s.max_ext = get_int("max_ext");
+  s.force_actived = get_int("force_actived");
+  s.moment_actived = get_int("moment_actived");
+  IntTensorView it_begin(get("it_begin"), "source.it_begin");
+  IntTensorView it_end(get("it_end"), "source.it_end");
+  IntTensorView ext_num(get("ext_num"), "source.ext_num");
+  IntTensorView ext_indx(get("ext_indx"), "source.ext_indx");
+  TensorView ext_coef(get("ext_coef"), "source.ext_coef");
+  TensorView Fx(get("Fx"), "source.Fx");
+  TensorView Fz(get("Fz"), "source.Fz");
+  TensorView Mxx(get("Mxx"), "source.Mxx");
+  TensorView Mzz(get("Mzz"), "source.Mzz");
+  TensorView Mxz(get("Mxz"), "source.Mxz");
   if (it_begin.size() != s.total_number || it_end.size() != s.total_number ||
       ext_num.size() != s.total_number) {
     throw std::runtime_error("source array length mismatch");

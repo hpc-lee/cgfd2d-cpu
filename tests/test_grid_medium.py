@@ -6,8 +6,16 @@ import numpy as np
 import torch
 
 from cgfd2d import _core
+from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
+from cgfd2d.solver.inputs import SolverInputs
 from cgfd2d.io import media as media_io
+
+
+def make_inputs(gd):
+    if not gd.has_metric():
+        grid_mod.calc_metric(gd)
+    return SolverInputs.from_grid_and_fd(gd, fd_mod.build_fd_tables())
 
 
 def build_medium(gd, **overrides):
@@ -23,7 +31,7 @@ def build_medium(gd, **overrides):
         "equivalent_method": "loc",
     }
     params.update(overrides)
-    return _core.build_medium(gd.cpp, params)
+    return _core.build_medium(make_inputs(gd), params)
 
 
 class TestGridMedium(unittest.TestCase):
@@ -82,7 +90,7 @@ class TestGridMedium(unittest.TestCase):
         np.testing.assert_array_equal(rho, np.full_like(rho, 1500.0))
         np.testing.assert_array_equal(mu, np.full_like(mu, 6.0e9))
         np.testing.assert_allclose(lam, 1.5e9, rtol=1e-6)
-        est = md.estimate_dtmax(gd.cpp, float(np.float32(1.3)))
+        est = md.estimate_dtmax(make_inputs(gd), float(np.float32(1.3)))
         self.assertAlmostEqual(float(est["dtmax"]), 0.003064, places=6)
         self.assertEqual(int(est["i"]), 3)
         self.assertEqual(int(est["k"]), 3)

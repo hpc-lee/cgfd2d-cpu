@@ -3,7 +3,6 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
-#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -22,11 +21,11 @@ namespace cgfd2d {
 namespace bindings {
 
 std::vector<float> array_to_vec(const py::handle& obj, const char* name);
-void check_2d_array(const pybind11::handle& arr, int rows, int cols, const char* name);
 
 LayerModel parse_layer_model(const py::dict& d);
 GridModel parse_grid_model(const py::dict& d);
-Source build_source_py(const py::dict& data);
+Grid read_grid(const py::handle& inputs);
+Source parse_source_data(const py::handle& data);
 Medium build_medium_py(const Grid& gd, const py::dict& params);
 FdScheme parse_fd_scheme(const py::handle& obj);
 SimulationParams parse_params(const py::dict& d);
