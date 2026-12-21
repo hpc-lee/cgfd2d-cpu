@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict
 import warnings
 
-import cgfd2d_cpu as cpu
+import cgfd2d_cpu
 
 from .. import config as config_mod
 from ..config.models import SimulationConfig, SourceConfig
@@ -29,7 +29,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     dt, t0, nt_total = resolve_time(cfg, gd, md, verbose=verbose)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
-    src = cpu.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
+    src = cgfd2d_cpu.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
     skipped_sources = list(src.skipped_source_indices)
     if skipped_sources:
         warnings.warn(
@@ -88,7 +88,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
             stacklevel=2,
         )
     log_info("start solver ...", verbose)
-    result = cpu.run_simulation(gd, md, src, params)
+    result = cgfd2d_cpu.run_simulation(gd, md, src, params)
     skipped = list(result.get("skipped_stations", []))
     if skipped:
         warnings.warn(

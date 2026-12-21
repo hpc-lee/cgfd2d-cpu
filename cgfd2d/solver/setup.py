@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import cgfd2d_cpu as cpu
+import cgfd2d_cpu
 
 from ..config.models import SimulationConfig
 from ..io import media as media_io
@@ -11,10 +11,10 @@ from .progress import log_detail, log_diagnostic, log_info
 
 
 def prepare_grid(cfg: SimulationConfig,
-                 verbose: int = 1) -> cpu.Grid:
+                 verbose: int = 1) -> cgfd2d_cpu.Grid:
     ni, nk = cfg.grid.shape
     log_info("allocate grid vars ...", verbose)
-    gd = cpu.Grid(ni, nk)
+    gd = cgfd2d_cpu.Grid(ni, nk)
     grid_cfg = cfg.grid
     if grid_cfg.type == "cartesian":
         log_info("generate cartesian grid in code ...", verbose)
@@ -58,7 +58,7 @@ def prepare_grid(cfg: SimulationConfig,
     return gd
 
 
-def prepare_metric(cfg: SimulationConfig, gd: cpu.Grid,
+def prepare_metric(cfg: SimulationConfig, gd: cgfd2d_cpu.Grid,
                    verbose: int = 1) -> None:
     ni, nk = cfg.grid.shape
     metric_cfg = cfg.metric
@@ -105,8 +105,8 @@ def prepare_metric(cfg: SimulationConfig, gd: cpu.Grid,
         log_info("do not export metric", verbose)
 
 
-def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
-                   verbose: int = 1) -> cpu.Medium:
+def prepare_medium(cfg: SimulationConfig, gd: cgfd2d_cpu.Grid,
+                   verbose: int = 1) -> cgfd2d_cpu.Medium:
     ni, nk = cfg.grid.shape
     log_info("allocate media vars ...", verbose)
     med_cfg = cfg.medium
@@ -114,7 +114,7 @@ def prepare_medium(cfg: SimulationConfig, gd: cpu.Grid,
     medium_kind = int(med_cfg.kind)
     visco_kind = int(visco_cfg.kind) if visco_cfg is not None else 0
     nmaxwell = int(visco_cfg.number_of_maxwell) if visco_cfg is not None else 0
-    md = cpu.Medium(gd, medium_kind, visco_kind, nmaxwell)
+    md = cgfd2d_cpu.Medium(gd, medium_kind, visco_kind, nmaxwell)
     if medium_kind == 5:
         md.set_visco_Qs_freq(float(visco_cfg.Qs_freq))
     way = med_cfg.input

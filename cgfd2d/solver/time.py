@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-import cgfd2d_cpu as cpu
+import cgfd2d_cpu
 
 from ..config.models import SimulationConfig
 from .progress import log_detail, log_diagnostic, log_info
@@ -20,7 +20,7 @@ def _keep_three_digits(dt: float) -> np.float32:
     return np.float32(float(s))
 
 
-def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium,
+def resolve_time(cfg: SimulationConfig, gd: cgfd2d_cpu.Grid, md: cgfd2d_cpu.Medium,
                  verbose: int = 1):
     dt = None if cfg.time.dt is None else np.float32(cfg.time.dt)
     t0 = np.float32(cfg.time.start)
