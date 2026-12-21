@@ -8,3 +8,6 @@ version = "0.1.0"
 description = "2D curvilinear-grid finite-difference elastic wave simulator (CPU)"
 requires-python = ">=3.8"
 dependencies = ["numpy", "netCDF4"]
+
+[project.scripts]
+cgfd2d = "cgfd2d.__main__:main"

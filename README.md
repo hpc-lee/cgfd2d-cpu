@@ -98,14 +98,20 @@ medium, boundary, source, media input, and equivalent-medium settings are in
 [`docs/configuration.md`](docs/configuration.md). The example's `README.md`
 documents its files and exact command sequence.
 
-CLI usage:
+CLI usage (after `pip install .`, the `cgfd2d` command is also available):
 
 ```bash
 python3 -m cgfd2d <config.json> [--quiet]
+cgfd2d <config.json> [--quiet]
+cgfd2d --check <config.json>
+cgfd2d --version
 ```
 
-`--quiet` suppresses progress messages. Outputs are written to the
-`output_dir` specified in the configuration.
+`--check` validates the configuration and prints the medium, grid size,
+time step, and step count without running. A normal run prints the same
+summary before solving. `--quiet` suppresses progress messages. Errors
+return a non-zero exit status with a message on stderr. Outputs are written
+to the `output_dir` specified in the configuration.
 
 ## Input and output formats
 
