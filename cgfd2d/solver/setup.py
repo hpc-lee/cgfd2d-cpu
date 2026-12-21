@@ -187,13 +187,7 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
     md = _core.build_medium(inputs, params)
     if cfg.output.export_medium:
         log_info("export discrete medium to file ...", verbose)
-        # Medium.export() returns every physical component plus the internal
-        # slowness array, which is not written to media_px0_pz0.nc.
-        all_components = md.export()
-        components = {
-            name: value for name, value in all_components.items()
-            if name != "slowness"
-        }
+        components = md.export()
         log_diagnostic(
             f"medium components: {', '.join(components)} -> "
             f"{cfg.output.medium_directory}",

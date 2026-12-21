@@ -135,15 +135,6 @@ class TestGridMedium(unittest.TestCase):
         for name in ("rho", "lambda", "mu"):
             np.testing.assert_array_equal(e1[name], e2[name])
 
-    def test_export_contains_slowness(self):
-        gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
-        md = build_medium(gd)
-        exported = md.export()
-        rho = exported["rho"]
-        np.testing.assert_allclose(
-            exported["slowness"], np.float32(1.0) / rho, rtol=1e-7
-        )
-
     def test_imported_medium(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
         rho = np.full((7, 11), 1800.0, dtype=np.float32)
@@ -163,7 +154,7 @@ class TestGridMedium(unittest.TestCase):
         # kind: 1 acoustic, 2 elastic iso, 3 vti, 4 aniso, 5 visco
         md_ac = build_medium(gd, kind=1)
         ac = md_ac.export()
-        self.assertEqual(list(ac.keys()), ["rho", "slowness", "kappa"])
+        self.assertEqual(list(ac.keys()), ["rho", "kappa"])
         self.assertEqual(ac["kappa"].shape, (7, 11))
         md_vti = build_medium(gd, kind=3)
         vti = md_vti.export()

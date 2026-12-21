@@ -114,8 +114,6 @@ PYBIND11_MODULE(_core, m) {
              int ni = md.nx - 6, nk = md.nz - 6;
              py::dict out;
              out["rho"] = vec_to_tensor(md.export_rho(), {nk, ni});
-             out["slowness"] = vec_to_tensor(
-                 md.export_slowness(), {nk, ni});
              for (const std::string& name : md.component_names()) {
                if (name == "rho") continue;
                out[py::str(name)] = vec_to_tensor(
