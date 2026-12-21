@@ -348,7 +348,7 @@ void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
               float coef_D = ptr_coef_D[abs_i];
               float coef_A = ptr_coef_A[abs_i];
               float coef_B = ptr_coef_B[abs_i];
-              float coef_B_minus_1 = coef_B - 1.0;
+              float coef_B_minus_1 = coef_B - 1.0f;
               float m1 = xi_x[iptr];
               float m2 = xi_z[iptr];
               float DxVx = fd_shift(Vx, static_cast<long>(iptr), fdx_len,
@@ -380,7 +380,7 @@ void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
               float coef_D = ptr_coef_D[abs_i];
               float coef_A = ptr_coef_A[abs_i];
               float coef_B = ptr_coef_B[abs_i];
-              float coef_B_minus_1 = coef_B - 1.0;
+              float coef_B_minus_1 = coef_B - 1.0f;
               float m1 = xi_x[iptr];
               float m2 = xi_z[iptr];
               float slw_l = slw[iptr];
@@ -439,9 +439,9 @@ void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
                 Policy::directional_stress_rates(
                     mat, iptr_free, ztx, ztz, Dx_DzVx, Dx_DzVz, cTxx, cTzz,
                     cTxz);
-                hTxx[iptr_free] += (coef_B - 1.0) * cTxx;
-                hTzz[iptr_free] += (coef_B - 1.0) * cTzz;
-                hTxz[iptr_free] += (coef_B - 1.0) * cTxz;
+                hTxx[iptr_free] += (coef_B - 1.0f) * cTxx;
+                hTzz[iptr_free] += (coef_B - 1.0f) * cTzz;
+                hTxz[iptr_free] += (coef_B - 1.0f) * cTxz;
                 pml_hS0[iptr_a_free] += coef_D * cTxx;
                 pml_hS1[iptr_a_free] += coef_D * cTzz;
                 pml_hS2[iptr_a_free] += coef_D * cTxz;
@@ -457,7 +457,7 @@ void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
             float coef_D = ptr_coef_D[abs_k];
             float coef_A = ptr_coef_A[abs_k];
             float coef_B = ptr_coef_B[abs_k];
-            float coef_B_minus_1 = coef_B - 1.0;
+            float coef_B_minus_1 = coef_B - 1.0f;
             size_t iptr = static_cast<size_t>(k) * siz_iz +
                           static_cast<size_t>(abs_ni1);
             for (int i = abs_ni1; i <= abs_ni2; i++, iptr++, iptr_a++) {
@@ -486,7 +486,7 @@ void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
             float coef_D = ptr_coef_D[abs_k];
             float coef_A = ptr_coef_A[abs_k];
             float coef_B = ptr_coef_B[abs_k];
-            float coef_B_minus_1 = coef_B - 1.0;
+            float coef_B_minus_1 = coef_B - 1.0f;
             size_t iptr = static_cast<size_t>(k) * siz_iz +
                           static_cast<size_t>(abs_ni1);
             for (int i = abs_ni1; i <= abs_ni2; i++, iptr++, iptr_a++) {
@@ -700,9 +700,9 @@ void visco_gmb_attenuation(RunContext& ctx, float* __restrict__ w_cur) {
       float lam_l = lam[iptr];
       float mu_l = mu[iptr];
       float sum_hxz = (hTxx[iptr] + hTzz[iptr]) / (3 * lam_l + 2 * mu_l);
-      float EVxx = ((2.0 * hTxx[iptr] - hTzz[iptr]) / (2 * mu_l) + sum_hxz) / 3;
-      float EVzz = ((2.0 * hTzz[iptr] - hTxx[iptr]) / (2 * mu_l) + sum_hxz) / 3;
-      float EVxz = hTxz[iptr] / mu_l * 0.5;
+      float EVxx = ((2.0f * hTxx[iptr] - hTzz[iptr]) / (2 * mu_l) + sum_hxz) / 3;
+      float EVzz = ((2.0f * hTzz[iptr] - hTxx[iptr]) / (2 * mu_l) + sum_hxz) / 3;
+      float EVxz = hTxz[iptr] / mu_l * 0.5f;
 
       for (int n = 0; n < nmaxwell; n++) {
         hJxx[n][iptr] = wl[n] * (EVxx - Jxx[n][iptr]);
@@ -716,9 +716,9 @@ void visco_gmb_attenuation(RunContext& ctx, float* __restrict__ w_cur) {
         sum_Jzz += ctx.md.Ymu[n][iptr] * Jzz[n][iptr];
         sum_Jxz += ctx.md.Ymu[n][iptr] * Jxz[n][iptr];
       }
-      float mem_Txx = lam_l * sum_Jxxzz + 2.0 * mu_l * sum_Jxx;
-      float mem_Tzz = lam_l * sum_Jxxzz + 2.0 * mu_l * sum_Jzz;
-      float mem_Txz = 2.0 * mu_l * sum_Jxz;
+      float mem_Txx = lam_l * sum_Jxxzz + 2.0f * mu_l * sum_Jxx;
+      float mem_Tzz = lam_l * sum_Jxxzz + 2.0f * mu_l * sum_Jzz;
+      float mem_Txz = 2.0f * mu_l * sum_Jxz;
       hTxx[iptr] -= mem_Txx;
       hTzz[iptr] -= mem_Tzz;
       hTxz[iptr] -= mem_Txz;

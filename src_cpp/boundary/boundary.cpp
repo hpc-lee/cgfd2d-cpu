@@ -9,6 +9,9 @@ namespace cgfd2d {
 
 namespace {
 
+// Boundary initialization coefficients (PML profiles and ABLEXP masks) are
+// computed in double precision before being stored as float, matching the
+// analytic formulas; no per-step arithmetic is performed here.
 void bdry_cal_abl_len_dh(const Grid& gd, int abs_ni1, int abs_ni2,
                          int abs_nk1, int abs_nk2, int idim, float& avg_L,
                          float& avg_dh) {

@@ -45,8 +45,8 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
         rz = static_cast<float>(gd.nk2) - rz +
              static_cast<float>(gd.fdz_nghosts);
       }
-      ix = static_cast<int>(rx + 0.0);
-      iz = static_cast<int>(rz + 0.0);
+      ix = static_cast<int>(rx + 0.0f);
+      iz = static_cast<int>(rz + 0.0f);
       rx_inc = rx - ix;
       rz_inc = rz - iz;
     } else {
@@ -305,9 +305,8 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
         }
         if (md.kind == MediumKind::ViscoelasticIso &&
             md.visco_kind == ViscoKind::Graves) {
-          float coef = -static_cast<float>(
-              PI_D * static_cast<double>(md.visco_Qs_freq) *
-              static_cast<double>(dt));
+          constexpr float kPi = static_cast<float>(PI_D);
+          float coef = -(kPi * md.visco_Qs_freq * dt);
           for (int icmp = 0; icmp < ncmp; icmp++) {
             float* var = w_end + static_cast<size_t>(icmp) * siz_icmp;
             for (int k = gd.nk1; k <= gd.nk2; k++) {
@@ -436,14 +435,14 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
               float lam_l = ctx.lam[iptr];
               float mu_l = ctx.mu[iptr];
               float E1 = (lam_l + mu_l) /
-                         (mu_l * (3.0 * lam_l + 2.0f * mu_l));
+                         (mu_l * (3.0f * lam_l + 2.0f * mu_l));
               float E2 = -lam_l /
-                         (2.0 * mu_l * (3.0 * lam_l + 2.0f * mu_l));
-              float E3 = 1.0 / mu_l;
+                         (2.0f * mu_l * (3.0f * lam_l + 2.0f * mu_l));
+              float E3 = 1.0f / mu_l;
               float E0 = E2 * (view.txx[iptr] + view.tzz[iptr]);
               dst_exx[idx] = E0 - (E2 - E1) * view.txx[iptr];
               dst_ezz[idx] = E0 - (E2 - E1) * view.tzz[iptr];
-              dst_exz[idx] = 0.5 * E3 * view.txz[iptr];
+              dst_exz[idx] = 0.5f * E3 * view.txz[iptr];
               idx++;
             }
           }
