@@ -21,7 +21,7 @@ from .progress import log_detail, log_diagnostic, log_info
 from .time import resolve_time
 
 
-def run_config(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
+def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     gd = prepare_grid(cfg, verbose=verbose)
     md = prepare_medium(cfg, gd, verbose=verbose)
 
@@ -118,6 +118,6 @@ def run_config(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     return result
 
 
-def run_from_config_file(path: str, verbose: int = 1) -> Dict[str, Any]:
+def run_simulation_from_file(path: str, verbose: int = 1) -> Dict[str, Any]:
     cfg = config_mod.load_config(path)
-    return run_config(cfg, verbose=verbose)
+    return run_simulation(cfg, verbose=verbose)

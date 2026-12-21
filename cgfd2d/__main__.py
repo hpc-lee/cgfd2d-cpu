@@ -27,7 +27,7 @@ def _summary(cfg) -> str:
 
 def main(argv=None) -> int:
     from .config import load_config
-    from .solver import run_config
+    from .solver import run_simulation
 
     parser = argparse.ArgumentParser(
         prog="cgfd2d",
@@ -57,7 +57,7 @@ def main(argv=None) -> int:
         return 1
     log_info(f"running: {_summary(cfg)}", args.verbose)
     try:
-        run_config(cfg, verbose=args.verbose)
+        run_simulation(cfg, verbose=args.verbose)
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1

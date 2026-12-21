@@ -143,7 +143,7 @@ def _base_raw(td: str, medium_type: str, boundary_mode: str,
 
 def _run_raw(raw: dict):
     cfg = config.parse_config(raw)
-    return solver.run_config(cfg)
+    return solver.run_simulation(cfg)
 
 
 class TestPolicyConstitutiveRelations(unittest.TestCase):
