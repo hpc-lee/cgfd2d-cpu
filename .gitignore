@@ -3,4 +3,6 @@ build/
 *.pyd
 __pycache__/
 *.pyc
-benchmark/output/
+dev/benchmark/output/
+example/*/output/
+dev/benchmark/logs/

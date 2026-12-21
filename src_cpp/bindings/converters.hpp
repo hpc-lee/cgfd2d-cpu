@@ -32,6 +32,7 @@ py::array_t<float> vec_to_array(const std::vector<float>& v,
 }
 
 
+std::vector<float> array_to_vec(const py::handle& obj, const char* name);
 void check_2d_array(const py::array_t<float, py::array::c_style |
                                            py::array::forcecast>& arr,
                     int rows, int cols, const char* name);

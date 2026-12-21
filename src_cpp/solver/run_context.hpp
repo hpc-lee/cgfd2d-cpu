@@ -35,6 +35,19 @@ inline float fd_macdrp_ptr(const float* var_ptr, const int* shift,
          coef[4] * var_ptr[shift[4]];
 }
 
+struct PolicyPoint {
+  const float* lam = nullptr;
+  const float* mu = nullptr;
+  const float* slw = nullptr;
+  const float* kappa = nullptr;
+  const float* c11 = nullptr;
+  const float* c13 = nullptr;
+  const float* c15 = nullptr;
+  const float* c33 = nullptr;
+  const float* c35 = nullptr;
+  const float* c55 = nullptr;
+};
+
 struct RunContext {
   Grid& gd;
   Medium& md;
@@ -105,38 +118,21 @@ struct RunContext {
         zt_x(g.zeta_x.data()),
         zt_z(g.zeta_z.data()) {}
 
-  void rhs_timg_z2(float* Txx, float* Tzz, float* Txz, float* hVx,
-                   float* hVz, const FdOp& fdx_inn, const FdOp& fdz_inn);
-  void rhs_ac_timg_z2(float* P);
-  void rhs_vlow_z2(float* Vx, float* Vz, float* hTxx, float* hTzz,
-                   float* hTxz, const FdOp& fdx_inn, const FdOp* fdz_ops);
-  void rhs_vlow_z2_vti(float* Vx, float* Vz, float* hTxx, float* hTzz,
-                       float* hTxz, const FdOp& fdx_inn,
-                       const FdOp* fdz_ops);
-  void rhs_vlow_z2_aniso(float* Vx, float* Vz, float* hTxx, float* hTzz,
-                         float* hTxz, const FdOp& fdx_inn,
-                         const FdOp* fdz_ops);
-  void rhs_vlow_z2_ac(float* Vx, float* Vz, float* hP, const FdOp& fdx_inn,
-                      const FdOp* fdz_ops);
-  void rhs_cfspml(float* Vx, float* Vz, float* Txx, float* Tzz, float* Txz,
-                  float* hVx, float* hVz, float* hTxx, float* hTzz,
-                  float* hTxz, const FdOp& fdx_inn, const FdOp& fdz_inn,
-                  int istage);
-  void rhs_cfspml_vti(float* Vx, float* Vz, float* Txx, float* Tzz,
-                      float* Txz, float* hVx, float* hVz, float* hTxx,
-                      float* hTzz, float* hTxz, const FdOp& fdx_inn,
-                      const FdOp& fdz_inn, int istage);
-  void rhs_cfspml_aniso(float* Vx, float* Vz, float* Txx, float* Tzz,
-                        float* Txz, float* hVx, float* hVz, float* hTxx,
-                        float* hTzz, float* hTxz, const FdOp& fdx_inn,
-                        const FdOp& fdz_inn, int istage);
-  void rhs_cfspml_ac(float* Vx, float* Vz, float* P, float* hVx, float* hVz,
-                     float* hP, const FdOp& fdx_inn, const FdOp& fdz_inn,
-                     int istage);
-  void rhs_source(float* hVx, float* hVz, float* hTxx, float* hTzz,
-                  float* hTxz);
-  void rhs_source_ac(float* hVx, float* hVz, float* hP);
-  void rhs_vis_atten(float* w_cur, float* hTxx, float* hTzz, float* hTxz);
+  PolicyPoint policy_point() const {
+    PolicyPoint p;
+    p.lam = lam;
+    p.mu = mu;
+    p.slw = slw;
+    p.kappa = kappa;
+    p.c11 = c11;
+    p.c13 = c13;
+    p.c15 = c15;
+    p.c33 = c33;
+    p.c35 = c35;
+    p.c55 = c55;
+    return p;
+  }
+
   void onestage(float* w_cur, const FdOp& fdx_inn, const FdOp* fdz_ops,
                 int istage);
   void zero_edge(float* w4d);

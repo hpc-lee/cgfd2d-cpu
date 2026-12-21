@@ -3,6 +3,7 @@
 #include <pybind11/stl.h>
 
 #include "converters.hpp"
+#include "../solver/media_policy.hpp"
 
 using namespace cgfd2d;
 using namespace cgfd2d::bindings;
@@ -230,4 +231,139 @@ PYBIND11_MODULE(cgfd2d_cpu, m) {
         },
         py::arg("grid"), py::arg("medium"), py::arg("source"),
         py::arg("params"));
+  m.def("_policy_interior_rates",
+        [](int medium_kind, const py::dict& coeffs,
+           py::array_t<float, py::array::c_style | py::array::forcecast>
+               packed) {
+          auto arr = py::array_t<float, py::array::c_style |
+                                         py::array::forcecast>::ensure(packed);
+          if (!arr || arr.ndim() != 2 || arr.shape(1) != 16) {
+            throw std::runtime_error(
+                "_policy_interior_rates expects a (n, 16) float array");
+          }
+          const int n = static_cast<int>(arr.shape(0));
+          std::vector<std::vector<float>> storage(10);
+          const char* keys[10] = {"lam", "mu", "slw", "kappa", "c11",
+                                  "c13", "c15", "c33", "c35", "c55"};
+          cgfd2d::detail::PolicyPoint mat;
+          const float** slots[10] = {
+              &mat.lam, &mat.mu, &mat.slw, &mat.kappa, &mat.c11,
+              &mat.c13, &mat.c15, &mat.c33, &mat.c35, &mat.c55};
+          for (int k = 0; k < 10; k++) {
+            if (coeffs.contains(keys[k])) {
+              storage[k] = cgfd2d::bindings::array_to_vec(coeffs[keys[k]],
+                                                           keys[k]);
+              if (static_cast<int>(storage[k].size()) != n) {
+                throw std::runtime_error(
+                    std::string("coefficient array size mismatch: ") +
+                    keys[k]);
+              }
+              *slots[k] = storage[k].data();
+            }
+          }
+          std::vector<float> hVx(n), hVz(n), hTxx(n), hTzz(n), hTxz(n),
+              hP(n);
+          const float* p = arr.data();
+          auto mk = static_cast<cgfd2d::MediumKind>(medium_kind);
+          for (int i = 0; i < n; i++) {
+            cgfd2d::detail::PointInputs in;
+            const float* row = p + static_cast<size_t>(i) * 16;
+            in.xix = row[0];
+            in.xiz = row[1];
+            in.ztx = row[2];
+            in.ztz = row[3];
+            in.DxVx = row[4];
+            in.DzVx = row[5];
+            in.DxVz = row[6];
+            in.DzVz = row[7];
+            in.DxTxx = row[8];
+            in.DzTxx = row[9];
+            in.DxTzz = row[10];
+            in.DzTzz = row[11];
+            in.DxTxz = row[12];
+            in.DzTxz = row[13];
+            in.DxP = row[14];
+            in.DzP = row[15];
+            auto out = cgfd2d::detail::evaluate_interior_rates(mk, mat, i, in);
+            hVx[i] = out.hVx;
+            hVz[i] = out.hVz;
+            hTxx[i] = out.hTxx;
+            hTzz[i] = out.hTzz;
+            hTxz[i] = out.hTxz;
+            hP[i] = out.hP;
+          }
+          py::dict out;
+          out["hVx"] = cgfd2d::bindings::vec_to_array<float>(hVx, {n});
+          out["hVz"] = cgfd2d::bindings::vec_to_array<float>(hVz, {n});
+          out["hTxx"] = cgfd2d::bindings::vec_to_array<float>(hTxx, {n});
+          out["hTzz"] = cgfd2d::bindings::vec_to_array<float>(hTzz, {n});
+          out["hTxz"] = cgfd2d::bindings::vec_to_array<float>(hTxz, {n});
+          out["hP"] = cgfd2d::bindings::vec_to_array<float>(hP, {n});
+          return out;
+        })
+      .def("_policy_directional_rates",
+           [](int medium_kind, const py::dict& coeffs,
+              py::array_t<float, py::array::c_style | py::array::forcecast>
+                  packed) {
+             auto arr =
+                 py::array_t<float, py::array::c_style |
+                                       py::array::forcecast>::ensure(packed);
+             if (!arr || arr.ndim() != 2 || arr.shape(1) != 8) {
+               throw std::runtime_error(
+                   "_policy_directional_rates expects a (n, 8) float array");
+             }
+             const int n = static_cast<int>(arr.shape(0));
+             std::vector<std::vector<float>> storage(10);
+             const char* keys[10] = {"lam", "mu", "slw", "kappa", "c11",
+                                     "c13", "c15", "c33", "c35", "c55"};
+             cgfd2d::detail::PolicyPoint mat;
+             const float** slots[10] = {
+                 &mat.lam, &mat.mu, &mat.slw, &mat.kappa, &mat.c11,
+                 &mat.c13, &mat.c15, &mat.c33, &mat.c35, &mat.c55};
+             for (int k = 0; k < 10; k++) {
+               if (coeffs.contains(keys[k])) {
+                 storage[k] = cgfd2d::bindings::array_to_vec(coeffs[keys[k]],
+                                                              keys[k]);
+                 if (static_cast<int>(storage[k].size()) != n) {
+                   throw std::runtime_error(
+                       std::string("coefficient array size mismatch: ") +
+                       keys[k]);
+                 }
+                 *slots[k] = storage[k].data();
+               }
+             }
+             std::vector<float> hVx(n), hVz(n), hTxx(n), hTzz(n), hTxz(n),
+                 hP(n);
+             const float* p = arr.data();
+             auto mk = static_cast<cgfd2d::MediumKind>(medium_kind);
+             for (int i = 0; i < n; i++) {
+               cgfd2d::detail::DirectionalInputs in;
+               const float* row = p + static_cast<size_t>(i) * 8;
+               in.m1 = row[0];
+               in.m2 = row[1];
+               in.D1Vx = row[2];
+               in.D1Vz = row[3];
+               in.D1Txx = row[4];
+               in.D1Tzz = row[5];
+               in.D1Txz = row[6];
+               in.D1P = row[7];
+               auto out = cgfd2d::detail::evaluate_directional_rates(
+                   mk, mat, i, in);
+               hVx[i] = out.hVx;
+               hVz[i] = out.hVz;
+               hTxx[i] = out.hTxx;
+               hTzz[i] = out.hTzz;
+               hTxz[i] = out.hTxz;
+               hP[i] = out.hP;
+             }
+             py::dict out;
+             out["hVx"] = cgfd2d::bindings::vec_to_array<float>(hVx, {n});
+             out["hVz"] = cgfd2d::bindings::vec_to_array<float>(hVz, {n});
+             out["hTxx"] = cgfd2d::bindings::vec_to_array<float>(hTxx, {n});
+             out["hTzz"] = cgfd2d::bindings::vec_to_array<float>(hTzz, {n});
+             out["hTxz"] = cgfd2d::bindings::vec_to_array<float>(hTxz, {n});
+             out["hP"] = cgfd2d::bindings::vec_to_array<float>(hP, {n});
+             return out;
+           });
+
 }

@@ -1,5 +1,7 @@
 #include "cgfd2d/boundary.hpp"
 
+#include "../solver/media_policy.hpp"
+
 #include <cmath>
 #include <stdexcept>
 
@@ -372,58 +374,15 @@ void Boundary::calc_free_matrix(const Grid& gd, const Medium& md) {
 
     float sign = 1.0f;
     bool store_A = false;
-
-    if (md.kind == MediumKind::ElasticVti) {
-      float c11 = md.c11[iptr], c13 = md.c13[iptr];
-      float c33 = md.c33[iptr], c55 = md.c55[iptr];
-      A[0][0] = (c11 * e21) * e21 + (c55 * e22) * e22;
-      A[1][0] = (c55 * e22) * e21 + (c13 * e21) * e22;
-      A[0][1] = (c13 * e22) * e21 + (c55 * e21) * e22;
-      A[1][1] = (c55 * e21) * e21 + (c33 * e22) * e22;
-      invert2x2(A);
-      B[0][0] = (c11 * e11) * e21 + (c55 * e12) * e22;
-      B[1][0] = (c55 * e12) * e21 + (c13 * e11) * e22;
-      B[0][1] = (c13 * e12) * e21 + (c55 * e11) * e22;
-      B[1][1] = (c55 * e11) * e21 + (c33 * e12) * e22;
-      matmul2x2(A, B, AB);
-      sign = -1.0f;
-    } else if (md.kind == MediumKind::ElasticAniso) {
-      float c11 = md.c11[iptr], c13 = md.c13[iptr], c15 = md.c15[iptr];
-      float c33 = md.c33[iptr], c35 = md.c35[iptr], c55 = md.c55[iptr];
-      A[0][0] = (c11 * e21 + c15 * e22) * e21 + (c15 * e21 + c55 * e22) * e22;
-      A[1][0] = (c15 * e21 + c55 * e22) * e21 + (c13 * e21 + c35 * e22) * e22;
-      A[0][1] = (c15 * e21 + c13 * e22) * e21 + (c55 * e21 + c35 * e22) * e22;
-      A[1][1] = (c55 * e21 + c35 * e22) * e21 + (c35 * e21 + c33 * e22) * e22;
-      invert2x2(A);
-      B[0][0] = (c11 * e11 + c15 * e12) * e21 + (c15 * e11 + c55 * e12) * e22;
-      B[1][0] = (c15 * e11 + c55 * e12) * e21 + (c13 * e11 + c35 * e12) * e22;
-      B[0][1] = (c15 * e11 + c13 * e12) * e21 + (c55 * e11 + c35 * e12) * e22;
-      B[1][1] = (c55 * e11 + c35 * e12) * e21 + (c35 * e11 + c33 * e12) * e22;
-      matmul2x2(A, B, AB);
-      sign = -1.0f;
-    } else {
-      float lam = md.lambda[iptr];
-      float miu = md.mu[iptr];
-      float lam2mu = lam + 2.0f * miu;
-
-      A[0][0] = lam2mu * e21 * e21 + miu * e22 * e22;
-      A[0][1] = lam * e21 * e22 + miu * e22 * e21;
-      A[1][0] = lam * e22 * e21 + miu * e21 * e22;
-      A[1][1] = lam2mu * e22 * e22 + miu * e21 * e21;
-
-      invert2x2(A);
-
-      B[0][0] = -lam2mu * e21 * e11 - miu * e22 * e12;
-      B[0][1] = -lam * e21 * e12 - miu * e22 * e11;
-      B[1][0] = -lam * e22 * e11 - miu * e21 * e12;
-      B[1][1] = -lam2mu * e22 * e12 - miu * e21 * e11;
-
-      matmul2x2(A, B, AB);
-      if (md.kind == MediumKind::ViscoelasticIso &&
-          md.visco_kind == ViscoKind::GMB) {
-        store_A = true;
+    detail::visit_medium_policy(md.kind, [&](auto policy) {
+      using Policy = decltype(policy);
+      if constexpr (!Policy::kIsAcoustic) {
+        Policy::free_surface_matrix(md, iptr, e11, e12, e21, e22, A, B,
+                                    sign, store_A);
+        invert2x2(A);
+        matmul2x2(A, B, AB);
       }
-    }
+    });
 
     size_t ij = static_cast<size_t>(i) * 4;
     for (int irow = 0; irow < 2; irow++) {

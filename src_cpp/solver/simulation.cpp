@@ -1,4 +1,5 @@
 #include "run_context.hpp"
+#include "media_policy.hpp"
 
 #include <cstdio>
 #include <stdexcept>
@@ -12,37 +13,14 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
                          const SimulationParams& params,
                          const FdScheme& fd) {
   SimResult res;
-  const bool is_acoustic = (md.kind == MediumKind::AcousticIso);
-  int ncmp = 5;
-  if (is_acoustic) {
-    ncmp = 3;
-  } else if (md.kind == MediumKind::ViscoelasticIso &&
-             md.visco_kind == ViscoKind::GMB) {
-    ncmp = 5 + 3 * md.nmaxwell;
-  }
+  const bool is_acoustic = detail::medium_is_acoustic(md);
+  int ncmp = detail::medium_ncmp(md);
   res.ncmp = ncmp;
   res.medium_type = static_cast<int>(md.kind);
   res.visco_type = static_cast<int>(md.visco_kind);
   res.nt_total = params.nt_total;
   res.cmp_names.clear();
-  res.cmp_names.push_back("Vx");
-  res.cmp_names.push_back("Vz");
-  if (is_acoustic) {
-    res.cmp_names.push_back("P");
-  } else {
-    res.cmp_names.push_back("Txx");
-    res.cmp_names.push_back("Tzz");
-    res.cmp_names.push_back("Txz");
-    if (md.kind == MediumKind::ViscoelasticIso &&
-        md.visco_kind == ViscoKind::GMB) {
-      for (int n = 0; n < md.nmaxwell; n++) {
-        std::string suf = std::to_string(n + 1);
-        res.cmp_names.push_back("Jxx" + suf);
-        res.cmp_names.push_back("Jzz" + suf);
-        res.cmp_names.push_back("Jxz" + suf);
-      }
-    }
-  }
+  detail::medium_component_names(md, res.cmp_names);
 
   const float dt = params.dt;
   const int nt_total = params.nt_total;
@@ -105,14 +83,8 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
       one.indx1d[2] = ix + (iz + 1) * static_cast<int>(gd.siz_iz);
       one.indx1d[3] = ix + 1 + (iz + 1) * static_cast<int>(gd.siz_iz);
       one.seismo.assign(static_cast<size_t>(ncmp) * max_nt, 0.0f);
-      if (md.kind == MediumKind::ElasticIso ||
-          md.kind == MediumKind::ViscoelasticIso) {
-        one.lam0 = md.lambda[one.indx1d[0]];
-        one.mu0 = md.mu[one.indx1d[0]];
-      } else {
-        one.lam0 = 0.0f;
-        one.mu0 = 0.0f;
-      }
+      detail::medium_receiver_stiffness(md, one.indx1d[0], one.lam0,
+                                        one.mu0);
       res.receivers.push_back(std::move(one));
     } else {
       std::printf("#########         ########\n");
@@ -167,10 +139,9 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
   for (size_t n = 0; n < params.snapshots.size(); n++) {
     const SnapshotInput& si = params.snapshots[n];
     if (si.save_strain == 1 &&
-        (md.kind == MediumKind::ElasticVti ||
-         md.kind == MediumKind::ElasticAniso)) {
+        !detail::medium_snapshot_strain_supported(md)) {
       throw std::runtime_error(
-          "snapshot save_strain is not supported for VTI/anisotropic media");
+          "snapshot save_strain is not supported for this medium");
     }
     int gk1 = -1, ngk = 0, k_in_nc = 0;
     for (int n3 = 0; n3 < si.count_k; n3++) {

@@ -1,0 +1,114 @@
+{
+  "number_of_total_grid_points_x": 61,
+  "number_of_total_grid_points_z": 41,
+  "size_of_time_step": 0.002,
+  "number_of_time_steps": 100,
+  "#time_window_length": 0.2,
+  "check_stability": 1,
+  "boundary_x_left": {
+    "cfspml": {
+      "number_of_layers": 10,
+      "alpha_max": 3.14,
+      "beta_max": 2.0,
+      "ref_vel": 5000.0
+    }
+  },
+  "boundary_x_right": {
+    "cfspml": {
+      "number_of_layers": 10,
+      "alpha_max": 3.14,
+      "beta_max": 2.0,
+      "ref_vel": 5000.0
+    }
+  },
+  "boundary_z_bottom": {
+    "cfspml": {
+      "number_of_layers": 10,
+      "alpha_max": 3.14,
+      "beta_max": 2.0,
+      "ref_vel": 5000.0
+    }
+  },
+  "boundary_z_top": {
+    "free": "timg"
+  },
+  "grid_generation_method": {
+    "cartesian": {
+      "origin": [
+        0.0,
+        -400.0
+      ],
+      "inteval": [
+        10.0,
+        10.0
+      ]
+    }
+  },
+  "is_export_grid": 1,
+  "grid_export_dir": "example/elastic_iso_cfspml_code_analytic/output",
+  "metric_calculation_method": {
+    "calculate": 1
+  },
+  "is_export_metric": 1,
+  "medium": {
+    "type": "elastic_iso",
+    "input_way": "code"
+  },
+  "is_export_media": 1,
+  "media_export_dir": "example/elastic_iso_cfspml_code_analytic/output",
+  "in_source_file": "example/elastic_iso_cfspml_code_analytic/inputs/source.src",
+  "is_export_source": 0,
+  "source_export_dir": "example/elastic_iso_cfspml_code_analytic/output",
+  "output_dir": "example/elastic_iso_cfspml_code_analytic/output",
+  "in_station_file": "example/elastic_iso_cfspml_code_analytic/inputs/station.list",
+  "receiver_line": [
+    {
+      "name": "line_x_1",
+      "grid_index_start": [
+        10,
+        30
+      ],
+      "grid_index_incre": [
+        10,
+        0
+      ],
+      "grid_index_count": 5
+    },
+    {
+      "name": "line_z_1",
+      "grid_index_start": [
+        30,
+        35
+      ],
+      "grid_index_incre": [
+        0,
+        -5
+      ],
+      "grid_index_count": 5
+    }
+  ],
+  "snapshot": [
+    {
+      "name": "volume",
+      "grid_index_start": [
+        0,
+        0
+      ],
+      "grid_index_count": [
+        61,
+        41
+      ],
+      "grid_index_incre": [
+        1,
+        1
+      ],
+      "time_index_start": 0,
+      "time_index_incre": 25,
+      "save_velocity": 1,
+      "save_stress": 1,
+      "save_strain": 0
+    }
+  ],
+  "check_nan_every_nummber_of_steps": 0,
+  "output_all": 0
+}
