@@ -10,6 +10,22 @@ from cgfd2d import grid as grid_mod
 from cgfd2d.io import media as media_io
 
 
+def build_medium(gd, **overrides):
+    params = {
+        "kind": 2,
+        "visco_kind": 0,
+        "nmaxwell": 0,
+        "Qs_freq": 0.0,
+        "refer_freq": 0.0,
+        "min_freq": 0.0,
+        "max_freq": 0.0,
+        "input": "code",
+        "equivalent_method": "loc",
+    }
+    params.update(overrides)
+    return _core.build_medium(gd.cpp, params)
+
+
 class TestGridMedium(unittest.TestCase):
     def test_cartesian_grid_and_metric(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
@@ -58,11 +74,11 @@ class TestGridMedium(unittest.TestCase):
     def test_code_medium_and_dtmax(self):
         gd = grid_mod.generate_cartesian(51, 31, 10.0, 10.0, 0.0, -300.0)
         grid_mod.calc_metric(gd)
-        md = _core.Medium(gd.cpp)
-        md.set_code_el_iso()
-        rho = md.export_rho()
-        lam = md.export_lambda()
-        mu = md.export_mu()
+        md = build_medium(gd)
+        exported = md.export()
+        rho = exported["rho"]
+        lam = exported["lambda"]
+        mu = exported["mu"]
         np.testing.assert_array_equal(rho, np.full_like(rho, 1500.0))
         np.testing.assert_array_equal(mu, np.full_like(mu, 6.0e9))
         np.testing.assert_allclose(lam, 1.5e9, rtol=1e-6)
@@ -84,14 +100,11 @@ class TestGridMedium(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(content)
             lm = media_io.parse_layer_file(path)
-            md = _core.Medium(gd.cpp)
-            md.set_layer_el_iso(gd.cpp, lm)
-        md_code = _core.Medium(gd.cpp)
-        md_code.set_code_el_iso()
-        np.testing.assert_array_equal(md.export_rho(), md_code.export_rho())
-        np.testing.assert_array_equal(md.export_lambda(),
-                                      md_code.export_lambda())
-        np.testing.assert_array_equal(md.export_mu(), md_code.export_mu())
+            md = build_medium(gd, input="layer", layer=lm)
+        md_code = build_medium(gd)
+        e1, e2 = md.export(), md_code.export()
+        for name in ("rho", "lambda", "mu"):
+            np.testing.assert_array_equal(e1[name], e2[name])
 
     def test_grid_medium_uniform_matches_code(self):
         lines = ["elastic_isotropic", "1", "1", "101 -30 10"]
@@ -105,63 +118,58 @@ class TestGridMedium(unittest.TestCase):
                 f.write(content)
             gm = media_io.parse_grid_file(path, float(gd.xmin),
                                           float(gd.xmax))
-            md = _core.Medium(gd.cpp)
-            md.set_grid_el_iso(gd.cpp, gm)
-        md_code = _core.Medium(gd.cpp)
-        md_code.set_code_el_iso()
-        np.testing.assert_array_equal(md.export_rho(), md_code.export_rho())
-        np.testing.assert_array_equal(md.export_lambda(),
-                                      md_code.export_lambda())
-        np.testing.assert_array_equal(md.export_mu(), md_code.export_mu())
+            md = build_medium(gd, input="grid", grid_model=gm)
+        md_code = build_medium(gd)
+        e1, e2 = md.export(), md_code.export()
+        for name in ("rho", "lambda", "mu"):
+            np.testing.assert_array_equal(e1[name], e2[name])
 
-    def test_prepare_for_time_stepping_is_idempotent(self):
+    def test_export_contains_slowness(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
-        md = _core.Medium(gd.cpp)
-        md.set_code_el_iso()
-        rho = md.export_rho()
-        md.prepare_for_time_stepping()
-        slow1 = md.export_slowness()
-        np.testing.assert_allclose(slow1, np.float32(1.0) / rho, rtol=1e-7)
-        md.prepare_for_time_stepping()
-        np.testing.assert_array_equal(md.export_rho(), rho)
-        np.testing.assert_array_equal(md.export_slowness(), slow1)
+        md = build_medium(gd)
+        exported = md.export()
+        rho = exported["rho"]
+        np.testing.assert_allclose(
+            exported["slowness"], np.float32(1.0) / rho, rtol=1e-7
+        )
 
     def test_imported_medium(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
         rho = np.full((7, 11), 1800.0, dtype=np.float32)
         lam = np.full((7, 11), 2.0e9, dtype=np.float32)
         mu = np.full((7, 11), 7.0e9, dtype=np.float32)
-        md = _core.Medium(gd.cpp)
-        md.import_el_iso(gd.cpp, rho, lam, mu)
-        np.testing.assert_array_equal(md.export_rho(), rho)
-        np.testing.assert_array_equal(md.export_lambda(), lam)
-        np.testing.assert_array_equal(md.export_mu(), mu)
+        md = build_medium(
+            gd, input="import",
+            components={"rho": rho, "lambda": lam, "mu": mu},
+        )
+        exported = md.export()
+        np.testing.assert_array_equal(exported["rho"], rho)
+        np.testing.assert_array_equal(exported["lambda"], lam)
+        np.testing.assert_array_equal(exported["mu"], mu)
 
     def test_medium_kind_components(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
         # kind: 1 acoustic, 2 elastic iso, 3 vti, 4 aniso, 5 visco
-        md_ac = _core.Medium(gd.cpp, 1, 0, 0)
-        md_ac.set_code()
-        self.assertEqual(list(md_ac.component_names()), ["rho", "kappa"])
-        self.assertEqual(md_ac.export_component("kappa").shape, (7, 11))
-        md_vti = _core.Medium(gd.cpp, 3, 0, 0)
-        md_vti.set_code()
-        self.assertEqual(
-            list(md_vti.component_names()),
-            ["rho", "c11", "c13", "c33", "c55"],
+        md_ac = build_medium(gd, kind=1)
+        ac = md_ac.export()
+        self.assertEqual(list(ac.keys()), ["rho", "slowness", "kappa"])
+        self.assertEqual(ac["kappa"].shape, (7, 11))
+        md_vti = build_medium(gd, kind=3)
+        vti = md_vti.export()
+        for name in ("rho", "c11", "c13", "c33", "c55"):
+            self.assertIn(name, vti)
+        md_ani = build_medium(gd, kind=4)
+        ani = md_ani.export()
+        self.assertTrue(bool((ani["c15"] == 0.0).all()))
+        md_gmb = build_medium(
+            gd, kind=5, visco_kind=2, nmaxwell=2,
+            refer_freq=5.0, min_freq=1.0, max_freq=15.0,
         )
-        md_ani = _core.Medium(gd.cpp, 4, 0, 0)
-        md_ani.set_code()
-        self.assertTrue(bool((md_ani.export_component("c15") == 0.0).all()))
-        md_gmb = _core.Medium(gd.cpp, 5, 2, 2)
-        md_gmb.set_code()
-        self.assertEqual(
-            list(md_gmb.component_names()),
-            ["rho", "lambda", "mu", "Qp", "Qs",
-             "Ylam1", "Ymu1", "Ylam2", "Ymu2"],
-        )
-        md_gmb.cal_gmb_coeffs(5.0, 1.0, 15.0)
-        ylam1 = md_gmb.export_component("Ylam1")
+        gmb = md_gmb.export()
+        for name in ("rho", "lambda", "mu", "Qp", "Qs",
+                     "Ylam1", "Ymu1", "Ylam2", "Ymu2"):
+            self.assertIn(name, gmb)
+        ylam1 = gmb["Ylam1"]
         self.assertEqual(ylam1.shape, (7, 11))
         self.assertTrue(bool(torch.isfinite(ylam1).all()))
 

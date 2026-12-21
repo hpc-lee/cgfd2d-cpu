@@ -63,92 +63,21 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("zmax", &Grid::zmax);
 
   py::class_<Medium>(m, "Medium")
-      .def(py::init([](const Grid& g, int kind, int visco_kind, int nmaxwell) {
-             return Medium(g, static_cast<MediumKind>(kind),
-                           static_cast<ViscoKind>(visco_kind), nmaxwell);
-           }),
-           py::arg("grid"), py::arg("kind") = 2, py::arg("visco_kind") = 0,
-           py::arg("nmaxwell") = 0)
-      .def("set_code", &Medium::set_code)
-      .def("set_code_el_iso", &Medium::set_code_el_iso)
-      .def("set_visco_Qs_freq", &Medium::set_visco_Qs_freq)
-      .def("cal_gmb_coeffs",
-           [](Medium& md, float fr, float fmin, float fmax) {
-             md.cal_gmb_coeffs(fr, fmin, fmax);
-           })
-      .def("component_names", &Medium::component_names)
-      .def("export_component",
-           [](const Medium& md, const std::string& name) {
-             int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_tensor(md.export_component(name), {nk, ni});
-           })
-      .def("set_component_physical",
-           [](Medium& md, const Grid& g, const std::string& name,
-              const py::object& arr_obj) {
-             TensorView arr(arr_obj, name.c_str());
-             check_2d_tensor(arr, g.nk, g.ni, name.c_str());
-             md.set_component_physical(g, name, arr.data());
-           })
-      .def("import_el_iso",
-           [](Medium& md, const Grid& g, const py::object& rho_obj,
-              const py::object& lam_obj, const py::object& mu_obj) {
-             TensorView rho(rho_obj, "rho");
-             TensorView lam(lam_obj, "lambda");
-             TensorView mu(mu_obj, "mu");
-             check_2d_tensor(rho, g.nk, g.ni, "rho");
-             check_2d_tensor(lam, g.nk, g.ni, "lambda");
-             check_2d_tensor(mu, g.nk, g.ni, "mu");
-             md.import_el_iso(g, rho.data(), lam.data(), mu.data());
-           })
-      .def("set_layer",
-           [](Medium& md, const Grid& g, const py::dict& d,
-              const std::string& method) {
-             LayerModel lm = parse_layer_model(d);
-             md.set_layer(g, lm, method);
-           },
-           py::arg("grid"), py::arg("layer"), py::arg("method") = "loc")
-      .def("set_grid",
-           [](Medium& md, const Grid& g, const py::dict& d,
-              const std::string& method) {
-             GridModel gm = parse_grid_model(d);
-             md.set_grid(g, gm, method);
-           },
-           py::arg("grid"), py::arg("grid_model"), py::arg("method") = "loc")
-      .def("set_layer_el_iso",
-           [](Medium& md, const Grid& g, const py::dict& d) {
-             LayerModel lm = parse_layer_model(d);
-             md.set_layer_el_iso(g, lm);
-           })
-      .def("set_grid_el_iso",
-           [](Medium& md, const Grid& g, const py::dict& d) {
-             GridModel gm = parse_grid_model(d);
-             md.set_grid_el_iso(g, gm);
-           })
-      .def("export_rho",
+      .def("export",
            [](const Medium& md) {
              int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_tensor(md.export_rho(), {nk, ni});
+             py::dict out;
+             out["rho"] = vec_to_tensor(
+                 md.export_rho(), {nk, ni});
+             out["slowness"] = vec_to_tensor(
+                 md.export_slowness(), {nk, ni});
+             for (const std::string& name : md.component_names()) {
+               if (name == "rho") continue;
+               out[py::str(name)] = vec_to_tensor(
+                   md.export_component(name), {nk, ni});
+             }
+             return out;
            })
-      .def("export_slowness",
-           [](const Medium& md) {
-             int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_tensor(md.export_slowness(), {nk, ni});
-           })
-      .def("export_lambda",
-           [](const Medium& md) {
-             int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_tensor(md.export_lambda(), {nk, ni});
-           })
-      .def("export_mu",
-           [](const Medium& md) {
-             int ni = md.nx - 6, nk = md.nz - 6;
-             return vec_to_tensor(md.export_mu(), {nk, ni});
-           })
-      .def("prepare_for_time_stepping",
-           &Medium::prepare_for_time_stepping)
-      .def_readonly("kind", &Medium::kind)
-      .def_readonly("visco_kind", &Medium::visco_kind)
-      .def_readonly("nmaxwell", &Medium::nmaxwell)
       .def("estimate_dtmax",
            [](const Medium& md, const Grid& g, float cfl) {
              DtEstimate est = md.estimate_dtmax(g, cfl);
@@ -161,6 +90,9 @@ PYBIND11_MODULE(_core, m) {
              return d;
            },
            py::arg("grid"), py::arg("cfl") = 1.3f);
+
+  m.def("build_medium", &build_medium_py, py::arg("grid"),
+        py::arg("params"));
 
   py::class_<Source>(m, "Source")
       .def_readonly("total_number", &Source::total_number)

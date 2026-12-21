@@ -27,6 +27,7 @@ void check_2d_array(const pybind11::handle& arr, int rows, int cols, const char*
 LayerModel parse_layer_model(const py::dict& d);
 GridModel parse_grid_model(const py::dict& d);
 Source build_source_py(const py::dict& data);
+Medium build_medium_py(const Grid& gd, const py::dict& params);
 FdScheme parse_fd_scheme(const py::handle& obj);
 SimulationParams parse_params(const py::dict& d);
 py::dict simulation_metadata_to_dict(const Simulation& sim);

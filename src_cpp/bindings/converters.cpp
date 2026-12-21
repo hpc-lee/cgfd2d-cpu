@@ -63,6 +63,51 @@ GridModel parse_grid_model(const py::dict& d) {
   return gm;
 }
 
+Medium build_medium_py(const Grid& gd, const py::dict& d) {
+  const int kind = d["kind"].cast<int>();
+  const int visco_kind = d["visco_kind"].cast<int>();
+  const int nmaxwell = d["nmaxwell"].cast<int>();
+  Medium md(gd, static_cast<MediumKind>(kind),
+            static_cast<ViscoKind>(visco_kind), nmaxwell);
+  if (kind == 5) {
+    md.set_visco_Qs_freq(d["Qs_freq"].cast<float>());
+  }
+  const std::string input = d["input"].cast<std::string>();
+  if (input == "code") {
+    md.set_code();
+  } else if (input == "import") {
+    const py::dict comps = d["components"].cast<py::dict>();
+    for (const std::string& name : md.component_names()) {
+      if (!comps.contains(py::str(name))) {
+        throw std::runtime_error("missing imported medium component: " +
+                                 name);
+      }
+      TensorView view(comps[py::str(name)], name.c_str());
+      if (view.ndim() != 2 || view.shape(0) != gd.nk ||
+          view.shape(1) != gd.ni) {
+        throw std::runtime_error(
+            "imported medium component shape mismatch: " + name);
+      }
+      md.set_component_physical(gd, name, view.data());
+    }
+  } else if (input == "layer") {
+    LayerModel lm = parse_layer_model(d["layer"].cast<py::dict>());
+    md.set_layer(gd, lm, d["equivalent_method"].cast<std::string>());
+  } else if (input == "grid") {
+    GridModel gm = parse_grid_model(d["grid_model"].cast<py::dict>());
+    md.set_grid(gd, gm, d["equivalent_method"].cast<std::string>());
+  } else {
+    throw std::runtime_error("Unsupported medium input: " + input);
+  }
+  if (kind == 5 && visco_kind == 2) {
+    md.cal_gmb_coeffs(d["refer_freq"].cast<float>(),
+                      d["min_freq"].cast<float>(),
+                      d["max_freq"].cast<float>());
+  }
+  md.prepare_for_time_stepping();
+  return md;
+}
+
 Source build_source_py(const py::dict& d) {
   Source s;
   s.total_number = d["total_number"].cast<int>();

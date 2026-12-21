@@ -96,6 +96,28 @@ def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
         log_info("do not export metric", verbose)
 
 
+def medium_component_names(kind: int, visco_kind: int,
+                           nmaxwell: int):
+    if kind == 1:
+        return ["rho", "kappa"]
+    if kind == 2:
+        return ["rho", "lambda", "mu"]
+    if kind == 3:
+        return ["rho", "c11", "c13", "c33", "c55"]
+    if kind == 4:
+        return ["rho", "c11", "c13", "c15", "c33", "c35", "c55"]
+    if kind == 5:
+        names = ["rho", "lambda", "mu"]
+        if visco_kind == 2:
+            names += ["Qp", "Qs"]
+            for n in range(nmaxwell):
+                names += [f"Ylam{n + 1}", f"Ymu{n + 1}"]
+        else:
+            names.append("Qs")
+        return names
+    raise ValueError(f"Unsupported medium kind: {kind}")
+
+
 def prepare_medium(cfg: SimulationConfig, gd: grid_mod.Grid,
                    verbose: int = 1) -> _core.Medium:
     ni, nk = cfg.grid.shape
@@ -105,9 +127,6 @@ def prepare_medium(cfg: SimulationConfig, gd: grid_mod.Grid,
     medium_kind = int(med_cfg.kind)
     visco_kind = int(visco_cfg.kind) if visco_cfg is not None else 0
     nmaxwell = int(visco_cfg.number_of_maxwell) if visco_cfg is not None else 0
-    md = _core.Medium(gd.cpp, medium_kind, visco_kind, nmaxwell)
-    if medium_kind == 5:
-        md.set_visco_Qs_freq(float(visco_cfg.Qs_freq))
     way = med_cfg.input
     log_detail(
         f"medium: type={med_cfg.type}, kind={medium_kind}, input={way}, "
@@ -121,47 +140,48 @@ def prepare_medium(cfg: SimulationConfig, gd: grid_mod.Grid,
             f"nmaxwell={int(visco_cfg.number_of_maxwell)}",
             verbose,
         )
+    params = {
+        "kind": medium_kind,
+        "visco_kind": visco_kind,
+        "nmaxwell": nmaxwell,
+        "Qs_freq": float(visco_cfg.Qs_freq) if visco_cfg is not None else 0.0,
+        "refer_freq": (
+            float(visco_cfg.reference_frequency)
+            if visco_cfg is not None else 0.0
+        ),
+        "min_freq": (
+            float(visco_cfg.min_frequency) if visco_cfg is not None else 0.0
+        ),
+        "max_freq": (
+            float(visco_cfg.max_frequency) if visco_cfg is not None else 0.0
+        ),
+        "input": way,
+        "equivalent_method": med_cfg.equivalent_method,
+    }
+    names = medium_component_names(medium_kind, visco_kind, nmaxwell)
     if way == "code":
         log_info("generate simple medium in code ...", verbose)
-        md.set_code()
     elif way == "import":
         log_info("import discrete medium file ...", verbose)
-        names = list(md.component_names())
-        comps = io_netcdf.read_media_components(med_cfg.directory, names)
-        for name in names:
-            arr = comps[name]
-            if arr.shape != (nk, ni):
-                raise ValueError(
-                    f"Imported media component {name} shape {arr.shape} does "
-                    f"not match ({nk},{ni})"
-                )
-            md.set_component_physical(gd.cpp, name, arr)
+        params["components"] = io_netcdf.read_media_components(
+            med_cfg.directory, names
+        )
     elif way == "layer":
         log_info("read and discretize layer medium file ...", verbose)
-        lm = media_io.parse_layer_file(med_cfg.layer_file)
-        md.set_layer(gd.cpp, lm, med_cfg.equivalent_method)
+        params["layer"] = media_io.parse_layer_file(med_cfg.layer_file)
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
-        gm = media_io.parse_grid_file(
+        params["grid_model"] = media_io.parse_grid_file(
             med_cfg.grid_file, float(gd.xmin), float(gd.xmax)
         )
-        md.set_grid(gd.cpp, gm, med_cfg.equivalent_method)
     else:
         raise ValueError(f"Unsupported medium input: {way}")
 
-    if medium_kind == 5 and visco_kind == 2:
-        md.cal_gmb_coeffs(
-            float(visco_cfg.reference_frequency),
-            float(visco_cfg.min_frequency),
-            float(visco_cfg.max_frequency),
-        )
-
+    md = _core.build_medium(gd.cpp, params)
     if cfg.output.export_medium:
         log_info("export discrete medium to file ...", verbose)
-        components = {
-            name: md.export_component(name)
-            for name in md.component_names()
-        }
+        all_components = md.export()
+        components = {name: all_components[name] for name in names}
         log_diagnostic(
             f"medium components: {', '.join(components)} -> "
             f"{cfg.output.medium_directory}",
