@@ -111,13 +111,10 @@ PYBIND11_MODULE(_core, m) {
   py::class_<Medium>(m, "Medium")
       .def("export",
            [](const Medium& md) {
-             int ni = md.nx - 6, nk = md.nz - 6;
              py::dict out;
-             out["rho"] = vec_to_tensor(md.export_rho(), {nk, ni});
              for (const std::string& name : md.component_names()) {
-               if (name == "rho") continue;
                out[py::str(name)] = vec_to_tensor(
-                   md.export_component(name), {nk, ni});
+                   md.export_component(name), {md.nk, md.ni});
              }
              return out;
            })
