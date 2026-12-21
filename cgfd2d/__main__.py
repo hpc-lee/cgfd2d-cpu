@@ -5,8 +5,6 @@ from __future__ import annotations
 import argparse
 import sys
 
-from ._runtime import configure_single_thread
-
 
 def _summary(cfg) -> str:
     dt = (
@@ -26,7 +24,6 @@ def _summary(cfg) -> str:
 
 
 def main(argv=None) -> int:
-    configure_single_thread()
     from .config import load_config
     from .solver import run_config
 
