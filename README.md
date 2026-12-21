@@ -151,7 +151,7 @@ headers follow `delta = dt`, `b = 0`, `e = delta*(npts - 1)`.
 - `gather_coord`, `gather_media`, `gather_metric`, `gather_snap`
 - `draw_grid_coord`, `draw_media`, `draw_metric`, `draw_snap`
 - `draw_seismo_recv`, `draw_seismo_line`
-- `cgfd2d.sac.read_sac` for reading station/line SAC files
+- `cgfd2d.io.sac.read_sac` for reading station/line SAC files
 
 Example:
 

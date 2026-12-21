@@ -10,7 +10,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from cgfd2d import config, sac, solver
+from cgfd2d import config, solver
+from cgfd2d.io import sac
 from cgfd2d.post import (
     draw_grid_coord,
     draw_media,

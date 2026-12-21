@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 import cgfd2d_cpu as cpu
-from cgfd2d import media_io
+from cgfd2d.io import media as media_io
 
 
 class TestGridMedium(unittest.TestCase):

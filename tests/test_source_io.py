@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from cgfd2d import source_io
+from cgfd2d.io import source as source_io
 
 
 class TestSourceIO(unittest.TestCase):

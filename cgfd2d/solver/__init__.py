@@ -7,10 +7,6 @@ from .setup import prepare_grid, prepare_medium
 from .strain import compute_strain_traces
 from .time import _keep_three_digits, _log, resolve_time
 
-# Compatibility aliases for private helpers.
-_resolve_time = resolve_time
-_compute_strain_traces = compute_strain_traces
-
 __all__ = [
     "run_config",
     "run_from_config_file",

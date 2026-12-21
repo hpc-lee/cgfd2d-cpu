@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from cgfd2d import sac
+from cgfd2d.io import sac
 
 
 class TestSac(unittest.TestCase):

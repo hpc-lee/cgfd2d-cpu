@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from cgfd2d import media_io
+from cgfd2d.io import media as media_io
 
 
 class TestMediaIO(unittest.TestCase):
