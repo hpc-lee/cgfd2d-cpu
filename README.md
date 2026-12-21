@@ -48,6 +48,12 @@ Build the extension in place from the repository root:
 python3 setup.py build_ext --inplace
 ```
 
+The default portable build uses `-std=c++17 -O3 -fno-math-errno -flto`.
+To enable host-specific SIMD instructions, build with
+`CGFD2D_NATIVE=1 python3 setup.py build_ext --inplace --force`; this adds
+`-march=native -ffp-contract=off` (contraction is disabled to preserve the
+FP32 reference results).
+
 ## Quick start: run and modify an example
 
 A complete runnable example is provided in

@@ -1,6 +1,13 @@
 from setuptools import Extension, find_packages, setup
 
+import os
+
 import pybind11
+
+compile_args = ["-std=c++17", "-O3", "-fno-math-errno", "-flto"]
+link_args = ["-flto"]
+if os.environ.get("CGFD2D_NATIVE") == "1":
+    compile_args.extend(["-march=native", "-ffp-contract=off"])
 
 ext_modules = [
     Extension(
@@ -29,7 +36,8 @@ ext_modules = [
             pybind11.get_include(),
         ],
         language="c++",
-        extra_compile_args=["-std=c++17", "-O3"],
+        extra_compile_args=compile_args,
+        extra_link_args=link_args,
     )
 ]
 
