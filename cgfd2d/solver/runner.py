@@ -65,7 +65,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         "dt": float(dt),
         "nt_total": int(nt_total),
         "t0": float(t0),
-        "boundary": cfg.boundary.to_dict(),
+        "boundary": cfg.boundaries.to_dict(),
         "stations": stations,
         "lines": [line.to_dict() for line in cfg.receiver_lines],
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
@@ -107,7 +107,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         verbose,
     )
     log_diagnostic(
-        f"output directory: {cfg.output_dir}, "
+        f"output directory: {cfg.output.directory}, "
         f"medium_type={result.get('medium_type')}, "
         f"visco_type={result.get('visco_type')}, "
         f"active_snapshots={result.get('active_snapshots')}",

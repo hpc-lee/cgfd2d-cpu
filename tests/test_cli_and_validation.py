@@ -50,38 +50,44 @@ def _write_station(path, x, z, depth=False):
 def _base_raw(td, source_path, station_path, output_dir,
               ni=31, nk=21, steps=4, boundary=None):
     if boundary is None:
-        pml = {"cfspml": {
+        pml = {
+            "type": "cfspml",
             "number_of_layers": 4,
             "alpha_max": 3.14,
             "beta_max": 2.0,
             "ref_vel": 3000.0,
-        }}
+        }
         boundary = {
-            "boundary_x_left": pml,
-            "boundary_x_right": pml,
-            "boundary_z_bottom": pml,
-            "boundary_z_top": {"free": "timg"},
+            "x_left": pml,
+            "x_right": pml,
+            "z_bottom": pml,
+            "z_top": {"type": "free"},
         }
     return {
-        "number_of_total_grid_points_x": ni,
-        "number_of_total_grid_points_z": nk,
-        "size_of_time_step": 0.001,
-        "number_of_time_steps": steps,
-        "check_stability": 0,
-        **boundary,
-        "grid_generation_method": {
-            "cartesian": {"origin": [0.0, -200.0], "inteval": [10.0, 10.0]}
+        "grid": {
+            "shape": [ni, nk],
+            "type": "cartesian",
+            "origin": [0.0, -200.0],
+            "spacing": [10.0, 10.0],
         },
-        "is_export_grid": 0,
-        "is_export_metric": 0,
-        "is_export_media": 0,
-        "metric_calculation_method": {"calculate": 1},
-        "medium": {"type": "elastic_iso", "input_way": "code"},
-        "in_source_file": source_path,
-        "in_station_file": station_path,
-        "output_dir": output_dir,
-        "receiver_line": [],
-        "snapshot": [],
+        "metric": {"type": "calculate"},
+        "time": {
+            "dt": 0.001,
+            "steps": steps,
+            "check_stability": False,
+        },
+        "boundaries": boundary,
+        "medium": {"type": "elastic_iso", "input": "code"},
+        "source": {"file": source_path},
+        "stations": {"file": station_path},
+        "receiver_lines": [],
+        "snapshots": [],
+        "output": {
+            "directory": output_dir,
+            "export_grid": False,
+            "export_metric": False,
+            "export_medium": False,
+        },
     }
 
 
@@ -97,62 +103,62 @@ class TestConfigValidation(unittest.TestCase):
     def test_invalid_values(self):
         with tempfile.TemporaryDirectory() as td:
             raw = self._valid_raw(td)
-            raw["number_of_total_grid_points_x"] = 0
+            raw["grid"]["shape"] = [0, 21]
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
             raw = self._valid_raw(td)
-            raw["boundary_x_left"] = {
-                "cfspml": {"number_of_layers": 0, "alpha_max": 3.14,
-                           "beta_max": 2.0, "ref_vel": 3000.0}
+            raw["boundaries"]["x_left"] = {
+                "type": "cfspml", "number_of_layers": 0,
+                "alpha_max": 3.14, "beta_max": 2.0, "ref_vel": 3000.0,
             }
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
             raw = self._valid_raw(td)
-            raw["snapshot"] = [{
-                "name": "snap", "grid_index_start": [0, 0],
-                "grid_index_count": [10, 10], "time_index_incre": 0,
-                "save_velocity": 1,
+            raw["snapshots"] = [{
+                "name": "snap", "start": [0, 0], "count": [10, 10],
+                "increment": [1, 1], "time_increment": 0,
+                "save_velocity": True,
             }]
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
             raw = self._valid_raw(td)
-            raw["time_start"] = -1.0
+            raw["time"]["start"] = -1.0
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
     def test_missing_required_values(self):
         with tempfile.TemporaryDirectory() as td:
             raw = self._valid_raw(td)
-            del raw["in_source_file"]
+            del raw["source"]
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
             raw = self._valid_raw(td)
-            del raw["output_dir"]
+            del raw["output"]
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
             raw = self._valid_raw(td)
-            raw["medium"] = {"type": "nope", "input_way": "code"}
+            raw["medium"] = {"type": "nope", "input": "code"}
             with self.assertRaises(ValueError):
                 config.parse_config(raw)
 
     def test_unknown_key_warning_lists_valid_keys(self):
         with tempfile.TemporaryDirectory() as td:
             raw = self._valid_raw(td)
-            raw["siz_of_timestep"] = 0.002
-            raw["medium"]["imput_way"] = "code"
+            raw["grid"]["interval"] = [10.0, 10.0]
+            raw["medium"]["imput"] = "code"
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
                 cfg = config.parse_config(raw)
             messages = [str(item.message) for item in caught]
-            self.assertTrue(any("siz_of_timestep" in m for m in messages))
+            self.assertTrue(any("interval" in m for m in messages))
             self.assertTrue(any("valid keys:" in m for m in messages))
-            self.assertTrue(any("medium.imput_way" in m for m in messages))
-            self.assertEqual(cfg.ni, raw["number_of_total_grid_points_x"])
+            self.assertTrue(any("medium.imput" in m for m in messages))
+            self.assertEqual(cfg.grid.shape, tuple(raw["grid"]["shape"]))
 
 
 class TestSnapshotMemoryEstimate(unittest.TestCase):
@@ -165,11 +171,12 @@ class TestSnapshotMemoryEstimate(unittest.TestCase):
             raw = _base_raw(td, source_path, station_path,
                             os.path.join(td, "out"), ni=801, nk=401,
                             steps=1000)
-            raw["snapshot"] = [{
-                "name": "volume", "grid_index_start": [0, 0],
-                "grid_index_count": [801, 401], "grid_index_incre": [1, 1],
-                "time_index_start": 0, "time_index_incre": 1,
-                "save_velocity": 1, "save_stress": 1, "save_strain": 0,
+            raw["snapshots"] = [{
+                "name": "volume", "start": [0, 0],
+                "count": [801, 401], "increment": [1, 1],
+                "time_start": 0, "time_increment": 1,
+                "save_velocity": True, "save_stress": True,
+                "save_strain": False,
             }]
             cfg = config.parse_config(raw)
             estimate = estimate_snapshot_bytes(cfg, 1001)
@@ -237,9 +244,9 @@ class TestCLI(unittest.TestCase):
 class TestConvergenceAndBoundaries(unittest.TestCase):
     @staticmethod
     def _run_sim(td, tag, raw, source_path, station_path):
-        raw["in_source_file"] = source_path
-        raw["in_station_file"] = station_path
-        raw["output_dir"] = os.path.join(td, tag)
+        raw["source"] = {"file": source_path}
+        raw["stations"] = {"file": station_path}
+        raw["output"]["directory"] = os.path.join(td, tag)
         cfg = config.parse_config(raw)
         return solver.run_simulation(cfg)
 
@@ -261,10 +268,6 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
                 f.write(src_text)
             with open(sta, "w", encoding="utf-8") as f:
                 f.write(sta_text)
-            pml = {"cfspml": {
-                "number_of_layers": 4, "alpha_max": 3.14,
-                "beta_max": 2.0, "ref_vel": 3000.0,
-            }}
             cases = [
                 ("coarse", 21, 16, 10.0, 10.0, 4, 0.002, 20),
                 ("medium", 41, 31, 5.0, 5.0, 8, 0.001, 40),
@@ -272,31 +275,39 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
             ]
             traces = {}
             for tag, ni, nk, dx, dz, layers, dt, steps in cases:
-                lpm = {"cfspml": {
-                    "number_of_layers": layers, "alpha_max": 3.14,
-                    "beta_max": 2.0, "ref_vel": 3000.0,
-                }}
+                lpm = {
+                    "type": "cfspml",
+                    "number_of_layers": layers,
+                    "alpha_max": 3.14,
+                    "beta_max": 2.0,
+                    "ref_vel": 3000.0,
+                }
                 raw = {
-                    "number_of_total_grid_points_x": ni,
-                    "number_of_total_grid_points_z": nk,
-                    "size_of_time_step": dt,
-                    "number_of_time_steps": steps,
-                    "check_stability": 0,
-                    "boundary_x_left": lpm,
-                    "boundary_x_right": lpm,
-                    "boundary_z_bottom": lpm,
-                    "boundary_z_top": {"free": "timg"},
-                    "grid_generation_method": {
-                        "cartesian": {"origin": [0.0, -150.0],
-                                      "inteval": [dx, dz]}
+                    "grid": {
+                        "shape": [ni, nk],
+                        "type": "cartesian",
+                        "origin": [0.0, -150.0],
+                        "spacing": [dx, dz],
                     },
-                    "is_export_grid": 0,
-                    "is_export_metric": 0,
-                    "is_export_media": 0,
-                    "metric_calculation_method": {"calculate": 1},
-                    "medium": {"type": "elastic_iso", "input_way": "code"},
-                    "receiver_line": [],
-                    "snapshot": [],
+                    "metric": {"type": "calculate"},
+                    "time": {
+                        "dt": dt,
+                        "steps": steps,
+                        "check_stability": False,
+                    },
+                    "boundaries": {
+                        "x_left": lpm, "x_right": lpm, "z_bottom": lpm,
+                        "z_top": {"type": "free"},
+                    },
+                    "medium": {"type": "elastic_iso", "input": "code"},
+                    "receiver_lines": [],
+                    "snapshots": [],
+                    "output": {
+                        "directory": "",
+                        "export_grid": False,
+                        "export_metric": False,
+                        "export_medium": False,
+                    },
                 }
                 res = self._run_sim(td, tag, raw, src, sta)
                 traces[tag] = np.asarray(
@@ -320,30 +331,38 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
                       cmp_type=2, moment=(1e8, 1e8, 0.0), freq=10.0,
                       tlen=0.06)
         _write_station(sta, recv_xy[0], recv_xy[1])
-        pml = {"cfspml": {
-            "number_of_layers": 8, "alpha_max": 3.14,
-            "beta_max": 2.0, "ref_vel": 3000.0,
-        }}
+        pml = {
+            "type": "cfspml",
+            "number_of_layers": 8,
+            "alpha_max": 3.14,
+            "beta_max": 2.0,
+            "ref_vel": 3000.0,
+        }
         raw = {
-            "number_of_total_grid_points_x": ni,
-            "number_of_total_grid_points_z": nk,
-            "size_of_time_step": 0.002,
-            "number_of_time_steps": 150,
-            "check_stability": 0,
-            "boundary_x_left": pml,
-            "boundary_x_right": pml,
-            "boundary_z_bottom": pml,
-            "boundary_z_top": pml,
-            "grid_generation_method": {
-                "cartesian": {"origin": list(origin), "inteval": [10.0, 10.0]}
+            "grid": {
+                "shape": [ni, nk],
+                "type": "cartesian",
+                "origin": list(origin),
+                "spacing": [10.0, 10.0],
             },
-            "is_export_grid": 0,
-            "is_export_metric": 0,
-            "is_export_media": 0,
-            "metric_calculation_method": {"calculate": 1},
-            "medium": {"type": "elastic_iso", "input_way": "code"},
-            "receiver_line": [],
-            "snapshot": [],
+            "metric": {"type": "calculate"},
+            "time": {
+                "dt": 0.002,
+                "steps": 150,
+                "check_stability": False,
+            },
+            "boundaries": {
+                "x_left": pml, "x_right": pml, "z_bottom": pml, "z_top": pml,
+            },
+            "medium": {"type": "elastic_iso", "input": "code"},
+            "receiver_lines": [],
+            "snapshots": [],
+            "output": {
+                "directory": "",
+                "export_grid": False,
+                "export_metric": False,
+                "export_medium": False,
+            },
         }
         res = self._run_sim(td, tag, raw, src, sta)
         return np.asarray(res["receivers"][0]["seismo"], dtype=np.float64)
@@ -373,42 +392,50 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
                           cmp_type=2, moment=(1e8, 0.0, 0.0),
                           freq=10.0, tlen=0.06)
             _write_station(sta, 300.0, -50.0)
-            pml = {"cfspml": {
-                "number_of_layers": 8, "alpha_max": 3.14,
-                "beta_max": 2.0, "ref_vel": 3000.0,
-            }}
+            pml = {
+                "type": "cfspml",
+                "number_of_layers": 8,
+                "alpha_max": 3.14,
+                "beta_max": 2.0,
+                "ref_vel": 3000.0,
+            }
             steps = 60
             raw = {
-                "number_of_total_grid_points_x": 61,
-                "number_of_total_grid_points_z": 41,
-                "size_of_time_step": 0.002,
-                "number_of_time_steps": steps,
-                "check_stability": 0,
-                "boundary_x_left": pml,
-                "boundary_x_right": pml,
-                "boundary_z_bottom": pml,
-                "boundary_z_top": {"free": "timg"},
-                "grid_generation_method": {
-                    "cartesian": {"origin": [0.0, -400.0],
-                                  "inteval": [10.0, 10.0]}
+                "grid": {
+                    "shape": [61, 41],
+                    "type": "cartesian",
+                    "origin": [0.0, -400.0],
+                    "spacing": [10.0, 10.0],
                 },
-                "is_export_grid": 0,
-                "is_export_metric": 0,
-                "is_export_media": 0,
-                "metric_calculation_method": {"calculate": 1},
-                "medium": {"type": "acoustic_iso", "input_way": "code"},
-                "receiver_line": [],
-                "snapshot": [{
+                "metric": {"type": "calculate"},
+                "time": {
+                    "dt": 0.002,
+                    "steps": steps,
+                    "check_stability": False,
+                },
+                "boundaries": {
+                    "x_left": pml, "x_right": pml, "z_bottom": pml,
+                    "z_top": {"type": "free"},
+                },
+                "medium": {"type": "acoustic_iso", "input": "code"},
+                "receiver_lines": [],
+                "snapshots": [{
                     "name": "snap_p",
-                    "grid_index_start": [0, 0],
-                    "grid_index_count": [61, 41],
-                    "grid_index_incre": [1, 1],
-                    "time_index_start": steps - 1,
-                    "time_index_incre": steps,
-                    "save_velocity": 0,
-                    "save_stress": 1,
-                    "save_strain": 0,
+                    "start": [0, 0],
+                    "count": [61, 41],
+                    "increment": [1, 1],
+                    "time_start": steps - 1,
+                    "time_increment": steps,
+                    "save_velocity": False,
+                    "save_stress": True,
+                    "save_strain": False,
                 }],
+                "output": {
+                    "directory": "",
+                    "export_grid": False,
+                    "export_metric": False,
+                    "export_medium": False,
+                },
             }
             res = self._run_sim(td, "free", raw, src, sta)
             pressure = np.asarray(

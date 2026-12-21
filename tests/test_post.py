@@ -48,48 +48,44 @@ def _make_post_case(td):
             "sta2 1 1 150.000 20.000\n"
         )
     raw = {
-        "number_of_total_grid_points_x": 51,
-        "number_of_total_grid_points_z": 31,
-        "size_of_time_step": 0.001,
-        "number_of_time_steps": 20,
-        "check_stability": 1,
-        "boundary_x_left": {"cfspml": {"number_of_layers": 5,
-                                       "alpha_max": 3.14,
-                                       "beta_max": 2.0,
-                                       "ref_vel": 3000.0}},
-        "boundary_x_right": {"cfspml": {"number_of_layers": 5,
-                                        "alpha_max": 3.14,
-                                        "beta_max": 2.0,
-                                        "ref_vel": 3000.0}},
-        "boundary_z_bottom": {"cfspml": {"number_of_layers": 5,
-                                         "alpha_max": 3.14,
-                                         "beta_max": 2.0,
-                                         "ref_vel": 3000.0}},
-        "boundary_z_top": {"free": "timg"},
-        "grid_generation_method": {
-            "cartesian": {"origin": [0.0, -300.0], "inteval": [10.0, 10.0]}
+        "grid": {
+            "shape": [51, 31],
+            "type": "cartesian",
+            "origin": [0.0, -300.0],
+            "spacing": [10.0, 10.0],
         },
-        "is_export_grid": 1,
-        "grid_export_dir": td,
-        "metric_calculation_method": {"calculate": 1},
-        "is_export_metric": 1,
-        "is_export_media": 1,
-        "media_export_dir": td,
-        "in_source_file": source_path,
-        "output_dir": td,
-        "in_station_file": station_path,
-        "receiver_line": [
-            {"name": "line_x", "grid_index_start": [5, 15],
-             "grid_index_incre": [10, 0], "grid_index_count": 4}
+        "metric": {"type": "calculate"},
+        "time": {"dt": 0.001, "steps": 20, "check_stability": True},
+        "boundaries": {
+            "x_left": {"type": "cfspml", "number_of_layers": 5,
+                       "alpha_max": 3.14, "beta_max": 2.0, "ref_vel": 3000.0},
+            "x_right": {"type": "cfspml", "number_of_layers": 5,
+                        "alpha_max": 3.14, "beta_max": 2.0, "ref_vel": 3000.0},
+            "z_bottom": {"type": "cfspml", "number_of_layers": 5,
+                         "alpha_max": 3.14, "beta_max": 2.0, "ref_vel": 3000.0},
+            "z_top": {"type": "free"},
+        },
+        "medium": {"type": "elastic_iso", "input": "code"},
+        "source": {"file": source_path},
+        "stations": {"file": station_path},
+        "receiver_lines": [
+            {"name": "line_x", "start": [5, 15],
+             "increment": [10, 0], "count": 4}
         ],
-        "snapshot": [
-            {"name": "snap_vel", "grid_index_start": [0, 0],
-             "grid_index_count": [51, 31], "grid_index_incre": [1, 1],
-             "time_index_start": 0, "time_index_incre": 10,
-             "save_velocity": 1, "save_stress": 0, "save_strain": 0}
+        "snapshots": [
+            {"name": "snap_vel", "start": [0, 0], "count": [51, 31],
+             "increment": [1, 1], "time_start": 0, "time_increment": 10,
+             "save_velocity": True, "save_stress": False,
+             "save_strain": False}
         ],
-        "medium": {"type": "elastic_iso", "input_way": "code",
-                   "equivalent_medium_method": "loc"},
+        "output": {
+            "directory": td,
+            "grid_directory": td,
+            "medium_directory": td,
+            "export_grid": True,
+            "export_metric": True,
+            "export_medium": True,
+        },
     }
     cfg_path = os.path.join(td, "config.json")
     with open(cfg_path, "w") as f:

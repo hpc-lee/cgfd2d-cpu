@@ -5,67 +5,81 @@ import numpy as np
 from cgfd2d import config, solver
 
 
+def _pml_side():
+    return {
+        "type": "cfspml",
+        "number_of_layers": 5,
+        "alpha_max": 3.14,
+        "beta_max": 2.0,
+        "ref_vel": 3000.0,
+    }
+
+
 def _minimal_raw():
     return {
-        "number_of_total_grid_points_x": 51,
-        "number_of_total_grid_points_z": 31,
-        "size_of_time_step": 0.001,
-        "number_of_time_steps": 10,
-        "#time_window_length": 0.5,
-        "check_stability": 1,
-        "boundary_x_left": {"cfspml": {"number_of_layers": 5,
-                                      "alpha_max": 3.14,
-                                      "beta_max": 2.0,
-                                      "ref_vel": 3000.0}},
-        "boundary_x_right": {"cfspml": {"number_of_layers": 5,
-                                       "alpha_max": 3.14,
-                                       "beta_max": 2.0,
-                                       "ref_vel": 3000.0}},
-        "boundary_z_bottom": {"cfspml": {"number_of_layers": 5,
-                                        "alpha_max": 3.14,
-                                        "beta_max": 2.0,
-                                        "ref_vel": 3000.0}},
-        "boundary_z_top": {"free": "timg"},
-        "grid_generation_method": {
-            "cartesian": {"origin": [0.0, -300.0], "inteval": [10.0, 10.0]}
+        "grid": {
+            "shape": [51, 31],
+            "type": "cartesian",
+            "origin": [0.0, -300.0],
+            "spacing": [10.0, 10.0],
         },
-        "metric_calculation_method": {"calculate": 1},
+        "metric": {"type": "calculate"},
+        "time": {
+            "dt": 0.001,
+            "steps": 10,
+            "check_stability": True,
+        },
+        "boundaries": {
+            "x_left": _pml_side(),
+            "x_right": _pml_side(),
+            "z_bottom": _pml_side(),
+            "z_top": {"type": "free"},
+        },
         "medium": {
             "type": "elastic_iso",
-            "input_way": "code",
-            "equivalent_medium_method": "loc",
+            "input": "code",
         },
-        "in_source_file": "source.src",
-        "in_station_file": "station.list",
-        "output_dir": "out",
+        "source": {"file": "source.src"},
+        "stations": {"file": "station.list"},
+        "receiver_lines": [],
+        "snapshots": [],
+        "output": {
+            "directory": "out",
+            "export_grid": False,
+            "export_metric": False,
+            "export_medium": False,
+        },
     }
 
 
 class TestConfig(unittest.TestCase):
-    def test_comment_keys_removed(self):
-        raw = _minimal_raw()
-        cfg = config.parse_config(raw)
-        self.assertNotIn("#time_window_length", cfg.raw)
-
     def test_basic_fields_and_time(self):
-        raw = _minimal_raw()
-        cfg = config.parse_config(raw)
-        self.assertEqual(cfg.ni, 51)
-        self.assertEqual(cfg.nk, 31)
-        self.assertEqual(cfg.number_of_time_steps, 10)
-        self.assertAlmostEqual(cfg.time_window_length, 0.01, places=7)
-        self.assertEqual(cfg.grid.method, "cartesian")
-        self.assertEqual(cfg.boundary.z_top.free_surf, 1)
-        self.assertEqual(cfg.boundary.x_left.pml, 1)
+        cfg = config.parse_config(_minimal_raw())
+        self.assertEqual(cfg.grid.shape, (51, 31))
+        self.assertEqual(cfg.time.steps, 10)
+        self.assertAlmostEqual(cfg.time.duration, 0.01, places=7)
+        self.assertEqual(cfg.grid.type, "cartesian")
+        self.assertEqual(cfg.boundaries.z_top.type, "free")
+        self.assertEqual(cfg.boundaries.x_left.type, "cfspml")
+        self.assertEqual(cfg.medium.type, "elastic_iso")
 
-    def test_time_from_window(self):
+    def test_time_from_duration(self):
         raw = _minimal_raw()
-        raw["size_of_time_step"] = -1.0
-        raw["time_window_length"] = 0.1
-        raw["number_of_time_steps"] = -1
+        raw["time"] = {"dt": 0.001, "duration": 0.1}
         cfg = config.parse_config(raw)
-        self.assertLess(cfg.size_of_time_step, 0.0)
-        self.assertAlmostEqual(cfg.time_window_length, 0.1, places=7)
+        self.assertEqual(cfg.time.steps, 100)
+        self.assertAlmostEqual(cfg.time.duration, 0.1, places=7)
+
+    def test_auto_dt_requires_stability(self):
+        raw = _minimal_raw()
+        raw["time"] = {"duration": 0.1, "check_stability": True}
+        cfg = config.parse_config(raw)
+        self.assertIsNone(cfg.time.dt)
+        self.assertAlmostEqual(cfg.time.duration, 0.1, places=7)
+
+        raw["time"] = {"duration": 0.1, "check_stability": False}
+        with self.assertRaises(ValueError):
+            config.parse_config(raw)
 
     def test_supported_media_types(self):
         raw = _minimal_raw()
@@ -78,24 +92,27 @@ class TestConfig(unittest.TestCase):
         raw["medium"]["type"] = "acoustic_iso"
         cfg = config.parse_config(raw)
         self.assertEqual(cfg.medium.kind, 1)
-        raw["medium"]["type"] = "elastic_viscoelastic_iso"
-        raw["visco_config"] = {
-            "visco_type": "gmb",
-            "Qs_freq": 1.0,
-            "number_of_maxwell": 2,
-            "refer_freq": 1.0,
-            "min_freq": 0.2,
-            "max_freq": 5.0,
+        raw["medium"] = {
+            "type": "viscoelastic_iso",
+            "input": "code",
+            "viscoelastic": {
+                "type": "gmb",
+                "Qs_freq": 1.0,
+                "number_of_maxwell": 2,
+                "reference_frequency": 1.0,
+                "min_frequency": 0.2,
+                "max_frequency": 5.0,
+            },
         }
         cfg = config.parse_config(raw)
         self.assertEqual(cfg.medium.kind, 5)
-        self.assertEqual(cfg.visco_config.kind, 2)
-        raw["visco_config"] = {
-            "type": "graves_Qs",
+        self.assertEqual(cfg.medium.viscoelastic.kind, 2)
+        raw["medium"]["viscoelastic"] = {
+            "type": "graves",
             "Qs_freq": 1.0,
         }
         cfg = config.parse_config(raw)
-        self.assertEqual(cfg.visco_config.kind, 1)
+        self.assertEqual(cfg.medium.viscoelastic.kind, 1)
         raw["medium"]["type"] = "unknown_media"
         with self.assertRaises(ValueError):
             config.parse_config(raw)

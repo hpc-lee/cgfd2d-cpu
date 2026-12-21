@@ -8,23 +8,6 @@ import sys
 from .solver.progress import log_info
 
 
-def _summary(cfg) -> str:
-    dt = (
-        f"{cfg.size_of_time_step:g}"
-        if cfg.size_of_time_step > 0
-        else "auto"
-    )
-    steps = (
-        str(cfg.number_of_time_steps)
-        if cfg.number_of_time_steps >= 0
-        else "auto"
-    )
-    return (
-        f"medium={cfg.medium.type} grid={cfg.ni}x{cfg.nk} "
-        f"dt={dt} steps={steps}"
-    )
-
-
 def main(argv=None) -> int:
     from .config import load_config
     from .solver import run_simulation
@@ -55,7 +38,7 @@ def main(argv=None) -> int:
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1
-    log_info(f"running: {_summary(cfg)}", args.verbose)
+    log_info(f"running: {cfg.summary()}", args.verbose)
     try:
         run_simulation(cfg, verbose=args.verbose)
     except Exception as exc:

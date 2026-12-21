@@ -1,266 +1,577 @@
-"""Typed section parsers/normalizers for the JSON configuration."""
+"""Typed, validated section parsers for the JSON configuration."""
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from ..numeric import f32
 from .models import (
     BoundaryConfig,
+    BoundarySideConfig,
     GridConfig,
     MediumConfig,
     MetricConfig,
+    OutputConfig,
     ReceiverLineConfig,
-    SideBoundaryConfig,
     SnapshotConfig,
     TimeConfig,
-    ViscoConfig,
+    ViscoelasticConfig,
 )
 from .schema import (
-    BOUNDARY_SIDE_KEYS,
+    BOUNDARY_SIDES,
+    BOUNDARY_TYPES,
     EQUIVALENT_METHODS,
-    MEDIUM_INPUT_WAYS,
+    GRID_TYPES,
+    MEDIUM_INPUT_METHODS,
     MEDIUM_KINDS,
+    METRIC_TYPES,
     VISCO_KINDS,
 )
 
 
-def parse_boundary(raw: Dict[str, Any]) -> BoundaryConfig:
-    sides = {}
-    for name, key in BOUNDARY_SIDE_KEYS.items():
-        side = SideBoundaryConfig()
-        block = raw.get(key)
-        if isinstance(block, dict):
-            if "cfspml" in block and isinstance(block["cfspml"], dict):
-                sub = block["cfspml"]
-                side.pml = 1
-                side.num_layers = int(sub.get("number_of_layers", 0))
-                side.alpha_max = float(f32(sub.get("alpha_max", 0.0)))
-                side.beta_max = float(f32(sub.get("beta_max", 0.0)))
-                side.ref_vel = float(f32(sub.get("ref_vel", 0.0)))
-            if "ablexp" in block and isinstance(block["ablexp"], dict):
-                sub = block["ablexp"]
-                side.ablexp = 1
-                side.num_layers = int(sub.get("number_of_layers", 0))
-                side.ref_vel = float(f32(sub.get("ref_vel", 0.0)))
-            if "free" in block:
-                if name != "z_top":
-                    raise NotImplementedError(
-                        "free boundary is only supported on boundary_z_top"
-                    )
-                side.free_surf = 1
-        if (side.pml or side.ablexp) and side.num_layers <= 0:
+def _expect_dict(value: Any, path: str) -> Dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(
+            f"{path}: expected an object, got {type(value).__name__}"
+        )
+    return value
+
+
+def _required(mapping: Dict[str, Any], key: str, path: str) -> Any:
+    if key not in mapping:
+        raise ValueError(f"{path}.{key}: required field is missing")
+    return mapping[key]
+
+
+def _check_fields(mapping: Dict[str, Any], path: str,
+                  allowed: Tuple[str, ...]) -> None:
+    for key in mapping:
+        if key not in allowed:
             raise ValueError(
-                f"{key}: number_of_layers must be > 0 when boundary is enabled"
+                f"{path}.{key}: unsupported field; allowed fields: "
+                + ", ".join(allowed)
             )
-        sides[name] = side
+
+
+def _number(value: Any, path: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{path}: expected a number, got {value!r}")
+    return float(f32(value))
+
+
+def _integer(value: Any, path: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{path}: expected an integer, got {value!r}")
+    return int(value)
+
+
+def _boolean(value: Any, path: str) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError(f"{path}: expected true or false, got {value!r}")
+    return value
+
+
+def _string(value: Any, path: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{path}: expected a string, got {value!r}")
+    if not value:
+        raise ValueError(f"{path}: must be a non-empty string")
+    return value
+
+
+def _pair(value: Any, path: str, kind: str) -> Tuple[Any, Any]:
+    if not isinstance(value, list) or len(value) != 2:
+        raise ValueError(
+            f"{path}: expected a two-element list, got {value!r}"
+        )
+    if kind == "int":
+        return (
+            _integer(value[0], f"{path}[0]"),
+            _integer(value[1], f"{path}[1]"),
+        )
+    return (
+        _number(value[0], f"{path}[0]"),
+        _number(value[1], f"{path}[1]"),
+    )
+
+
+def parse_grid(section: Any) -> GridConfig:
+    data = _expect_dict(section, "grid")
+    shape = _pair(_required(data, "shape", "grid"), "grid.shape", "int")
+    if shape[0] <= 0 or shape[1] <= 0:
+        raise ValueError(f"grid.shape: elements must be > 0, got {shape}")
+    grid_type = _string(_required(data, "type", "grid"), "grid.type")
+    if grid_type not in GRID_TYPES:
+        raise ValueError(
+            f"grid.type: invalid value {grid_type!r}; expected one of "
+            + ", ".join(GRID_TYPES)
+        )
+    if grid_type == "cartesian":
+        if "directory" in data:
+            raise ValueError(
+                "grid.directory: only valid when grid.type is 'import'"
+            )
+        origin = _pair(data.get("origin", [0.0, 0.0]), "grid.origin", "float")
+        spacing = _pair(
+            _required(data, "spacing", "grid"), "grid.spacing", "float"
+        )
+        if spacing[0] <= 0.0 or spacing[1] <= 0.0:
+            raise ValueError(
+                f"grid.spacing: elements must be > 0, got {spacing}"
+            )
+        return GridConfig(shape=shape, type=grid_type, origin=origin,
+                          spacing=spacing)
+    if "origin" in data or "spacing" in data:
+        raise ValueError(
+            "grid.origin/grid.spacing: only valid when grid.type is "
+            "'cartesian'"
+        )
+    directory = _string(_required(data, "directory", "grid"), "grid.directory")
+    return GridConfig(shape=shape, type=grid_type, directory=directory)
+
+
+def parse_metric(section: Any) -> MetricConfig:
+    data = _expect_dict(section, "metric")
+    metric_type = _string(_required(data, "type", "metric"), "metric.type")
+    if metric_type not in METRIC_TYPES:
+        raise ValueError(
+            f"metric.type: invalid value {metric_type!r}; expected one of "
+            + ", ".join(METRIC_TYPES)
+        )
+    if metric_type == "calculate":
+        if "directory" in data:
+            raise ValueError(
+                "metric.directory: only valid when metric.type is 'import'"
+            )
+        return MetricConfig(type=metric_type)
+    directory = _string(
+        _required(data, "directory", "metric"), "metric.directory"
+    )
+    return MetricConfig(type=metric_type, directory=directory)
+
+
+def parse_time(section: Any) -> TimeConfig:
+    data = _expect_dict(section, "time")
+    start = _number(data.get("start", 0.0), "time.start")
+    if start < 0.0:
+        raise ValueError(f"time.start: must be >= 0, got {start}")
+    check_stability = _boolean(
+        data.get("check_stability", True), "time.check_stability"
+    )
+
+    raw_dt = data.get("dt")
+    raw_steps = data.get("steps")
+    raw_duration = data.get("duration")
+    if raw_dt is None:
+        if not check_stability:
+            raise ValueError(
+                "time.dt: must be positive unless check_stability is true"
+            )
+        if raw_steps is not None:
+            raise ValueError(
+                "time.steps: cannot be specified when time.dt is omitted"
+            )
+        if raw_duration is None:
+            raise ValueError(
+                "time.duration: required when time.dt is omitted"
+            )
+        duration = _number(raw_duration, "time.duration")
+        if duration <= 0.0:
+            raise ValueError(f"time.duration: must be > 0, got {duration}")
+        return TimeConfig(
+            dt=None, steps=None, duration=duration, start=start,
+            check_stability=check_stability,
+        )
+
+    dt = _number(raw_dt, "time.dt")
+    if dt <= 0.0:
+        raise ValueError(
+            f"time.dt: must be > 0, got {dt}; omit it to estimate from "
+            "stability"
+        )
+    if raw_steps is not None and raw_duration is not None:
+        raise ValueError("time: specify only one of steps or duration")
+    if raw_steps is not None:
+        steps = _integer(raw_steps, "time.steps")
+        if steps < 0:
+            raise ValueError(f"time.steps: must be >= 0, got {steps}")
+        duration = float(f32(f32(dt) * f32(steps)))
+    elif raw_duration is not None:
+        duration = _number(raw_duration, "time.duration")
+        if duration <= 0.0:
+            raise ValueError(f"time.duration: must be > 0, got {duration}")
+        q = f32(duration / dt)
+        steps = int(float(q) + 0.5)
+        if steps < 1:
+            raise ValueError(
+                "time.duration: must be at least one time step"
+            )
+        duration = float(f32(f32(dt) * f32(steps)))
+    else:
+        raise ValueError("time: steps or duration is required when dt is set")
+    return TimeConfig(
+        dt=dt, steps=steps, duration=duration, start=start,
+        check_stability=check_stability,
+    )
+
+
+def _parse_boundary_side(section: Any, path: str,
+                         side: str) -> BoundarySideConfig:
+    data = _expect_dict(section, path)
+    boundary_type = _string(_required(data, "type", path), f"{path}.type")
+    if boundary_type not in BOUNDARY_TYPES:
+        raise ValueError(
+            f"{path}.type: invalid value {boundary_type!r}; expected one of "
+            + ", ".join(BOUNDARY_TYPES)
+        )
+    if boundary_type == "free" and side != "z_top":
+        raise ValueError(
+            f"{path}.type: 'free' is only supported on boundaries.z_top"
+        )
+    if boundary_type in ("none", "free"):
+        _check_fields(data, path, ("type",))
+        return BoundarySideConfig(type=boundary_type)
+    if boundary_type == "ablexp":
+        _check_fields(data, path, ("type", "number_of_layers", "ref_vel"))
+        layers = _integer(
+            _required(data, "number_of_layers", path),
+            f"{path}.number_of_layers",
+        )
+        if layers <= 0:
+            raise ValueError(
+                f"{path}.number_of_layers: must be > 0, got {layers}"
+            )
+        ref_vel = _number(_required(data, "ref_vel", path), f"{path}.ref_vel")
+        if ref_vel <= 0.0:
+            raise ValueError(f"{path}.ref_vel: must be > 0, got {ref_vel}")
+        return BoundarySideConfig(
+            type=boundary_type, number_of_layers=layers, ref_vel=ref_vel
+        )
+    _check_fields(
+        data, path,
+        ("type", "number_of_layers", "alpha_max", "beta_max", "ref_vel"),
+    )
+    layers = _integer(
+        _required(data, "number_of_layers", path),
+        f"{path}.number_of_layers",
+    )
+    if layers <= 0:
+        raise ValueError(f"{path}.number_of_layers: must be > 0, got {layers}")
+    alpha_max = _number(
+        _required(data, "alpha_max", path), f"{path}.alpha_max"
+    )
+    beta_max = _number(
+        _required(data, "beta_max", path), f"{path}.beta_max"
+    )
+    ref_vel = _number(_required(data, "ref_vel", path), f"{path}.ref_vel")
+    if ref_vel <= 0.0:
+        raise ValueError(f"{path}.ref_vel: must be > 0, got {ref_vel}")
+    if alpha_max < 0.0:
+        raise ValueError(f"{path}.alpha_max: must be >= 0, got {alpha_max}")
+    if beta_max <= 0.0:
+        raise ValueError(f"{path}.beta_max: must be > 0, got {beta_max}")
+    return BoundarySideConfig(
+        type=boundary_type,
+        number_of_layers=layers,
+        alpha_max=alpha_max,
+        beta_max=beta_max,
+        ref_vel=ref_vel,
+    )
+
+
+def parse_boundaries(section: Any) -> BoundaryConfig:
+    data = _expect_dict(section, "boundaries")
+    _check_fields(data, "boundaries", BOUNDARY_SIDES)
+    sides = {}
+    for side in BOUNDARY_SIDES:
+        raw_side = data.get(side)
+        if raw_side is None:
+            sides[side] = BoundarySideConfig()
+        else:
+            sides[side] = _parse_boundary_side(
+                raw_side, f"boundaries.{side}", side
+            )
     return BoundaryConfig(**sides)
 
 
-def parse_time(raw: Dict[str, Any]) -> TimeConfig:
-    """Parse/normalize time settings in validation order."""
-    size_of_time_step = f32(raw.get("size_of_time_step", -1.0))
-    number_of_time_steps = int(raw.get("number_of_time_steps", -1))
-    time_window_length = f32(raw.get("time_window_length", -1.0))
-    time_start = f32(raw.get("time_start", 0.0))
-    check_stability = int(raw.get("check_stability", 1))
-
-    if size_of_time_step < 0.0 and time_window_length < 0.0:
-        raise ValueError(
-            "Error: at least one of size_of_time_step and time_window_length "
-            "should be > 0"
-        )
-    if size_of_time_step > 0.0:
-        if number_of_time_steps < 0 and time_window_length < 0.0:
-            raise ValueError(
-                "Error: both size_of_time_step and time_window_length less 0"
-            )
-        if number_of_time_steps < 0:
-            q = f32(time_window_length / size_of_time_step)
-            number_of_time_steps = int(float(q) + 0.5)
-        time_window_length = f32(
-            size_of_time_step * f32(number_of_time_steps)
-        )
-    if time_start < 0.0:
-        raise ValueError("time_start must be >= 0")
-    return TimeConfig(
-        size_of_time_step=float(size_of_time_step),
-        number_of_time_steps=int(number_of_time_steps),
-        time_window_length=float(time_window_length),
-        time_start=float(time_start),
-        check_stability=int(check_stability),
+def parse_viscoelastic(section: Any) -> ViscoelasticConfig:
+    data = _expect_dict(section, "medium.viscoelastic")
+    visco_type = _string(
+        _required(data, "type", "medium.viscoelastic"),
+        "medium.viscoelastic.type",
     )
-
-
-def parse_grid(raw: Dict[str, Any]) -> GridConfig:
-    ggm = raw.get("grid_generation_method", {})
-    if not isinstance(ggm, dict):
-        ggm = {}
-    if "cartesian" in ggm and isinstance(ggm["cartesian"], dict):
-        cart = ggm["cartesian"]
-        origin = cart.get("origin", [0.0, 0.0])
-        interval = cart.get("inteval", cart.get("interval", [0.0, 0.0]))
-        if len(origin) != 2 or len(interval) != 2:
-            raise ValueError(
-                "grid_generation_method.cartesian origin/interval must have "
-                "two elements"
-            )
-        return GridConfig(
-            method="cartesian",
-            origin=(float(f32(origin[0])), float(f32(origin[1]))),
-            interval=(
-                float(f32(interval[0])),
-                float(f32(interval[1])),
+    if visco_type not in VISCO_KINDS:
+        raise ValueError(
+            "medium.viscoelastic.type: invalid value "
+            f"{visco_type!r}; expected one of " + ", ".join(VISCO_KINDS)
+        )
+    qs_freq = _number(data.get("Qs_freq", 0.0), "medium.viscoelastic.Qs_freq")
+    if qs_freq <= 0.0:
+        raise ValueError(
+            "medium.viscoelastic.Qs_freq: must be > 0, got "
+            f"{qs_freq}"
+        )
+    if visco_type == "gmb":
+        _check_fields(
+            data, "medium.viscoelastic",
+            (
+                "type",
+                "Qs_freq",
+                "number_of_maxwell",
+                "reference_frequency",
+                "min_frequency",
+                "max_frequency",
             ),
         )
-    if "import" in ggm:
-        return GridConfig(
-            method="import",
-            origin=(0.0, 0.0),
-            interval=(0.0, 0.0),
-            import_dir=str(ggm["import"]),
+        nmaxwell = _integer(
+            _required(data, "number_of_maxwell", "medium.viscoelastic"),
+            "medium.viscoelastic.number_of_maxwell",
         )
-    raise ValueError(
-        "grid_generation_method must contain 'cartesian' or 'import'"
-    )
-
-
-def parse_metric(raw: Dict[str, Any]) -> MetricConfig:
-    mcm = raw.get("metric_calculation_method", {"calculate": 1})
-    metric_cfg = MetricConfig()
-    if isinstance(mcm, dict):
-        if "import" in mcm:
-            metric_cfg.method = "import"
-            metric_cfg.import_dir = str(mcm["import"])
-        elif "calculate" in mcm:
-            metric_cfg.method = "calculate"
-    if metric_cfg.method == "import" and not metric_cfg.import_dir:
-        raise ValueError("metric_calculation_method.import path must be set")
-    return metric_cfg
-
-
-def parse_medium(raw: Dict[str, Any], size_of_time_step: Any) -> MediumConfig:
-    med_raw = raw.get("medium", {})
-    if not isinstance(med_raw, dict):
-        med_raw = {}
-    media_type = str(med_raw.get("type", ""))
-    if media_type not in MEDIUM_KINDS:
-        raise ValueError(f"Unknown medium type: {media_type}")
-    medium_kind = MEDIUM_KINDS[media_type]
-    input_way = str(med_raw.get("input_way", ""))
-    if input_way not in MEDIUM_INPUT_WAYS:
-        raise ValueError(f"Unknown medium input_way: {input_way}")
-    medium_cfg = MediumConfig(
-        type=media_type,
-        kind=medium_kind,
-        input_way=input_way,
-        code=str(med_raw.get("code", "")),
-        import_dir=str(med_raw.get("import", "")),
-        infile_layer=str(med_raw.get("infile_layer", "")),
-        infile_grid=str(med_raw.get("infile_grid", "")),
-        equivalent_medium_method=str(
-            med_raw.get("equivalent_medium_method", "loc")
-        ),
-    )
-    if input_way in ("infile_layer", "infile_grid"):
-        if medium_cfg.equivalent_medium_method not in EQUIVALENT_METHODS:
+        if nmaxwell <= 0:
             raise ValueError(
-                "equivalent_medium_method must be one of loc/har/ari/tti"
+                "medium.viscoelastic.number_of_maxwell: must be > 0, got "
+                f"{nmaxwell}"
             )
-    if input_way == "import" and not medium_cfg.import_dir:
-        raise ValueError("medium.import directory must be specified")
-    if input_way == "infile_layer" and not medium_cfg.infile_layer:
-        raise ValueError("medium.infile_layer path must be specified")
-    if input_way == "infile_grid" and not medium_cfg.infile_grid:
-        raise ValueError("medium.infile_grid path must be specified")
-    if medium_kind == 4 and size_of_time_step < 0.0:
-        raise ValueError(
-            "ERROR: have not implemented dt estimation for anisotropic media"
+        refer = _number(
+            _required(data, "reference_frequency", "medium.viscoelastic"),
+            "medium.viscoelastic.reference_frequency",
         )
-    return medium_cfg
-
-
-def parse_visco(raw: Dict[str, Any], medium_cfg: MediumConfig,
-                medium_kind: int) -> ViscoConfig:
-    visco_kind = 0
-    visco_cfg_raw = raw.get("visco_config", {})
-    if not isinstance(visco_cfg_raw, dict):
-        visco_cfg_raw = {}
-    visco_type = str(
-        visco_cfg_raw.get("visco_type", visco_cfg_raw.get("type", ""))
+        fmin = _number(
+            _required(data, "min_frequency", "medium.viscoelastic"),
+            "medium.viscoelastic.min_frequency",
+        )
+        fmax = _number(
+            _required(data, "max_frequency", "medium.viscoelastic"),
+            "medium.viscoelastic.max_frequency",
+        )
+        if refer <= 0.0:
+            raise ValueError(
+                "medium.viscoelastic.reference_frequency: must be > 0"
+            )
+        if fmin <= 0.0 or fmax <= 0.0:
+            raise ValueError(
+                "medium.viscoelastic.min_frequency/max_frequency: must be > 0"
+            )
+        if fmin > fmax:
+            raise ValueError(
+                "medium.viscoelastic.min_frequency: must be <= max_frequency"
+            )
+        return ViscoelasticConfig(
+            type=visco_type,
+            kind=VISCO_KINDS[visco_type],
+            Qs_freq=qs_freq,
+            number_of_maxwell=nmaxwell,
+            reference_frequency=refer,
+            min_frequency=fmin,
+            max_frequency=fmax,
+        )
+    _check_fields(data, "medium.viscoelastic", ("type", "Qs_freq"))
+    return ViscoelasticConfig(
+        type=visco_type, kind=VISCO_KINDS[visco_type], Qs_freq=qs_freq
     )
-    if visco_type:
-        if visco_type in VISCO_KINDS:
-            visco_kind = VISCO_KINDS[visco_type]
-        else:
-            raise ValueError(f"Unknown visco_type: {visco_type}")
-    if medium_kind == 5 and visco_kind == 0:
+
+
+def parse_medium(section: Any) -> MediumConfig:
+    data = _expect_dict(section, "medium")
+    medium_type = _string(_required(data, "type", "medium"), "medium.type")
+    if medium_type not in MEDIUM_KINDS:
         raise ValueError(
-            "visco_config.visco_type must be specified for viscoelastic medium"
+            f"medium.type: invalid value {medium_type!r}; expected one of "
+            + ", ".join(MEDIUM_KINDS)
         )
-    visco_cfg = ViscoConfig(
-        type=visco_type,
-        kind=visco_kind,
-        Qs_freq=float(f32(visco_cfg_raw.get("Qs_freq", 0.0))),
-        number_of_maxwell=int(visco_cfg_raw.get("number_of_maxwell", 0)),
-        refer_freq=float(f32(visco_cfg_raw.get("refer_freq", 0.0))),
-        min_freq=float(f32(visco_cfg_raw.get("min_freq", 0.0))),
-        max_freq=float(f32(visco_cfg_raw.get("max_freq", 0.0))),
+    input_method = _string(_required(data, "input", "medium"), "medium.input")
+    if input_method not in MEDIUM_INPUT_METHODS:
+        raise ValueError(
+            f"medium.input: invalid value {input_method!r}; expected one of "
+            + ", ".join(MEDIUM_INPUT_METHODS)
+        )
+    cfg = MediumConfig(
+        type=medium_type,
+        kind=MEDIUM_KINDS[medium_type],
+        input=input_method,
     )
-    if medium_kind == 5 and visco_kind == 2 and visco_cfg.number_of_maxwell <= 0:
-        raise ValueError(
-            "visco_config.number_of_maxwell must be > 0 for GMB medium"
+    if input_method == "import":
+        cfg.directory = _string(
+            _required(data, "directory", "medium"), "medium.directory"
         )
-    medium_cfg.visco_kind = visco_kind
-    medium_cfg.nmaxwell = visco_cfg.number_of_maxwell
-    medium_cfg.visco = visco_cfg
-    return visco_cfg
+    elif input_method in ("layer", "grid"):
+        field = "layer_file" if input_method == "layer" else "grid_file"
+        setattr(
+            cfg, field,
+            _string(_required(data, field, "medium"), f"medium.{field}"),
+        )
+        method = _string(
+            data.get("equivalent_method", "loc"), "medium.equivalent_method"
+        )
+        if method not in EQUIVALENT_METHODS:
+            raise ValueError(
+                "medium.equivalent_method: invalid value "
+                f"{method!r}; expected one of " + ", ".join(EQUIVALENT_METHODS)
+            )
+        cfg.equivalent_method = method
+    else:
+        for field in ("directory", "layer_file", "grid_file"):
+            if field in data:
+                raise ValueError(
+                    f"medium.{field}: only valid for "
+                    "medium.input 'import', 'layer', or 'grid'"
+                )
+        if "equivalent_method" in data:
+            raise ValueError(
+                "medium.equivalent_method: only valid for medium.input "
+                "'layer' or 'grid'"
+            )
+
+    visco = data.get("viscoelastic")
+    if medium_type == "viscoelastic_iso":
+        if visco is None:
+            raise ValueError(
+                "medium.viscoelastic: required for viscoelastic_iso"
+            )
+        cfg.viscoelastic = parse_viscoelastic(visco)
+    elif visco is not None:
+        raise ValueError(
+            "medium.viscoelastic: only valid for viscoelastic_iso"
+        )
+    return cfg
 
 
-def parse_receiver_lines(raw: Dict[str, Any]) -> List[ReceiverLineConfig]:
-    receiver_lines: List[ReceiverLineConfig] = []
-    for item in raw.get("receiver_line", []) or []:
-        start = item.get("grid_index_start", [0, 0])
-        incre = item.get("grid_index_incre", [0, 0])
-        count = int(item.get("grid_index_count", 0))
+def parse_source_section(section: Any) -> str:
+    data = _expect_dict(section, "source")
+    return _string(_required(data, "file", "source"), "source.file")
+
+
+def parse_stations_section(section: Any) -> str:
+    if section is None:
+        return ""
+    data = _expect_dict(section, "stations")
+    if "file" not in data:
+        raise ValueError("stations.file: required field is missing")
+    return _string(data["file"], "stations.file")
+
+
+def parse_receiver_lines(section: Any) -> List[ReceiverLineConfig]:
+    if section is None:
+        return []
+    if not isinstance(section, list):
+        raise ValueError("receiver_lines: expected a list")
+    lines: List[ReceiverLineConfig] = []
+    for idx, item in enumerate(section):
+        path = f"receiver_lines[{idx}]"
+        data = _expect_dict(item, path)
+        _check_fields(data, path, ("name", "start", "increment", "count"))
+        name = _string(_required(data, "name", path), f"{path}.name")
+        start = _pair(_required(data, "start", path), f"{path}.start", "int")
+        if start[0] < 0 or start[1] < 0:
+            raise ValueError(f"{path}.start: indices must be >= 0, got {start}")
+        increment = _pair(
+            _required(data, "increment", path), f"{path}.increment", "int"
+        )
+        count = _integer(_required(data, "count", path), f"{path}.count")
         if count < 0:
-            raise ValueError("receiver_line grid_index_count must be >= 0")
-        receiver_lines.append(
+            raise ValueError(f"{path}.count: must be >= 0, got {count}")
+        lines.append(
             ReceiverLineConfig(
-                name=str(item.get("name", "")),
-                start_i=int(start[0]),
-                start_k=int(start[1]),
-                inc_i=int(incre[0]),
-                inc_k=int(incre[1]),
-                count=count,
+                name=name, start=start, increment=increment, count=count
             )
         )
-    return receiver_lines
+    return lines
 
 
-def parse_snapshots(raw: Dict[str, Any]) -> List[SnapshotConfig]:
+def parse_snapshots(section: Any) -> List[SnapshotConfig]:
+    if section is None:
+        return []
+    if not isinstance(section, list):
+        raise ValueError("snapshots: expected a list")
     snapshots: List[SnapshotConfig] = []
-    for item in raw.get("snapshot", []) or []:
-        start = item.get("grid_index_start", [0, 0])
-        count = item.get("grid_index_count", [0, 0])
-        incre = item.get("grid_index_incre", [1, 1])
-        time_incre = int(item.get("time_index_incre", 1))
-        if time_incre <= 0:
-            raise ValueError("snapshot time_index_incre must be > 0")
+    for idx, item in enumerate(section):
+        path = f"snapshots[{idx}]"
+        data = _expect_dict(item, path)
+        _check_fields(
+            data, path,
+            (
+                "name", "start", "count", "increment", "time_start",
+                "time_increment", "save_velocity", "save_stress", "save_strain",
+            ),
+        )
+        name = _string(_required(data, "name", path), f"{path}.name")
+        start = _pair(_required(data, "start", path), f"{path}.start", "int")
+        if start[0] < 0 or start[1] < 0:
+            raise ValueError(f"{path}.start: indices must be >= 0, got {start}")
+        count = _pair(_required(data, "count", path), f"{path}.count", "int")
+        if count[0] < 0 or count[1] < 0:
+            raise ValueError(f"{path}.count: elements must be >= 0, got {count}")
+        increment = _pair(
+            _required(data, "increment", path), f"{path}.increment", "int"
+        )
+        if increment[0] <= 0 or increment[1] <= 0:
+            raise ValueError(
+                f"{path}.increment: elements must be > 0, got {increment}"
+            )
+        time_start = _integer(data.get("time_start", 0), f"{path}.time_start")
+        if time_start < 0:
+            raise ValueError(
+                f"{path}.time_start: must be >= 0, got {time_start}"
+            )
+        time_increment = _integer(
+            data.get("time_increment", 1), f"{path}.time_increment"
+        )
+        if time_increment <= 0:
+            raise ValueError(
+                f"{path}.time_increment: must be > 0, got {time_increment}"
+            )
+        save_velocity = _boolean(
+            data.get("save_velocity", False), f"{path}.save_velocity"
+        )
+        save_stress = _boolean(
+            data.get("save_stress", False), f"{path}.save_stress"
+        )
+        save_strain = _boolean(
+            data.get("save_strain", False), f"{path}.save_strain"
+        )
+        if not (save_velocity or save_stress or save_strain):
+            raise ValueError(
+                f"{path}: at least one of save_velocity/save_stress/"
+                "save_strain must be true"
+            )
         snapshots.append(
             SnapshotConfig(
-                name=str(item.get("name", "")),
-                start_i=int(start[0]),
-                start_k=int(start[1]),
-                count_i=int(count[0]),
-                count_k=int(count[1]),
-                inc_i=int(incre[0]),
-                inc_k=int(incre[1]),
-                time_start=int(item.get("time_index_start", 0)),
-                time_incre=time_incre,
-                save_velocity=int(item.get("save_velocity", 0)),
-                save_stress=int(item.get("save_stress", 0)),
-                save_strain=int(item.get("save_strain", 0)),
+                name=name,
+                start=start,
+                count=count,
+                increment=increment,
+                time_start=time_start,
+                time_increment=time_increment,
+                save_velocity=save_velocity,
+                save_stress=save_stress,
+                save_strain=save_strain,
             )
         )
     return snapshots
+
+
+def parse_output(section: Any) -> OutputConfig:
+    data = _expect_dict(section, "output")
+    directory = _string(
+        _required(data, "directory", "output"), "output.directory"
+    )
+    grid_directory = _string(
+        data.get("grid_directory", directory), "output.grid_directory"
+    )
+    medium_directory = _string(
+        data.get("medium_directory", directory), "output.medium_directory"
+    )
+    return OutputConfig(
+        directory=directory,
+        grid_directory=grid_directory,
+        medium_directory=medium_directory,
+        export_grid=_boolean(
+            data.get("export_grid", True), "output.export_grid"
+        ),
+        export_metric=_boolean(
+            data.get("export_metric", True), "output.export_metric"
+        ),
+        export_medium=_boolean(
+            data.get("export_medium", True), "output.export_medium"
+        ),
+    )

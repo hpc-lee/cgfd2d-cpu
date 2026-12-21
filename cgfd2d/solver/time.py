@@ -1,4 +1,4 @@
-"""Time-step resolution and related logging helpers."""
+"""Time-step resolution and progress logging."""
 
 from __future__ import annotations
 
@@ -22,12 +22,11 @@ def _keep_three_digits(dt: float) -> np.float32:
 
 def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium,
                  verbose: int = 1):
-    dt = np.float32(cfg.size_of_time_step)
-    twl = np.float32(cfg.time_window_length)
-    t0 = np.float32(cfg.time_start)
-    nt_total = int(cfg.number_of_time_steps) + 1
+    dt = None if cfg.time.dt is None else np.float32(cfg.time.dt)
+    t0 = np.float32(cfg.time.start)
+    dtmax = None
 
-    if int(cfg.check_stability) == 1:
+    if cfg.time.check_stability:
         log_info("   estimate time step ...", verbose)
         est = md.estimate_dtmax(gd, float(np.float32(CFL_ESTIMATE)))
         dtmax = np.float32(est["dtmax"])
@@ -44,9 +43,9 @@ def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium,
         )
         if dtmax <= 0.0:
             raise RuntimeError("ERROR: maximum dt <= 0, stop running")
-        if dt < 0.0:
+        if dt is None:
             dt = _keep_three_digits(float(dtmax))
-            q = np.float32(twl / dt)
+            q = np.float32(cfg.time.duration / dt)
             nt_total = int(float(q) + 0.5)
             log_info(
                 "-> Set dt       = %f according to maximum allowed value"
@@ -54,24 +53,29 @@ def resolve_time(cfg: SimulationConfig, gd: cpu.Grid, md: cpu.Medium,
                 verbose,
             )
             log_info("-> Set nt_total = %d" % nt_total, verbose)
-        if dtmax < dt:
-            raise RuntimeError(
-                "Serious Error: dt=%f > dtmax=%f, stop!"
-                % (float(dt), float(dtmax))
-            )
+        else:
+            nt_total = int(cfg.time.steps) + 1
+            if dtmax < dt:
+                raise RuntimeError(
+                    "Serious Error: dt=%f > dtmax=%f, stop!"
+                    % (float(dt), float(dtmax))
+                )
     else:
-        if dt < 0.0:
+        if dt is None:
             raise RuntimeError(
-                "size_of_time_step < 0 requires check_stability == 1"
+                "time.dt must be specified when check_stability is false"
             )
+        nt_total = int(cfg.time.steps) + 1
+
     log_detail(
         f"time settings: dt={float(dt):g}, t0={float(t0):g}, "
-        f"nt_total={nt_total}, time_window_length={float(twl):g}",
+        f"nt_total={nt_total}, duration={cfg.time.duration:g}",
         verbose,
     )
+    dtmax_text = "n/a" if dtmax is None else f"{float(dtmax):g}"
     log_diagnostic(
-        f"stability settings: check_stability={cfg.check_stability}, "
-        f"CFL={CFL_ESTIMATE}",
+        f"stability settings: check_stability={cfg.time.check_stability}, "
+        f"CFL={CFL_ESTIMATE}, dtmax={dtmax_text}",
         verbose,
     )
     return dt, t0, nt_total

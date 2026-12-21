@@ -1,5 +1,34 @@
-"""Compatibility package facade for configuration parsing."""
+"""Configuration loading and typed models."""
 
-from .parser import load_config, parse_config, remove_comment_keys
+from .models import (
+    BoundaryConfig,
+    BoundarySideConfig,
+    GridConfig,
+    MediumConfig,
+    MetricConfig,
+    OutputConfig,
+    ReceiverLineConfig,
+    SimulationConfig,
+    SnapshotConfig,
+    SourceConfig,
+    TimeConfig,
+    ViscoelasticConfig,
+)
+from .parser import load_config, parse_config
 
-__all__ = ["load_config", "parse_config", "remove_comment_keys"]
+__all__ = [
+    "load_config",
+    "parse_config",
+    "BoundaryConfig",
+    "BoundarySideConfig",
+    "GridConfig",
+    "MediumConfig",
+    "MetricConfig",
+    "OutputConfig",
+    "ReceiverLineConfig",
+    "SimulationConfig",
+    "SnapshotConfig",
+    "SourceConfig",
+    "TimeConfig",
+    "ViscoelasticConfig",
+]

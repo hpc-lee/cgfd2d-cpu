@@ -21,9 +21,9 @@ def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",
               taut: float = 0.5, save_dir: str = ".", show: bool = False):
     cfg = load_config(parfnm)
     snap = cfg.snapshots[id - 1]
-    snap_subs = [snap.start_i, snap.start_k]
-    snap_subc = [snap.count_i, snap.count_k]
-    snap_subt = [snap.inc_i, snap.inc_k]
+    snap_subs = [snap.start[0], snap.start[1]]
+    snap_subc = [snap.count[0], snap.count[1]]
+    snap_subt = [snap.increment[0], snap.increment[1]]
 
     subs1 = [snap_subs[d] + (subs[d] - 1) * snap_subt[d] + 1
              for d in range(2)]

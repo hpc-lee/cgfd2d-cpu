@@ -69,32 +69,37 @@ def _write_media_nc(directory: str, components: dict, ni: int, nk: int) -> None:
 def _boundary_blocks(mode: str):
     if mode == "interior":
         return {
-            "boundary_x_left": {},
-            "boundary_x_right": {},
-            "boundary_z_bottom": {},
-            "boundary_z_top": {},
+            "x_left": {"type": "none"},
+            "x_right": {"type": "none"},
+            "z_bottom": {"type": "none"},
+            "z_top": {"type": "none"},
         }
     if mode == "free":
         return {
-            "boundary_x_left": {},
-            "boundary_x_right": {},
-            "boundary_z_bottom": {},
-            "boundary_z_top": {"free": "timg"},
+            "x_left": {"type": "none"},
+            "x_right": {"type": "none"},
+            "z_bottom": {"type": "none"},
+            "z_top": {"type": "free"},
         }
     if mode == "pml":
-        cf = {"cfspml": {"number_of_layers": 5, "alpha_max": 3.14,
-                         "beta_max": 2.0, "ref_vel": 3000.0}}
+        cf = {
+            "type": "cfspml",
+            "number_of_layers": 5,
+            "alpha_max": 3.14,
+            "beta_max": 2.0,
+            "ref_vel": 3000.0,
+        }
         return {
-            "boundary_x_left": cf,
-            "boundary_x_right": cf,
-            "boundary_z_bottom": cf,
-            "boundary_z_top": {"free": "timg"},
+            "x_left": cf,
+            "x_right": cf,
+            "z_bottom": cf,
+            "z_top": {"type": "free"},
         }
     raise ValueError(mode)
 
 
 def _base_raw(td: str, medium_type: str, boundary_mode: str,
-              source_kind: str, input_way: str = "code",
+              source_kind: str, input_method: str = "code",
               import_dir: str = None):
     ni, nk = 31, 23
     src = os.path.join(td, "source.src")
@@ -103,41 +108,50 @@ def _base_raw(td: str, medium_type: str, boundary_mode: str,
         _write_source(src, source_kind)
     if not os.path.exists(sta):
         _write_station(sta)
-    medium = {
-        "type": medium_type,
-        "input_way": input_way,
-        "equivalent_medium_method": "loc",
+    input_map = {
+        "code": "code", "import": "import",
+        "infile_layer": "layer", "infile_grid": "grid",
     }
-    if input_way == "import":
-        medium["import"] = import_dir
-    raw = {
-        "number_of_total_grid_points_x": ni,
-        "number_of_total_grid_points_z": nk,
-        "size_of_time_step": 0.002,
-        "number_of_time_steps": 3,
-        "check_stability": 0,
-        "grid_generation_method": {
-            "cartesian": {"origin": [0.0, -220.0],
-                          "inteval": [10.0, 10.0]}
-        },
-        "is_export_grid": 0,
-        "metric_calculation_method": {"calculate": 1},
-        "is_export_metric": 0,
-        "is_export_media": 0,
-        "in_source_file": src,
-        "in_station_file": sta,
-        "output_dir": td,
-        "receiver_line": [],
-        "snapshot": [],
-        "medium": medium,
-        "check_nan_every_nummer_of_steps": 0,
-        "output_all": 0,
-    }
-    raw.update(_boundary_blocks(boundary_mode))
+    input_name = input_map.get(input_method, input_method)
+    medium = {"type": medium_type, "input": input_name}
+    if input_name == "import":
+        medium["directory"] = import_dir
     if medium_type.startswith("visco"):
-        raw["visco_config"] = {"visco_type": "gmb", "Qs_freq": 1.0,
-                               "number_of_maxwell": 1, "refer_freq": 5.0,
-                               "min_freq": 1.0, "max_freq": 15.0}
+        medium["type"] = "viscoelastic_iso"
+        medium["viscoelastic"] = {
+            "type": "gmb",
+            "Qs_freq": 1.0,
+            "number_of_maxwell": 1,
+            "reference_frequency": 5.0,
+            "min_frequency": 1.0,
+            "max_frequency": 15.0,
+        }
+    raw = {
+        "grid": {
+            "shape": [ni, nk],
+            "type": "cartesian",
+            "origin": [0.0, -220.0],
+            "spacing": [10.0, 10.0],
+        },
+        "metric": {"type": "calculate"},
+        "time": {
+            "dt": 0.002,
+            "steps": 3,
+            "check_stability": False,
+        },
+        "boundaries": _boundary_blocks(boundary_mode),
+        "medium": medium,
+        "source": {"file": src},
+        "stations": {"file": sta},
+        "receiver_lines": [],
+        "snapshots": [],
+        "output": {
+            "directory": td,
+            "export_grid": False,
+            "export_metric": False,
+            "export_medium": False,
+        },
+    }
     return raw
 
 
@@ -359,7 +373,7 @@ class TestDegenerateMediaEquivalence(unittest.TestCase):
         media_dir = os.path.join(td, medium_type + "_media")
         _write_media_nc(media_dir, components, 31, 23)
         raw = _base_raw(td, medium_type, boundary, "analytic",
-                        input_way="import", import_dir=media_dir)
+                        input_method="import", import_dir=media_dir)
         return _run_raw(raw)
 
     def test_vti_isotropic_degenerate_matches_iso(self):

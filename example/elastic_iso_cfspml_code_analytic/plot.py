@@ -2,7 +2,6 @@
 """Plot the final Vx snapshot of this example to figure.png."""
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -15,14 +14,15 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from netCDF4 import Dataset
+from cgfd2d.config import load_config
 from cgfd2d.post import gather_coord, gather_snap
 
 
 def main() -> None:
     cfg_path = HERE / "config.json"
-    cfg = json.loads(cfg_path.read_text())
-    out_dir = REPO_ROOT / cfg["output_dir"]
-    snap_name = cfg["snapshot"][0]["name"]
+    cfg = load_config(str(cfg_path))
+    out_dir = REPO_ROOT / cfg.output.directory
+    snap_name = cfg.snapshots[0].name
     with Dataset(out_dir / f"{snap_name}.nc", "r") as ds:
         nframes = len(ds.dimensions["time"])
     x, z = gather_coord(str(out_dir), subs=(1, 1), subc=(-1, -1), subt=(1, 1))

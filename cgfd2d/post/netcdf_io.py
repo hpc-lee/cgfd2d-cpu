@@ -51,7 +51,7 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
     cfg = load_config(parfnm)
     snap = cfg.snapshots[snap_id - 1]
     snap_name = snap.name or "volume_vel"
-    snap_subc = [snap.count_i, snap.count_k]
+    snap_subc = [snap.count[0], snap.count[1]]
 
     fname = os.path.join(output_dir, f"{snap_name}.nc")
     if not os.path.exists(fname):

@@ -1,101 +1,85 @@
-"""Configuration constants, defaults, and accepted enumerations."""
+"""Configuration constants, enumerations, and recognized JSON keys."""
 
 from __future__ import annotations
 
-BOUNDARY_SIDE_KEYS = {
-    "x_left": "boundary_x_left",
-    "x_right": "boundary_x_right",
-    "z_bottom": "boundary_z_bottom",
-    "z_top": "boundary_z_top",
-}
+GRID_TYPES = ("cartesian", "import")
+METRIC_TYPES = ("calculate", "import")
+BOUNDARY_SIDES = ("x_left", "x_right", "z_bottom", "z_top")
+BOUNDARY_TYPES = ("none", "cfspml", "ablexp", "free")
 
 MEDIUM_KINDS = {
     "acoustic_iso": 1,
     "elastic_iso": 2,
     "elastic_vti": 3,
     "elastic_aniso": 4,
-    "elastic_viscoelastic_iso": 5,
     "viscoelastic_iso": 5,
 }
-
-MEDIUM_INPUT_WAYS = ("code", "import", "infile_layer", "infile_grid")
+MEDIUM_INPUT_METHODS = ("code", "import", "layer", "grid")
 EQUIVALENT_METHODS = ("loc", "har", "ari", "tti")
-
 VISCO_KINDS = {
-    "graves_Qs": 1,
+    "graves": 1,
     "gmb": 2,
 }
 
-# Recognized JSON keys, used to warn about typos and silently ignored options.
 TOP_LEVEL_KEYS = (
-    "number_of_total_grid_points_x",
-    "number_of_total_grid_points_z",
-    "size_of_time_step",
-    "number_of_time_steps",
-    "time_window_length",
-    "time_start",
-    "check_stability",
-    "boundary_x_left",
-    "boundary_x_right",
-    "boundary_z_bottom",
-    "boundary_z_top",
-    "grid_generation_method",
-    "is_export_grid",
-    "grid_export_dir",
-    "metric_calculation_method",
-    "is_export_metric",
+    "grid",
+    "metric",
+    "time",
+    "boundaries",
     "medium",
-    "visco_config",
-    "is_export_media",
-    "media_export_dir",
-    "in_source_file",
-    "is_export_source",
-    "source_export_dir",
-    "output_dir",
-    "in_station_file",
-    "receiver_line",
-    "snapshot",
-    "check_nan_every_nummber_of_steps",
-    "output_all",
+    "source",
+    "stations",
+    "receiver_lines",
+    "snapshots",
+    "output",
 )
-BOUNDARY_KEYS = ("cfspml", "ablexp", "free")
-CFSPML_KEYS = ("number_of_layers", "alpha_max", "beta_max", "ref_vel")
-ABLEXP_KEYS = ("number_of_layers", "ref_vel")
-GRID_METHOD_KEYS = ("cartesian", "import")
-CARTESIAN_KEYS = ("origin", "inteval", "interval")
-METRIC_KEYS = ("calculate", "import")
+GRID_KEYS = ("shape", "type", "origin", "spacing", "directory")
+METRIC_KEYS = ("type", "directory")
+TIME_KEYS = ("dt", "steps", "duration", "start", "check_stability")
+BOUNDARY_KEYS = ("x_left", "x_right", "z_bottom", "z_top")
+BOUNDARY_SIDE_KEYS = (
+    "type",
+    "number_of_layers",
+    "alpha_max",
+    "beta_max",
+    "ref_vel",
+)
 MEDIUM_KEYS = (
     "type",
-    "input_way",
-    "code",
-    "import",
-    "infile_layer",
-    "infile_grid",
-    "equivalent_medium_method",
+    "input",
+    "directory",
+    "layer_file",
+    "grid_file",
+    "equivalent_method",
+    "viscoelastic",
 )
-VISCO_KEYS = (
-    "visco_type",
+VISCOELASTIC_KEYS = (
     "type",
     "Qs_freq",
     "number_of_maxwell",
-    "refer_freq",
-    "min_freq",
-    "max_freq",
+    "reference_frequency",
+    "min_frequency",
+    "max_frequency",
 )
-RECEIVER_LINE_KEYS = (
-    "name",
-    "grid_index_start",
-    "grid_index_incre",
-    "grid_index_count",
-)
+SOURCE_KEYS = ("file",)
+STATIONS_KEYS = ("file",)
+RECEIVER_LINE_KEYS = ("name", "start", "increment", "count")
 SNAPSHOT_KEYS = (
     "name",
-    "grid_index_start",
-    "grid_index_count",
-    "grid_index_incre",
-    "time_index_start",
-    "time_index_incre",
+    "start",
+    "count",
+    "increment",
+    "time_start",
+    "time_increment",
     "save_velocity",
     "save_stress",
     "save_strain",
+)
+OUTPUT_KEYS = (
+    "directory",
+    "grid_directory",
+    "medium_directory",
+    "export_grid",
+    "export_metric",
+    "export_medium",
 )

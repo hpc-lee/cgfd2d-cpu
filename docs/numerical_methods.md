@@ -86,12 +86,12 @@ factor of `1.3`:
 dt_max = CFL * d_min / Vp
 ```
 
-If `size_of_time_step < 0`, the solver chooses `dt` from the first three
+If `time.dt` is omitted, the solver chooses `dt` from the first three
 significant digits of `dt_max` and derives the number of steps from
-`time_window_length`. If `size_of_time_step` is positive, it must not exceed
-`dt_max`; otherwise the run stops with an error. For anisotropic media,
-`dt` estimation is not implemented, so an explicit positive
-`size_of_time_step` is required.
+`time.duration`; `time.check_stability` must be true in this mode. If
+`time.dt` is positive, it must not exceed `dt_max`; otherwise the run stops
+with an error. For anisotropic media, `dt` estimation is not implemented, so
+an explicit positive `time.dt` is required.
 
 ## Absorbing boundaries
 
@@ -100,8 +100,9 @@ significant digits of `dt_max` and derives the number of steps from
 Each side can be configured independently as `cfspml`:
 
 ```json
-"boundary_x_left": {
-  "cfspml": {
+"boundaries": {
+  "x_left": {
+    "type": "cfspml",
     "number_of_layers": 10,
     "alpha_max": 3.14,
     "beta_max": 2.0,
@@ -136,7 +137,7 @@ damping mask is applied to the end-of-step wavefield.
 
 ### Free surface
 
-`boundary_z_top` may be configured as `"free": "timg"`. The free surface is
+`boundaries.z_top` may be configured as `{"type": "free"}`. The free surface is
 implemented by mirroring/zeroing the normal pressure component for acoustic
 media and by solving the 2x2 face-velocity matrix for elastic media. For
 elastic isotropic media, the local stiffness at the surface is also

@@ -23,8 +23,8 @@ def estimate_snapshot_bytes(cfg: SimulationConfig, nt_total: int) -> int:
         if nt_total <= snap.time_start:
             frames = 0
         else:
-            frames = (nt_total - 1 - snap.time_start) // snap.time_incre + 1
-        npoints = max(0, snap.count_i) * max(0, snap.count_k)
+            frames = (nt_total - 1 - snap.time_start) // snap.time_increment + 1
+        npoints = max(0, snap.count[0]) * max(0, snap.count[1])
         ncomp = 0
         if snap.save_velocity:
             ncomp += 2
@@ -38,7 +38,7 @@ def estimate_snapshot_bytes(cfg: SimulationConfig, nt_total: int) -> int:
 
 def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
                   src_cfg: SourceConfig, dt: float, nt_total: int) -> None:
-    out_dir = cfg.output_dir
+    out_dir = cfg.output.directory
     os.makedirs(out_dir, exist_ok=True)
 
     for snap in result["snapshots"]:

@@ -86,8 +86,8 @@ To build your own model, copy an example directory and edit its
 
 ```bash
 cp -r example/elastic_iso_cfspml_code_analytic example/my_model
-# edit example/my_model/config.json (grid, time step, boundaries, medium,
-# source, stations, receiver lines, snapshots, output_dir)
+# edit example/my_model/config.json (grid, metric, time, boundaries, medium,
+# source, stations, receiver lines, snapshots, output)
 python3 -m cgfd2d example/my_model/config.json
 ```
 
@@ -109,7 +109,7 @@ the default `LEVEL=1` prints normal progress, values greater than `100` add
 detailed setup diagnostics (grid, metric, medium, timing, source/output
 counts), and values greater than `1000` add extra export/stability/result
 diagnostics. Errors return a non-zero exit status with a message on stderr.
-Outputs are written to the `output_dir` specified in the configuration.
+Outputs are written to the directory specified by `output.directory` in the configuration.
 
 ## Input and output formats
 
@@ -133,7 +133,7 @@ Outputs are written to the `output_dir` specified in the configuration.
 
 - `coord_px0_pz0.nc` and `metric_px0_pz0.nc` when export flags are enabled.
 - `media_px0_pz0.nc` when media export is enabled.
-- `<snapshot.name>.nc` with dimensions `(time, k, i)`, variable `time`
+- `<snapshots[].name>.nc` with dimensions `(time, k, i)`, variable `time`
   (actual saved times starting at `dt`), and requested velocity/stress/
   snapshot-strain variables.
 - Station SAC files `<evt>.<station>.<component>.sac` and receiver-line SAC
@@ -147,10 +147,10 @@ written; a warning is emitted when the estimated snapshot storage exceeds
 
 Output time convention: the solver samples after each RK step and boundary
 damping; no `t=0` state is written. Snapshot times start at `dt` (saved time
-`t_end = (it + 1)*dt + t0`), and SAC traces contain `nt_total =
-number_of_time_steps + 1` samples corresponding to states after time steps
-`1..nt_total`; sample index 0 is the state after the first time step. SAC
-headers follow `delta = dt`, `b = 0`, `e = delta*(npts - 1)`.
+`t_end = (it + 1)*dt + t0`), and SAC traces contain `nt_total = time.steps + 1`
+samples corresponding to states after time steps `1..nt_total`; sample index
+0 is the state after the first time step. SAC headers follow `delta = dt`,
+`b = 0`, `e = delta*(npts - 1)`.
 
 ## Post-processing
 
