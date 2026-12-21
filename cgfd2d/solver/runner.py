@@ -26,7 +26,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     dt, t0, steps = resolve_time(cfg, gd, md, verbose=verbose)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
-    src = _core.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
+    src = _core.build_source(gd.cpp, src_cfg.to_dict(), float(t0), float(dt))
     skipped_sources = list(src.skipped_source_indices)
     if skipped_sources:
         warnings.warn(
@@ -53,7 +53,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     stations = (
         parse_station_file(cfg.station_file) if cfg.station_file else []
     )
-    station_res = _core.resolve_stations(gd, stations)
+    station_res = _core.resolve_stations(gd.cpp, stations)
     skipped_stations = list(station_res["skipped"])
     if skipped_stations:
         warnings.warn(
@@ -112,7 +112,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         verbose,
     )
     log_info("start solver ...", verbose)
-    sim = _core.Simulation(gd, md, src, params)
+    sim = _core.Simulation(gd.cpp, md, src, params)
     meta = sim.metadata()
     result = dict(meta)
     result["active_snapshots"] = len(meta["snapshots"])

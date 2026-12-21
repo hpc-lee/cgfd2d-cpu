@@ -27,7 +27,7 @@ def resolve_time(cfg: SimulationConfig, gd: _core.Grid, md: _core.Medium,
 
     if cfg.time.check_stability:
         log_info("   estimate time step ...", verbose)
-        est = md.estimate_dtmax(gd, f32(CFL_ESTIMATE))
+        est = md.estimate_dtmax(gd.cpp, f32(CFL_ESTIMATE))
         dtmax = f32(est["dtmax"])
         log_info(
             "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"

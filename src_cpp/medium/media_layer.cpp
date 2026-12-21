@@ -25,7 +25,7 @@ void layer_ac_iso_har(Medium& md, const Grid& g, const LayerModel& lm,
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, har_kappa = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -50,7 +50,7 @@ void layer_ac_iso_ari(Medium& md, const Grid& g, const LayerModel& lm,
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, ari_kappa = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -75,7 +75,7 @@ void layer_el_iso_har(Medium& md, const Grid& g, const LayerModel& lm,
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, har_kappa = 0.0f, har_mu = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -106,7 +106,7 @@ void layer_el_iso_ari(Medium& md, const Grid& g, const LayerModel& lm,
   layer_loc_medium(md, g, lm, media_type);
   float ari_rho = 0.0f, ari_lam = 0.0f, ari_mu = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -136,7 +136,7 @@ void layer_el_vti_har(Medium& md, const Grid& g, const LayerModel& lm,
   layer_loc_medium(md, g, lm, media_type);
   float har_c11 = 0.0f, har_c13 = 0.0f, har_c33 = 0.0f, har_c55 = 0.0f, ari_rho = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -167,7 +167,7 @@ void layer_el_vti_ari(Medium& md, const Grid& g, const LayerModel& lm,
   layer_loc_medium(md, g, lm, media_type);
   float ari_c11 = 0.0f, ari_c13 = 0.0f, ari_c33 = 0.0f, ari_c55 = 0.0f, ari_rho = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -199,7 +199,7 @@ void layer_el_aniso_har(Medium& md, const Grid& g, const LayerModel& lm,
   float har_c11 = 0.0f, har_c13 = 0.0f, har_c15 = 0.0f, har_c33 = 0.0f,
         har_c35 = 0.0f, har_c55 = 0.0f, ari_rho = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -237,7 +237,7 @@ void layer_el_aniso_ari(Medium& md, const Grid& g, const LayerModel& lm,
   float ari_c11 = 0.0f, ari_c13 = 0.0f, ari_c15 = 0.0f, ari_c33 = 0.0f,
         ari_c35 = 0.0f, ari_c55 = 0.0f, ari_rho = 0.0f;
   run_layer_submesh(
-      g.nx, g.nz, lm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, lm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_layer_point(i, k, P, cache, var);
@@ -282,7 +282,7 @@ void layer_el_iso_tti(Medium& md, const Grid& g, const LayerModel& lm,
     md.c35[i] = 0.0f;
   }
   std::vector<float> Hx, Hz;
-  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d.data(), g.z2d.data(), Hx, Hz);
+  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d, g.z2d, Hx, Hz);
   std::vector<int> MaterNum(g.nx * g.nz, 0);
   MarkInterfaceNumber(GRID_CURV, Hx, Hz, g.nx, g.nz, MaterNum.data(), lm);
   int NI = lm.NI;
@@ -378,7 +378,7 @@ void layer_el_vti_tti(Medium& md, const Grid& g, const LayerModel& lm,
     md.c35[i] = 0.0f;
   }
   std::vector<float> Hx, Hz;
-  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d.data(), g.z2d.data(), Hx, Hz);
+  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d, g.z2d, Hx, Hz);
   std::vector<int> MaterNum(g.nx * g.nz, 0);
   MarkInterfaceNumber(GRID_CURV, Hx, Hz, g.nx, g.nz, MaterNum.data(), lm);
   int NI = lm.NI;

@@ -11,73 +11,48 @@ PYBIND11_MODULE(_core, m) {
   m.doc() = "C++ kernels for the cgfd2d curvilinear-grid elastic wave solver";
 
   py::class_<Grid>(m, "Grid")
-      .def(py::init<int, int>(), py::arg("ni"), py::arg("nk"))
-      .def("generate_cartesian", &Grid::generate_cartesian, py::arg("dx"),
-           py::arg("dz"), py::arg("x0"), py::arg("z0"))
-      .def("import_coords",
-           [](Grid& g, const py::object& x_obj, const py::object& z_obj) {
-             TensorView x(x_obj, "x");
-             TensorView z(z_obj, "z");
-             check_2d_tensor(x, g.nk, g.ni, "x");
-             check_2d_tensor(z, g.nk, g.ni, "z");
-             g.import_coords(x.data(), z.data());
-           })
-      .def("set_minmax", &Grid::set_minmax)
-      .def("calc_metric", [](Grid& g) {
-        FdScheme fd;
-        g.calc_metric(fd);
-      })
-      .def("import_metric",
-           [](Grid& g, const py::object& jac_obj, const py::object& xix_obj,
-              const py::object& xiz_obj, const py::object& ztx_obj,
-              const py::object& ztz_obj) {
-             TensorView jac(jac_obj, "jac");
-             TensorView xix(xix_obj, "xi_x");
-             TensorView xiz(xiz_obj, "xi_z");
-             TensorView ztx(ztx_obj, "zeta_x");
-             TensorView ztz(ztz_obj, "zeta_z");
-             check_2d_tensor(jac, g.nk, g.ni, "jac");
-             check_2d_tensor(xix, g.nk, g.ni, "xi_x");
-             check_2d_tensor(xiz, g.nk, g.ni, "xi_z");
-             check_2d_tensor(ztx, g.nk, g.ni, "zeta_x");
-             check_2d_tensor(ztz, g.nk, g.ni, "zeta_z");
-             g.import_metric(jac.data(), xix.data(), xiz.data(),
-                             ztx.data(), ztz.data());
-           })
-      .def("export_coord_x",
-           [](const Grid& g) {
-             return vec_to_tensor(g.export_coord_x(), {g.nk, g.ni});
-           })
-      .def("export_coord_z",
-           [](const Grid& g) {
-             return vec_to_tensor(g.export_coord_z(),
-                                        {g.nk, g.ni});
-           })
-      .def("export_metric_jac",
-           [](const Grid& g) {
-             return vec_to_tensor(g.export_metric_jac(),
-                                        {g.nk, g.ni});
-           })
-      .def("export_metric_xi_x",
-           [](const Grid& g) {
-             return vec_to_tensor(g.export_metric_xi_x(),
-                                        {g.nk, g.ni});
-           })
-      .def("export_metric_xi_z",
-           [](const Grid& g) {
-             return vec_to_tensor(g.export_metric_xi_z(),
-                                        {g.nk, g.ni});
-           })
-      .def("export_metric_zeta_x",
-           [](const Grid& g) {
-             return vec_to_tensor(g.export_metric_zeta_x(),
-                                        {g.nk, g.ni});
-           })
-      .def("export_metric_zeta_z",
-           [](const Grid& g) {
-             return vec_to_tensor(g.export_metric_zeta_z(),
-                                        {g.nk, g.ni});
-           })
+      .def(py::init([](const py::object& obj) {
+             Grid g;
+             g.ni = py::getattr(obj, "ni").cast<int>();
+             g.nk = py::getattr(obj, "nk").cast<int>();
+             g.fdx_nghosts = 3;
+             g.fdz_nghosts = 3;
+             g.nx = g.ni + 2 * g.fdx_nghosts;
+             g.nz = g.nk + 2 * g.fdz_nghosts;
+             g.ni1 = g.fdx_nghosts;
+             g.ni2 = g.ni1 + g.ni - 1;
+             g.nk1 = g.fdz_nghosts;
+             g.nk2 = g.nk1 + g.nk - 1;
+             g.siz_iz = static_cast<size_t>(g.nx);
+             g.siz_icmp = static_cast<size_t>(g.nx) * static_cast<size_t>(g.nz);
+             TensorView x(py::getattr(obj, "x"), "grid.x");
+             TensorView z(py::getattr(obj, "z"), "grid.z");
+             check_2d_tensor(x, g.nz, g.nx, "grid.x");
+             check_2d_tensor(z, g.nz, g.nx, "grid.z");
+             g.x2d = x.data();
+             g.z2d = z.data();
+             auto assign_optional = [&](const char* name, const float** dst) {
+               py::object attr = py::getattr(obj, name);
+               if (attr.is_none()) {
+                 *dst = nullptr;
+                 return;
+               }
+               TensorView tv(attr, name);
+               check_2d_tensor(tv, g.nz, g.nx, name);
+               *dst = tv.data();
+             };
+             assign_optional("jac", &g.jac);
+             assign_optional("xi_x", &g.xi_x);
+             assign_optional("xi_z", &g.xi_z);
+             assign_optional("zeta_x", &g.zeta_x);
+             assign_optional("zeta_z", &g.zeta_z);
+             g.xmin = py::getattr(obj, "xmin").cast<float>();
+             g.xmax = py::getattr(obj, "xmax").cast<float>();
+             g.zmin = py::getattr(obj, "zmin").cast<float>();
+             g.zmax = py::getattr(obj, "zmax").cast<float>();
+             return g;
+           }),
+           py::keep_alive<1, 2>())
       .def_readonly("ni", &Grid::ni)
       .def_readonly("nk", &Grid::nk)
       .def_readonly("nx", &Grid::nx)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .. import _core
+from .. import grid as grid_mod
 
 from ..config.models import SimulationConfig
 from ..io import media as media_io
@@ -10,27 +11,24 @@ from ..io import netcdf as io_netcdf
 from .progress import log_detail, log_diagnostic, log_info
 
 
-def prepare_grid(cfg: SimulationConfig,
-                 verbose: int = 1) -> _core.Grid:
+def prepare_grid(cfg: SimulationConfig, verbose: int = 1) -> grid_mod.Grid:
     ni, nk = cfg.grid.shape
     log_info("allocate grid vars ...", verbose)
-    gd = _core.Grid(ni, nk)
     grid_cfg = cfg.grid
     if grid_cfg.type == "cartesian":
         log_info("generate cartesian grid in code ...", verbose)
         dx, dz = grid_cfg.spacing
         x0, z0 = grid_cfg.origin
-        gd.generate_cartesian(dx, dz, x0, z0)
+        gd = grid_mod.generate_cartesian(ni, nk, dx, dz, x0, z0)
     else:
         log_info("import grid vars ...", verbose)
         x, z = io_netcdf.read_coord_file(grid_cfg.directory)
         if x.shape != (nk, ni) or z.shape != (nk, ni):
             raise ValueError(
-                f"Imported coord shape {x.shape}/{z.shape} does not match "
-                f"grid (nk, ni)=({nk}, {ni})"
+                f"Imported coord shape {tuple(x.shape)}/{tuple(z.shape)} "
+                f"does not match grid (nk, ni)=({nk}, {ni})"
             )
-        gd.import_coords(x, z)
-    gd.set_minmax()
+        gd = grid_mod.import_coords(ni, nk, x, z)
     log_detail(
         f"grid: type={grid_cfg.type}, shape=({ni},{nk}), "
         f"total_shape=({gd.nx},{gd.nz}), bounds="
@@ -48,8 +46,8 @@ def prepare_grid(cfg: SimulationConfig,
         log_info("export coord to file ...", verbose)
         io_netcdf.write_coord_file(
             cfg.output.grid_directory,
-            gd.export_coord_x(),
-            gd.export_coord_z(),
+            grid_mod.export_coord_x(gd),
+            grid_mod.export_coord_z(gd),
             ni,
             nk,
         )
@@ -58,7 +56,7 @@ def prepare_grid(cfg: SimulationConfig,
     return gd
 
 
-def prepare_metric(cfg: SimulationConfig, gd: _core.Grid,
+def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
                    verbose: int = 1) -> None:
     ni, nk = cfg.grid.shape
     metric_cfg = cfg.metric
@@ -75,29 +73,17 @@ def prepare_metric(cfg: SimulationConfig, gd: _core.Grid,
     )
     if metric_cfg.type == "calculate":
         log_info("calculate metrics ...", verbose)
-        gd.calc_metric()
+        grid_mod.calc_metric(gd)
     else:
         log_info("import metric file ...", verbose)
         metric = io_netcdf.read_metric_file(metric_cfg.directory)
-        gd.import_metric(
-            metric["jac"],
-            metric["xi_x"],
-            metric["xi_z"],
-            metric["zeta_x"],
-            metric["zeta_z"],
-        )
+        grid_mod.import_metric(gd, metric)
 
     if cfg.output.export_metric:
         log_info("export metric to file ...", verbose)
         io_netcdf.write_metric_file(
             cfg.output.grid_directory,
-            {
-                "jac": gd.export_metric_jac(),
-                "xi_x": gd.export_metric_xi_x(),
-                "xi_z": gd.export_metric_xi_z(),
-                "zeta_x": gd.export_metric_zeta_x(),
-                "zeta_z": gd.export_metric_zeta_z(),
-            },
+            grid_mod.export_metric(gd),
             ni,
             nk,
         )
@@ -105,7 +91,7 @@ def prepare_metric(cfg: SimulationConfig, gd: _core.Grid,
         log_info("do not export metric", verbose)
 
 
-def prepare_medium(cfg: SimulationConfig, gd: _core.Grid,
+def prepare_medium(cfg: SimulationConfig, gd: grid_mod.Grid,
                    verbose: int = 1) -> _core.Medium:
     ni, nk = cfg.grid.shape
     log_info("allocate media vars ...", verbose)
@@ -114,7 +100,7 @@ def prepare_medium(cfg: SimulationConfig, gd: _core.Grid,
     medium_kind = int(med_cfg.kind)
     visco_kind = int(visco_cfg.kind) if visco_cfg is not None else 0
     nmaxwell = int(visco_cfg.number_of_maxwell) if visco_cfg is not None else 0
-    md = _core.Medium(gd, medium_kind, visco_kind, nmaxwell)
+    md = _core.Medium(gd.cpp, medium_kind, visco_kind, nmaxwell)
     if medium_kind == 5:
         md.set_visco_Qs_freq(float(visco_cfg.Qs_freq))
     way = med_cfg.input
@@ -144,17 +130,17 @@ def prepare_medium(cfg: SimulationConfig, gd: _core.Grid,
                     f"Imported media component {name} shape {arr.shape} does "
                     f"not match ({nk},{ni})"
                 )
-            md.set_component_physical(gd, name, arr)
+            md.set_component_physical(gd.cpp, name, arr)
     elif way == "layer":
         log_info("read and discretize layer medium file ...", verbose)
         lm = media_io.parse_layer_file(med_cfg.layer_file)
-        md.set_layer(gd, lm, med_cfg.equivalent_method)
+        md.set_layer(gd.cpp, lm, med_cfg.equivalent_method)
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
         gm = media_io.parse_grid_file(
             med_cfg.grid_file, float(gd.xmin), float(gd.xmax)
         )
-        md.set_grid(gd, gm, med_cfg.equivalent_method)
+        md.set_grid(gd.cpp, gm, med_cfg.equivalent_method)
     else:
         raise ValueError(f"Unsupported medium input: {way}")
 

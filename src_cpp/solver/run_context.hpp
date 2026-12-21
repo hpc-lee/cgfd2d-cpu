@@ -147,11 +147,11 @@ struct RunContext {
         c35(m.c35.empty() ? nullptr : m.c35.data()),
         c55(m.c55.empty() ? nullptr : m.c55.data()),
         Qs(m.Qs.empty() ? nullptr : m.Qs.data()),
-        jac(g.jac.data()),
-        xi_x(g.xi_x.data()),
-        xi_z(g.xi_z.data()),
-        zt_x(g.zeta_x.data()),
-        zt_z(g.zeta_z.data()) {
+        jac(g.jac),
+        xi_x(g.xi_x),
+        xi_z(g.xi_z),
+        zt_x(g.zeta_x),
+        zt_z(g.zeta_z) {
     rhs_view = split_wavefield(w_rhs, siz_icmp, ncmp);
   }
 

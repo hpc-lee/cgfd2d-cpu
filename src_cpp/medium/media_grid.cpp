@@ -47,7 +47,7 @@ void grid_ac_iso_har(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -81,7 +81,7 @@ void grid_ac_iso_ari(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -115,7 +115,7 @@ void grid_el_iso_har(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -154,7 +154,7 @@ void grid_el_iso_ari(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -194,7 +194,7 @@ void grid_el_vti_har(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -235,7 +235,7 @@ void grid_el_vti_ari(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -277,7 +277,7 @@ void grid_el_aniso_har(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -325,7 +325,7 @@ void grid_el_aniso_ari(Medium& md, const Grid& g, const GridModel& gm,
     layer_indx.insert(cum);
   }
   run_grid_submesh(
-      g.nx, g.nz, gm.NL, gm, g.x2d.data(), g.z2d.data(),
+      g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[8] = {0};
         int on = assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
@@ -374,7 +374,7 @@ void grid_el_iso_tti(Medium& md, const Grid& g, const GridModel& gm,
   std::vector<float> xvec(NX);
   for (int i = 0; i < NX; i++) xvec[i] = gm.MINX + gm.DX * i;
   std::vector<float> Hx, Hz;
-  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d.data(), g.z2d.data(), Hx, Hz);
+  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d, g.z2d, Hx, Hz);
   std::vector<int> MaterNum(g.nx * g.nz, 0);
   MarkLayerNumber(GRID_CURV, Hx, Hz, g.nx, g.nz, gm.NL, gm.NGz,
                   MaterNum.data(), gm);
@@ -478,7 +478,7 @@ void grid_el_vti_tti(Medium& md, const Grid& g, const GridModel& gm,
   std::vector<float> xvec(NX);
   for (int i = 0; i < NX; i++) xvec[i] = gm.MINX + gm.DX * i;
   std::vector<float> Hx, Hz;
-  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d.data(), g.z2d.data(), Hx, Hz);
+  GenerateHalfGrid(g.nx, g.nz, GRID_CURV, g.x2d, g.z2d, Hx, Hz);
   std::vector<int> MaterNum(g.nx * g.nz, 0);
   MarkLayerNumber(GRID_CURV, Hx, Hz, g.nx, g.nz, gm.NL, gm.NGz,
                   MaterNum.data(), gm);
