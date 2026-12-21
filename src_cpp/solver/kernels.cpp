@@ -329,13 +329,19 @@ void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
       float* pml_Vx = abs_vars_cur + ps.aux_pos[0];
       float* pml_Vz = abs_vars_cur + ps.aux_pos[1];
       float* pml_S0 = abs_vars_cur + ps.aux_pos[2];
-      float* pml_S1 = abs_vars_cur + ps.aux_pos[3];
-      float* pml_S2 = abs_vars_cur + ps.aux_pos[4];
       float* pml_hVx = abs_vars_rhs + ps.aux_pos[0];
       float* pml_hVz = abs_vars_rhs + ps.aux_pos[1];
       float* pml_hS0 = abs_vars_rhs + ps.aux_pos[2];
-      float* pml_hS1 = abs_vars_rhs + ps.aux_pos[3];
-      float* pml_hS2 = abs_vars_rhs + ps.aux_pos[4];
+      float* pml_S1 = nullptr;
+      float* pml_S2 = nullptr;
+      float* pml_hS1 = nullptr;
+      float* pml_hS2 = nullptr;
+      if constexpr (!Policy::kIsAcoustic) {
+        pml_S1 = abs_vars_cur + ps.aux_pos[3];
+        pml_S2 = abs_vars_cur + ps.aux_pos[4];
+        pml_hS1 = abs_vars_rhs + ps.aux_pos[3];
+        pml_hS2 = abs_vars_rhs + ps.aux_pos[4];
+      }
 
       if (idim == 0) {
         long iptr_a = 0;

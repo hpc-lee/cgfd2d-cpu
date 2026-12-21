@@ -8,7 +8,7 @@ import numpy as np
 from netCDF4 import Dataset
 
 from ..io.netcdf import counts_1based, read_2d_var, subsample_bounds
-from ._shared import load_raw_config as _load_raw_config
+from ..config import load_config
 
 _counts_1based = counts_1based
 _read_2d_var = read_2d_var
@@ -48,10 +48,10 @@ def gather_metric(output_dir: str, varnm: str, subs, subc, subt):
 def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
                 subs, subc, subt, snap_id: int = 1):
     """Read one snapshot layer (nlayer is 1-based), returning (v, t)."""
-    par = _load_raw_config(parfnm)
-    snap = par["snapshot"][snap_id - 1]
-    snap_name = snap.get("name", "volume_vel")
-    snap_subc = snap["grid_index_count"]
+    cfg = load_config(parfnm)
+    snap = cfg.snapshots[snap_id - 1]
+    snap_name = snap.name or "volume_vel"
+    snap_subc = [snap.count_i, snap.count_k]
 
     fname = os.path.join(output_dir, f"{snap_name}.nc")
     if not os.path.exists(fname):

@@ -7,6 +7,15 @@ from typing import Any, Dict, List, Tuple
 
 
 @dataclass
+class TimeConfig:
+    size_of_time_step: float
+    number_of_time_steps: int
+    time_window_length: float
+    time_start: float
+    check_stability: int
+
+
+@dataclass
 class SideBoundaryConfig:
     pml: int = 0
     ablexp: int = 0
@@ -153,14 +162,10 @@ class SimulationConfig:
     is_export_media: int
     media_export_dir: str
     source_file: str
-    is_export_source: int
-    source_export_dir: str
     output_dir: str
     station_file: str
     receiver_lines: List[ReceiverLineConfig]
     snapshots: List[SnapshotConfig]
-    check_nan_every_nummber_of_steps: int = 0
-    output_all: int = 0
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     def summary(self) -> str:

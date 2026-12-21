@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from cgfd2d import config, solver
+from cgfd2d.solver.strain import compute_strain_traces
 from cgfd2d.io import sac
 from cgfd2d.post import (
     draw_grid_coord,
@@ -126,6 +127,12 @@ class TestPostProcessing(unittest.TestCase):
         self.assertEqual(v.shape, (31, 51))
         self.assertTrue(np.all(np.isfinite(v)))
         self.assertAlmostEqual(t, 0.011, places=5)
+
+    def test_strain_conversion_is_float32(self):
+        data = np.arange(15, dtype=np.float32).reshape(5, 3)
+        Exx, Ezz, Exz = compute_strain_traces(data, 1.5e9, 6.0e9)
+        for arr in (Exx, Ezz, Exz):
+            self.assertEqual(arr.dtype, np.float32)
 
     def test_sac_reader(self):
         fn = os.path.join(self.td, "evt_post.sta1.Vx.sac")

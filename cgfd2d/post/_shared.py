@@ -2,15 +2,8 @@
 
 from __future__ import annotations
 
-import json
-
-from ..config import remove_comment_keys
+from ..config import load_config
 from ..io.text import first_non_comment_line
-
-
-def load_raw_config(fname: str) -> dict:
-    with open(fname, "r", encoding="utf-8") as f:
-        return remove_comment_keys(json.load(f))
 
 
 def event_name(fname: str) -> str:

@@ -137,11 +137,11 @@ The `medium` object selects the material type and how it is supplied:
 
 ### Medium coefficient storage
 
-The C++ `Medium` object stores the density field internally in
-`Medium::slowness`. During setup this array holds density (`rho`); before
-time stepping, `Medium::convert_density_to_slowness()` converts it in place
-to slowness (`1 / rho`), which is the quantity used by the velocity update
-kernels (`ctx.slw`). The Python property name and exported medium component
+The C++ `Medium` object keeps physical density in `Medium::density` and the
+derived `1/rho` field in `Medium::slowness`. Before each time-stepping run,
+`Medium::prepare_for_time_stepping()` rebuilds `slowness` from `density`
+without mutating the physical density; the velocity update kernels read
+`Medium::slowness`. The Python property name and exported medium component
 remain `rho` (physical density).
 
 ### `medium.type`
@@ -212,7 +212,7 @@ When `medium.type` is `elastic_viscoelastic_iso` / `viscoelastic_iso`, add:
 | Key | Type | Description |
 |---|---|---|
 | `in_source_file` | string | Required path to the `.src` source file. |
-| `is_export_source`, `source_export_dir` | int/string | Accepted for configuration compatibility; not used by the CPU solver. |
+| `is_export_source`, `source_export_dir`, `check_nan_every_nummber_of_steps`, `output_all` | various | Recognized for input-file compatibility but not used by the CPU solver. |
 
 ### Source file (`.src`) format
 

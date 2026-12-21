@@ -120,7 +120,7 @@ def parse_config(raw: Dict[str, Any]) -> SimulationConfig:
     metric_cfg = parse_metric(raw)
     is_export_metric = int(raw.get("is_export_metric", 1))
 
-    medium_cfg = parse_medium(raw, time_cfg["size_of_time_step"])
+    medium_cfg = parse_medium(raw, time_cfg.size_of_time_step)
     visco_cfg = parse_visco(raw, medium_cfg, medium_cfg.kind)
 
     is_export_media = int(raw.get("is_export_media", 1))
@@ -141,11 +141,11 @@ def parse_config(raw: Dict[str, Any]) -> SimulationConfig:
     return SimulationConfig(
         ni=ni,
         nk=nk,
-        size_of_time_step=float(time_cfg["size_of_time_step"]),
-        number_of_time_steps=int(time_cfg["number_of_time_steps"]),
-        time_window_length=float(time_cfg["time_window_length"]),
-        time_start=float(time_cfg["time_start"]),
-        check_stability=int(time_cfg["check_stability"]),
+        size_of_time_step=time_cfg.size_of_time_step,
+        number_of_time_steps=time_cfg.number_of_time_steps,
+        time_window_length=time_cfg.time_window_length,
+        time_start=time_cfg.time_start,
+        check_stability=time_cfg.check_stability,
         boundary=boundary,
         grid=grid_cfg,
         is_export_grid=is_export_grid,
@@ -157,16 +157,10 @@ def parse_config(raw: Dict[str, Any]) -> SimulationConfig:
         is_export_media=is_export_media,
         media_export_dir=media_export_dir,
         source_file=source_file,
-        is_export_source=int(raw.get("is_export_source", 1)),
-        source_export_dir=str(raw.get("source_export_dir", "")),
         output_dir=output_dir,
         station_file=station_file,
         receiver_lines=receiver_lines,
         snapshots=snapshots,
-        check_nan_every_nummber_of_steps=int(
-            raw.get("check_nan_every_nummber_of_steps", 0)
-        ),
-        output_all=int(raw.get("output_all", 0)),
         raw=raw,
     )
 

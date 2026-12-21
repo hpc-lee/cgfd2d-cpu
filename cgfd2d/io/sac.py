@@ -1,4 +1,4 @@
-"""SAC writer reproducing the layout of src/lib/sacLib.c."""
+"""Little-endian SAC trace writer and minimal reader."""
 
 from __future__ import annotations
 
@@ -37,10 +37,10 @@ _BASE_HEADER = bytes(_init_header_bytes())
 
 def write_sac(path: str, trace: np.ndarray, delta: float, stla: float,
               stel: float, npts: int | None = None) -> None:
-    """Write a SAC file with the same header fields as sacExport1C1R.
+    """Write one SAC trace with the standard little-endian header layout.
 
-    The C routine is always called with evt_x=evt_y=evt_z=evt_d=0,
-    stlo=0, stdp=delta, cmpaz=cmpinc=0, nvhdr=6, iftype=1, leven=1.
+    Unused event/orientation fields are left at the SAC default fill values;
+    ``nvhdr=6``, ``iftype=1`` (time series), and ``leven=1`` are set.
     """
     data = np.asarray(trace, dtype="<f4")
     if npts is None:
@@ -160,7 +160,7 @@ class SacTrace:
 
 
 def read_sac(path: str) -> SacTrace:
-    """Read a little-endian SAC file written by sacLib-compatible writer."""
+    """Read a little-endian SAC file written by this package."""
     with open(path, "rb") as f:
         raw = f.read()
     if len(raw) < _SAC_HEADER_BYTES:

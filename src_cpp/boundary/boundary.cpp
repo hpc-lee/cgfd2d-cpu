@@ -242,7 +242,8 @@ void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
       ps.aux_siz_icmp = static_cast<size_t>(ax) * static_cast<size_t>(az);
       ps.aux_ncmp = aux_ncmp;
       ps.aux_siz_ilevel = ps.aux_siz_icmp * aux_ncmp;
-      for (int icmp = 0; icmp < 5; icmp++) {
+      ps.aux_pos.resize(aux_ncmp);
+      for (int icmp = 0; icmp < aux_ncmp; icmp++) {
         ps.aux_pos[icmp] = static_cast<size_t>(icmp) * ps.aux_siz_icmp;
       }
       ps.aux_var.assign(4 * ps.aux_siz_ilevel, 0.0f);

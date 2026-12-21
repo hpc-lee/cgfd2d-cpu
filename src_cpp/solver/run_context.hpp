@@ -79,17 +79,9 @@ struct RunContext {
   Source& src;
   Boundary bdry;
   const FdScheme& fd;
-  const SimulationParams& par;
-  float dt;
-  int nt_total;
-  float t0;
-  float* w_pre;
-  float* w_tmp;
   float* __restrict__ w_rhs;
-  float* w_end;
   int ncmp;
   size_t siz_icmp;
-  size_t siz_ilevel;
   const float* __restrict__ lam;
   const float* __restrict__ mu;
   const float* __restrict__ slw;
@@ -135,24 +127,15 @@ struct RunContext {
   }
 
   RunContext(Grid& g, Medium& m, Source& s, const FdScheme& f,
-             const SimulationParams& p, Boundary&& b, float* pre, float* tmp,
-             float* rhs, float* end, int ncmp_)
+             Boundary&& b, float* rhs, int ncmp_)
       : gd(g),
         md(m),
         src(s),
         bdry(std::move(b)),
         fd(f),
-        par(p),
-        dt(p.dt),
-        nt_total(p.nt_total),
-        t0(p.t0),
-        w_pre(pre),
-        w_tmp(tmp),
         w_rhs(rhs),
-        w_end(end),
         ncmp(ncmp_),
         siz_icmp(g.siz_icmp),
-        siz_ilevel(static_cast<size_t>(ncmp_) * g.siz_icmp),
         lam(m.lambda.empty() ? nullptr : m.lambda.data()),
         mu(m.mu.empty() ? nullptr : m.mu.data()),
         slw(m.slowness.data()),

@@ -189,7 +189,7 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
     bdry_holder.calc_free_matrix(gd, md);
   }
 
-  md.convert_density_to_slowness();
+  md.prepare_for_time_stepping();
 
   // Allocate wavefield: pre/tmp/rhs/end levels
   std::vector<float> wav(4 * siz_ilevel, 0.0f);
@@ -198,8 +198,8 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
   float* w_rhs = wav.data() + 2 * siz_ilevel;
   float* w_end = wav.data() + 3 * siz_ilevel;
 
-  detail::RunContext ctx(gd, md, src, fd, params, std::move(bdry_holder),
-                         w_pre, w_tmp, w_rhs, w_end, ncmp);
+  detail::RunContext ctx(gd, md, src, fd, std::move(bdry_holder), w_rhs,
+                         ncmp);
 
   // Time loop
   for (int it = 0; it < nt_total; it++) {

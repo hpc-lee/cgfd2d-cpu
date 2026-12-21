@@ -121,6 +121,20 @@ class TestGridMedium(unittest.TestCase):
                                       md_code.export_lambda())
         np.testing.assert_array_equal(md.export_mu(), md_code.export_mu())
 
+    def test_prepare_for_time_stepping_is_idempotent(self):
+        gd = cpu.Grid(11, 7)
+        gd.generate_cartesian(10.0, 10.0, 0.0, -60.0)
+        gd.set_minmax()
+        md = cpu.Medium(gd)
+        md.set_code_el_iso()
+        rho = md.export_rho()
+        md.prepare_for_time_stepping()
+        slow1 = md.export_slowness()
+        np.testing.assert_allclose(slow1, np.float32(1.0) / rho, rtol=1e-7)
+        md.prepare_for_time_stepping()
+        np.testing.assert_array_equal(md.export_rho(), rho)
+        np.testing.assert_array_equal(md.export_slowness(), slow1)
+
     def test_imported_medium(self):
         gd = cpu.Grid(11, 7)
         gd.generate_cartesian(10.0, 10.0, 0.0, -60.0)

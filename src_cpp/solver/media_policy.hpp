@@ -13,6 +13,23 @@ namespace detail {
 // relation (stress rates from velocity gradients and the face-velocity
 // matrix used at the free surface); loop bounds, boundary regions and the
 // point-update hot paths are shared by all media.
+inline void add_source_force(const RunContext& ctx, size_t iptr, float V,
+                             float fx, float fz) {
+  ctx.rhs_view.vx[iptr] += fx * V;
+  ctx.rhs_view.vz[iptr] += fz * V;
+}
+
+inline void add_source_moment(const RunContext& ctx, size_t iptr, float rjac,
+                              float Mxx, float Mzz, float Mxz) {
+  ctx.rhs_view.txx[iptr] -= Mxx * rjac;
+  ctx.rhs_view.tzz[iptr] -= Mzz * rjac;
+  ctx.rhs_view.txz[iptr] -= Mxz * rjac;
+}
+
+inline void add_elastic_component_names(std::vector<std::string>& names) {
+  names.insert(names.end(), {"Vx", "Vz", "Txx", "Tzz", "Txz"});
+}
+
 struct ElasticIsoPolicy {
   static constexpr bool kIsAcoustic = false;
   static constexpr const char* kName = "elastic_iso";
@@ -66,15 +83,12 @@ struct ElasticIsoPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.rhs_view.vx[iptr] += fx * V;
-    ctx.rhs_view.vz[iptr] += fz * V;
+    add_source_force(ctx, iptr, V, fx, fz);
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mxx, float Mzz,
                                    float Mxz) {
-    ctx.rhs_view.txx[iptr] -= Mxx * rjac;
-    ctx.rhs_view.tzz[iptr] -= Mzz * rjac;
-    ctx.rhs_view.txz[iptr] -= Mxz * rjac;
+    add_source_moment(ctx, iptr, rjac, Mxx, Mzz, Mxz);
   }
 
   static inline int ncmp(const Medium& md) {
@@ -86,7 +100,7 @@ struct ElasticIsoPolicy {
   }
   static inline void component_names(const Medium& md,
                                      std::vector<std::string>& names) {
-    names.insert(names.end(), {"Vx", "Vz", "Txx", "Tzz", "Txz"});
+    add_elastic_component_names(names);
     if (md.kind == MediumKind::ViscoelasticIso &&
         md.visco_kind == ViscoKind::GMB) {
       for (int n = 0; n < md.nmaxwell; n++) {
@@ -159,20 +173,17 @@ struct ElasticVtiPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.rhs_view.vx[iptr] += fx * V;
-    ctx.rhs_view.vz[iptr] += fz * V;
+    add_source_force(ctx, iptr, V, fx, fz);
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mxx, float Mzz,
                                    float Mxz) {
-    ctx.rhs_view.txx[iptr] -= Mxx * rjac;
-    ctx.rhs_view.tzz[iptr] -= Mzz * rjac;
-    ctx.rhs_view.txz[iptr] -= Mxz * rjac;
+    add_source_moment(ctx, iptr, rjac, Mxx, Mzz, Mxz);
   }
   static inline int ncmp(const Medium&) { return 5; }
   static inline void component_names(const Medium&,
                                      std::vector<std::string>& names) {
-    names.insert(names.end(), {"Vx", "Vz", "Txx", "Tzz", "Txz"});
+    add_elastic_component_names(names);
   }
   static inline bool snapshot_strain_supported(const Medium&) { return false; }
   static inline void receiver_stiffness(const Medium&, size_t, float& lam0,
@@ -250,20 +261,17 @@ struct ElasticAnisoPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.rhs_view.vx[iptr] += fx * V;
-    ctx.rhs_view.vz[iptr] += fz * V;
+    add_source_force(ctx, iptr, V, fx, fz);
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mxx, float Mzz,
                                    float Mxz) {
-    ctx.rhs_view.txx[iptr] -= Mxx * rjac;
-    ctx.rhs_view.tzz[iptr] -= Mzz * rjac;
-    ctx.rhs_view.txz[iptr] -= Mxz * rjac;
+    add_source_moment(ctx, iptr, rjac, Mxx, Mzz, Mxz);
   }
   static inline int ncmp(const Medium&) { return 5; }
   static inline void component_names(const Medium&,
                                      std::vector<std::string>& names) {
-    names.insert(names.end(), {"Vx", "Vz", "Txx", "Tzz", "Txz"});
+    add_elastic_component_names(names);
   }
   static inline bool snapshot_strain_supported(const Medium&) { return false; }
   static inline void receiver_stiffness(const Medium&, size_t, float& lam0,
@@ -319,8 +327,7 @@ struct AcousticIsoPolicy {
 
   static inline void source_force(const RunContext& ctx, size_t iptr, float V,
                                   float fx, float fz) {
-    ctx.rhs_view.vx[iptr] += fx * V;
-    ctx.rhs_view.vz[iptr] += fz * V;
+    add_source_force(ctx, iptr, V, fx, fz);
   }
   static inline void source_moment(const RunContext& ctx, size_t iptr,
                                    float rjac, float Mii, float, float) {

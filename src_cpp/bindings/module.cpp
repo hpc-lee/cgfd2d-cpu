@@ -179,6 +179,11 @@ PYBIND11_MODULE(cgfd2d_cpu, m) {
              int ni = md.nx - 6, nk = md.nz - 6;
              return vec_to_array<float>(md.export_rho(), {nk, ni});
            })
+      .def("export_slowness",
+           [](const Medium& md) {
+             int ni = md.nx - 6, nk = md.nz - 6;
+             return vec_to_array<float>(md.export_slowness(), {nk, ni});
+           })
       .def("export_lambda",
            [](const Medium& md) {
              int ni = md.nx - 6, nk = md.nz - 6;
@@ -189,8 +194,8 @@ PYBIND11_MODULE(cgfd2d_cpu, m) {
              int ni = md.nx - 6, nk = md.nz - 6;
              return vec_to_array<float>(md.export_mu(), {nk, ni});
            })
-      .def("convert_density_to_slowness",
-           &Medium::convert_density_to_slowness)
+      .def("prepare_for_time_stepping",
+           &Medium::prepare_for_time_stepping)
       .def_readonly("kind", &Medium::kind)
       .def_readonly("visco_kind", &Medium::visco_kind)
       .def_readonly("nmaxwell", &Medium::nmaxwell)

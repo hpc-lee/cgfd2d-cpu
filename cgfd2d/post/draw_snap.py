@@ -9,7 +9,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from PIL import Image
 
-from ._shared import load_raw_config as _load_raw_config
+from ..config import load_config
 from .netcdf_io import gather_coord, gather_snap
 
 
@@ -19,11 +19,11 @@ def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",
               scl_caxis=None, flag_km: int = 1, flag_print: int = 0,
               savegif: int = 1, scl_daspect=(1, 1, 1), clrmp: str = "jet",
               taut: float = 0.5, save_dir: str = ".", show: bool = False):
-    par = _load_raw_config(parfnm)
-    snap = par["snapshot"][id - 1]
-    snap_subs = [int(v) for v in snap["grid_index_start"]]
-    snap_subc = [int(v) for v in snap["grid_index_count"]]
-    snap_subt = [int(v) for v in snap["grid_index_incre"]]
+    cfg = load_config(parfnm)
+    snap = cfg.snapshots[id - 1]
+    snap_subs = [snap.start_i, snap.start_k]
+    snap_subc = [snap.count_i, snap.count_k]
+    snap_subt = [snap.inc_i, snap.inc_k]
 
     subs1 = [snap_subs[d] + (subs[d] - 1) * snap_subt[d] + 1
              for d in range(2)]

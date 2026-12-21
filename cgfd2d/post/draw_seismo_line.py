@@ -9,20 +9,20 @@ import numpy as np
 
 from ..io.sac import read_sac
 from ._shared import event_name as _first_non_comment_line
-from ._shared import load_raw_config as _load_raw_config
+from ..config import load_config
 
 
 def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
                      recid: int = 1, varnm: str = "Vx",
                      flag_print: int = 0, out_dir: str = ".",
                      show: bool = False):
-    del recid  # reserved for API compatibility
-    par = _load_raw_config(parfnm)
-    lineprefix = _first_non_comment_line(par["in_source_file"])
+    del recid  # reserved for signature stability
+    cfg = load_config(parfnm)
+    lineprefix = _first_non_comment_line(cfg.source_file)
 
-    line = par["receiver_line"][lineid - 1]
-    linenm = line["name"]
-    nrec = int(line["grid_index_count"])
+    line = cfg.receiver_lines[lineid - 1]
+    linenm = line.name
+    nrec = int(line.count)
 
     seismodata = None
     seismot = None

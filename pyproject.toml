@@ -6,8 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "cgfd2d"
 dynamic = ["version"]
 description = "2D curvilinear-grid finite-difference elastic wave simulator (CPU)"
+license = {text = "MIT"}
 requires-python = ">=3.8"
 dependencies = ["numpy", "netCDF4"]
+
+[project.optional-dependencies]
+plotting = ["matplotlib", "pillow", "scipy"]
 
 [project.scripts]
 cgfd2d = "cgfd2d.__main__:main"

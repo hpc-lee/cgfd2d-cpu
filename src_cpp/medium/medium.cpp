@@ -55,6 +55,7 @@ Medium::Medium(const Grid& g, MediumKind kind_, ViscoKind visco_kind_,
       nk(g.nk),
       siz_iz(g.siz_iz),
       siz_icmp(g.siz_icmp) {
+  density.assign(siz_icmp, 0.0f);
   slowness.assign(siz_icmp, 0.0f);
   if (kind == MediumKind::AcousticIso) {
     kappa.assign(siz_icmp, 0.0f);
@@ -135,7 +136,7 @@ bool Medium::has_component(const std::string& name) const {
 
 std::vector<float> Medium::export_component(const std::string& name) const {
   const std::vector<float>* v = nullptr;
-  if (name == "rho") v = &slowness;
+  if (name == "rho") v = &density;
   else if (name == "kappa") v = &kappa;
   else if (name == "lambda") v = &lambda;
   else if (name == "mu") v = &mu;
@@ -161,6 +162,9 @@ std::vector<float> Medium::export_component(const std::string& name) const {
 }
 
 std::vector<float> Medium::export_rho() const {
+  return export_medium_physical(density, nx, nz, siz_iz);
+}
+std::vector<float> Medium::export_slowness() const {
   return export_medium_physical(slowness, nx, nz, siz_iz);
 }
 std::vector<float> Medium::export_lambda() const {
@@ -178,7 +182,7 @@ void Medium::set_component_physical(const Grid& g, const std::string& name,
   if (!has_component(name)) {
     throw std::runtime_error("medium component not present: " + name);
   }
-  if (name == "rho") copy_physical_and_symmetrize(g, slowness, phys);
+  if (name == "rho") copy_physical_and_symmetrize(g, density, phys);
   else if (name == "kappa") copy_physical_and_symmetrize(g, kappa, phys);
   else if (name == "lambda") copy_physical_and_symmetrize(g, lambda, phys);
   else if (name == "mu") copy_physical_and_symmetrize(g, mu, phys);
@@ -217,7 +221,7 @@ void Medium::set_code_ac_iso() {
       float rho_l = 1500.0;
       float kappa_l = Vp * Vp * rho_l;
       kappa[iptr] = kappa_l;
-      slowness[iptr] = rho_l;
+      density[iptr] = rho_l;
     }
   }
 }
@@ -234,7 +238,7 @@ void Medium::set_code_el_iso() {
       float lam_l = Vp * Vp * rho_l - 2.0 * mu_l;
       lambda[iptr] = lam_l;
       mu[iptr] = mu_l;
-      slowness[iptr] = rho_l;
+      density[iptr] = rho_l;
     }
   }
 }
@@ -245,7 +249,7 @@ void Medium::set_code_el_vti() {
       size_t iptr = static_cast<size_t>(i) +
                     static_cast<size_t>(k) * siz_iz;
       float rho_l = 1500.0;
-      slowness[iptr] = rho_l;
+      density[iptr] = rho_l;
       c11[iptr] = static_cast<float>(25.2 * 1e9);
       c13[iptr] = static_cast<float>(10.9620 * 1e9);
       c33[iptr] = static_cast<float>(18.0 * 1e9);
@@ -260,7 +264,7 @@ void Medium::set_code_el_aniso() {
       size_t iptr = static_cast<size_t>(i) +
                     static_cast<size_t>(k) * siz_iz;
       float rho_l = 1500.0;
-      slowness[iptr] = rho_l;
+      density[iptr] = rho_l;
       c11[iptr] = static_cast<float>(25.2 * 1e9);
       c13[iptr] = static_cast<float>(10.9620 * 1e9);
       c15[iptr] = 0.0f;
@@ -285,7 +289,7 @@ void Medium::set_code_vis_iso(float Qs_freq, float fr, float fmin, float fmax) {
         float lam_l = Vp * Vp * rho_l - 2.0 * mu_l;
         lambda[iptr] = lam_l;
         mu[iptr] = mu_l;
-        slowness[iptr] = rho_l;
+        density[iptr] = rho_l;
         Qs[iptr] = 40.0f;
         Qp[iptr] = 80.0f;
       }
@@ -294,7 +298,7 @@ void Medium::set_code_vis_iso(float Qs_freq, float fr, float fmin, float fmax) {
     (void)fmin;
     (void)fmax;
   } else {
-    // Graves Qs: elastic isotropic background with Qs = 20 (md_gen_test_Qs)
+    // Graves Qs: elastic isotropic background with Qs = 20.
     for (int k = 0; k < nz; k++) {
       for (int i = 0; i < nx; i++) {
         size_t iptr = static_cast<size_t>(i) +
@@ -306,7 +310,7 @@ void Medium::set_code_vis_iso(float Qs_freq, float fr, float fmin, float fmax) {
         float lam_l = Vp * Vp * rho_l - 2.0 * mu_l;
         lambda[iptr] = lam_l;
         mu[iptr] = mu_l;
-        slowness[iptr] = rho_l;
+        density[iptr] = rho_l;
         Qs[iptr] = 20.0f;
       }
     }
@@ -334,13 +338,14 @@ void Medium::set_code() {
   }
 }
 
-void Medium::convert_density_to_slowness() {
+void Medium::prepare_for_time_stepping() {
+  if (slowness.size() != siz_icmp) {
+    slowness.assign(siz_icmp, 0.0f);
+  }
   for (size_t iptr = 0; iptr < siz_icmp; iptr++) {
-    if (slowness[iptr] > 1e-10f) {
-      slowness[iptr] = static_cast<float>(1.0 / slowness[iptr]);
-    } else {
-      slowness[iptr] = 0.0f;
-    }
+    const float rho = density[iptr];
+    slowness[iptr] =
+        rho > 1e-10f ? static_cast<float>(1.0 / rho) : 0.0f;
   }
 }
 
@@ -383,16 +388,16 @@ DtEstimate Medium::estimate_dtmax(const Grid& g, float CFL) const {
 
       if (kind == MediumKind::AcousticIso) {
         Vp = static_cast<float>(
-            std::sqrt(static_cast<double>(kappa[iptr] / slowness[iptr])));
+            std::sqrt(static_cast<double>(kappa[iptr] / density[iptr])));
       } else if (kind == MediumKind::ElasticIso ||
                  (kind == MediumKind::ViscoelasticIso &&
                   visco_kind == ViscoKind::Graves)) {
         Vp = static_cast<float>(std::sqrt(
-            (lambda[iptr] + 2.0 * mu[iptr]) / slowness[iptr]));
+            (lambda[iptr] + 2.0 * mu[iptr]) / density[iptr]));
       } else if (kind == MediumKind::ViscoelasticIso &&
                  visco_kind == ViscoKind::GMB) {
         Vp = static_cast<float>(std::sqrt(
-            (lambda[iptr] + 2.0 * mu[iptr]) / slowness[iptr]));
+            (lambda[iptr] + 2.0 * mu[iptr]) / density[iptr]));
         if (nmaxwell > 0 && !Ylam.empty()) {
           float Ymax = Ylam[0][iptr];
           for (int n = 0; n < nmaxwell; n++) {
@@ -407,13 +412,13 @@ DtEstimate Medium::estimate_dtmax(const Grid& g, float CFL) const {
         }
       } else if (kind == MediumKind::ElasticVti) {
         float Vpv = static_cast<float>(
-            std::sqrt(static_cast<double>(c33[iptr] / slowness[iptr])));
+            std::sqrt(static_cast<double>(c33[iptr] / density[iptr])));
         float Vph = static_cast<float>(
-            std::sqrt(static_cast<double>(c11[iptr] / slowness[iptr])));
+            std::sqrt(static_cast<double>(c11[iptr] / density[iptr])));
         Vp = Vph > Vpv ? Vph : Vpv;
       } else if (kind == MediumKind::ElasticAniso) {
         Vp = static_cast<float>(
-            std::sqrt(static_cast<double>(c11[iptr] / slowness[iptr])));
+            std::sqrt(static_cast<double>(c11[iptr] / density[iptr])));
       }
 
       float dtLe = 1.0e20f;

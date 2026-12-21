@@ -13,6 +13,7 @@ from .models import (
     ReceiverLineConfig,
     SideBoundaryConfig,
     SnapshotConfig,
+    TimeConfig,
     ViscoConfig,
 )
 from .schema import (
@@ -56,7 +57,7 @@ def parse_boundary(raw: Dict[str, Any]) -> BoundaryConfig:
     return BoundaryConfig(**sides)
 
 
-def parse_time(raw: Dict[str, Any]) -> Dict[str, Any]:
+def parse_time(raw: Dict[str, Any]) -> TimeConfig:
     """Parse/normalize time settings in validation order."""
     size_of_time_step = f32(raw.get("size_of_time_step", -1.0))
     number_of_time_steps = int(raw.get("number_of_time_steps", -1))
@@ -82,13 +83,13 @@ def parse_time(raw: Dict[str, Any]) -> Dict[str, Any]:
         )
     if time_start < 0.0:
         raise ValueError("time_start must be >= 0")
-    return {
-        "size_of_time_step": size_of_time_step,
-        "number_of_time_steps": number_of_time_steps,
-        "time_window_length": time_window_length,
-        "time_start": time_start,
-        "check_stability": check_stability,
-    }
+    return TimeConfig(
+        size_of_time_step=float(size_of_time_step),
+        number_of_time_steps=int(number_of_time_steps),
+        time_window_length=float(time_window_length),
+        time_start=float(time_start),
+        check_stability=int(check_stability),
+    )
 
 
 def parse_grid(raw: Dict[str, Any]) -> GridConfig:

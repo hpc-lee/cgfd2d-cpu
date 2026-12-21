@@ -37,7 +37,7 @@ struct PmlSide {
   size_t aux_siz_ilevel = 0;
   int aux_ncmp = NCMP;
   std::vector<float> aux_var; // 4 levels, aux_ncmp components
-  size_t aux_pos[5] = {0, 0, 0, 0, 0};
+  std::vector<size_t> aux_pos; // one offset per active auxiliary component
   int pre_lvl = 0;
   int end_lvl = 3;
 

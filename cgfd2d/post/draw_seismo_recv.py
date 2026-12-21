@@ -9,17 +9,17 @@ import numpy as np
 
 from ..io.sac import read_sac
 from ._shared import event_name as _first_non_comment_line
-from ._shared import load_raw_config as _load_raw_config
+from ..config import load_config
 
 
 def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
                      startid: int = 1, endid: int | None = None,
                      flag_print: int = 0, out_dir: str = ".",
                      show: bool = False):
-    par = _load_raw_config(parfnm)
-    recvprefix = _first_non_comment_line(par["in_source_file"])
+    cfg = load_config(parfnm)
+    recvprefix = _first_non_comment_line(cfg.source_file)
 
-    with open(par["in_station_file"], "r", encoding="utf-8") as f:
+    with open(cfg.station_file, "r", encoding="utf-8") as f:
         rows = []
         for line in f:
             s = line.strip()

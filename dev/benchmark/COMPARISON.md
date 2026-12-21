@@ -1,6 +1,6 @@
 # Numerical Comparison (cgfd2d vs Reference Solution)
 
-- Generated: 2026-12-21 05:08:56 UTC
+- Generated: 2026-12-21 12:42:23 UTC
 - Reference root: `/data/lihl/code/CGFD2D-elastic/benchmark/output`
 - Candidate root: `dev/benchmark/output`
 - Precision: FP32 single precision end-to-end
@@ -14,14 +14,14 @@
 | Case | Components checked | Worst max_abs/max|ref| | Worst rel_L2 | Structural check | Overall |
 |---|---|---|---|---|---|
 | b01_cart_cfspml_analytic_code | 26 | 1.204909e-06 | 8.505038e-07 | PASS | PASS |
-| b02_cart_ablexp_analytic_code | 26 | 0.000000e+00 | 0.000000e+00 | PASS | PASS |
+| b02_cart_ablexp_analytic_code | 26 | 1.473496e-07 | 1.038117e-07 | PASS | PASS |
 | b03_import_cfspml_analytic_code | 26 | 1.428960e-06 | 7.610934e-07 | PASS | PASS |
-| b04_import_ablexp_analytic_code | 26 | 0.000000e+00 | 0.000000e+00 | PASS | PASS |
+| b04_import_ablexp_analytic_code | 26 | 1.679389e-07 | 1.038920e-07 | PASS | PASS |
 | b05_cart_cfspml_discrete_code | 26 | 1.291750e-06 | 8.692662e-07 | PASS | PASS |
 | b06_cart_cfspml_analytic_import_media | 26 | 1.693385e-06 | 8.822349e-07 | PASS | PASS |
 | b07_cart_cfspml_analytic_layer_media | 26 | 1.204909e-06 | 8.505038e-07 | PASS | PASS |
 | b08_cart_cfspml_analytic_grid_media | 26 | 1.204909e-06 | 8.505038e-07 | PASS | PASS |
-| b09_import_ablexp_discrete_layer_media | 26 | 0.000000e+00 | 0.000000e+00 | PASS | PASS |
+| b09_import_ablexp_discrete_layer_media | 26 | 1.679390e-07 | 1.063153e-07 | PASS | PASS |
 | p2_acoustic_code | 19 | 0.000000e+00 | 0.000000e+00 | PASS | PASS |
 | p2_acoustic_force | 19 | 0.000000e+00 | 0.000000e+00 | PASS | PASS |
 | p2_acoustic_grid_ari | 19 | 0.000000e+00 | 0.000000e+00 | PASS | PASS |
@@ -107,9 +107,9 @@ Candidate: `dev/benchmark/output/b01_cart_cfspml_analytic_code`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 2.046027e-07 | 1.651719e-07 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 1.263905e-07 | 1.597691e-07 | PASS (<=5e-5) |
-| SAC station: Exx | 8.829376e-09 | 1.413807e-09 | PASS (<=5e-5) |
+| SAC station: Exx | 1.473496e-07 | 1.004740e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 5.168769e-09 | 7.679810e-10 | PASS (<=5e-5) |
-| SAC station: Ezz | 3.355078e-09 | 5.228940e-10 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.316637e-07 | 1.038131e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 8.896486e-09 | 1.417622e-09 | PASS (<=5e-5) |
 | SAC station: Txz | 5.169129e-09 | 7.679863e-10 | PASS (<=5e-5) |
 | SAC station: Tzz | 2.927325e-09 | 5.808959e-10 | PASS (<=5e-5) |
@@ -126,7 +126,7 @@ Candidate: `dev/benchmark/output/b01_cart_cfspml_analytic_code`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/b02_cart_ablexp_analytic_code`  
 Candidate: `dev/benchmark/output/b02_cart_ablexp_analytic_code`
 
-- Overall: **PASS**; worst `max_abs/max|ref|` = 0.000000e+00; worst `rel_L2` = 0.000000e+00; structural check (dims/vars/attrs/file sets/SAC headers): PASS; SAC header-difference files: 0
+- Overall: **PASS**; worst `max_abs/max|ref|` = 1.473496e-07; worst `rel_L2` = 1.038117e-07; structural check (dims/vars/attrs/file sets/SAC headers): PASS; SAC header-difference files: 0
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
@@ -143,9 +143,9 @@ Candidate: `dev/benchmark/output/b02_cart_ablexp_analytic_code`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| SAC station: Exx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| SAC station: Exx | 1.473496e-07 | 1.004642e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| SAC station: Ezz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.316637e-07 | 1.038117e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | SAC station: Txz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | SAC station: Tzz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
@@ -179,9 +179,9 @@ Candidate: `dev/benchmark/output/b03_import_cfspml_analytic_code`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 4.088685e-07 | 1.598279e-07 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 1.443509e-07 | 1.458587e-07 | PASS (<=5e-5) |
-| SAC station: Exx | 5.330093e-10 | 1.526203e-10 | PASS (<=5e-5) |
+| SAC station: Exx | 1.679389e-07 | 1.013752e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 8.514891e-10 | 2.152272e-10 | PASS (<=5e-5) |
-| SAC station: Ezz | 7.875395e-10 | 2.093146e-10 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.330211e-07 | 1.038923e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 5.337817e-10 | 1.521183e-10 | PASS (<=5e-5) |
 | SAC station: Txz | 8.525307e-10 | 2.154972e-10 | PASS (<=5e-5) |
 | SAC station: Tzz | 7.362757e-10 | 2.003565e-10 | PASS (<=5e-5) |
@@ -198,7 +198,7 @@ Candidate: `dev/benchmark/output/b03_import_cfspml_analytic_code`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/b04_import_ablexp_analytic_code`  
 Candidate: `dev/benchmark/output/b04_import_ablexp_analytic_code`
 
-- Overall: **PASS**; worst `max_abs/max|ref|` = 0.000000e+00; worst `rel_L2` = 0.000000e+00; structural check (dims/vars/attrs/file sets/SAC headers): PASS; SAC header-difference files: 0
+- Overall: **PASS**; worst `max_abs/max|ref|` = 1.679389e-07; worst `rel_L2` = 1.038920e-07; structural check (dims/vars/attrs/file sets/SAC headers): PASS; SAC header-difference files: 0
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
@@ -215,9 +215,9 @@ Candidate: `dev/benchmark/output/b04_import_ablexp_analytic_code`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| SAC station: Exx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| SAC station: Exx | 1.679389e-07 | 1.013752e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| SAC station: Ezz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.330211e-07 | 1.038920e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | SAC station: Txz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | SAC station: Tzz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
@@ -251,9 +251,9 @@ Candidate: `dev/benchmark/output/b05_cart_cfspml_discrete_code`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 2.250628e-07 | 1.612811e-07 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 1.444465e-07 | 1.551153e-07 | PASS (<=5e-5) |
-| SAC station: Exx | 8.948540e-10 | 2.231048e-10 | PASS (<=5e-5) |
+| SAC station: Exx | 1.473496e-07 | 1.015893e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 1.036623e-09 | 2.065782e-10 | PASS (<=5e-5) |
-| SAC station: Ezz | 9.829167e-10 | 1.760996e-10 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.316636e-07 | 1.020975e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 9.094185e-10 | 2.221681e-10 | PASS (<=5e-5) |
 | SAC station: Txz | 1.036211e-09 | 2.065318e-10 | PASS (<=5e-5) |
 | SAC station: Tzz | 7.942300e-10 | 1.669279e-10 | PASS (<=5e-5) |
@@ -323,9 +323,9 @@ Candidate: `dev/benchmark/output/b07_cart_cfspml_analytic_layer_media`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 2.046027e-07 | 1.651719e-07 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 1.263905e-07 | 1.597691e-07 | PASS (<=5e-5) |
-| SAC station: Exx | 8.829376e-09 | 1.413807e-09 | PASS (<=5e-5) |
+| SAC station: Exx | 1.473496e-07 | 1.004740e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 5.168769e-09 | 7.679810e-10 | PASS (<=5e-5) |
-| SAC station: Ezz | 3.355078e-09 | 5.228940e-10 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.316637e-07 | 1.038131e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 8.896486e-09 | 1.417622e-09 | PASS (<=5e-5) |
 | SAC station: Txz | 5.169129e-09 | 7.679863e-10 | PASS (<=5e-5) |
 | SAC station: Tzz | 2.927325e-09 | 5.808959e-10 | PASS (<=5e-5) |
@@ -359,9 +359,9 @@ Candidate: `dev/benchmark/output/b08_cart_cfspml_analytic_grid_media`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 2.046027e-07 | 1.651719e-07 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 1.263905e-07 | 1.597691e-07 | PASS (<=5e-5) |
-| SAC station: Exx | 8.829376e-09 | 1.413807e-09 | PASS (<=5e-5) |
+| SAC station: Exx | 1.473496e-07 | 1.004740e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 5.168769e-09 | 7.679810e-10 | PASS (<=5e-5) |
-| SAC station: Ezz | 3.355078e-09 | 5.228940e-10 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.316637e-07 | 1.038131e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 8.896486e-09 | 1.417622e-09 | PASS (<=5e-5) |
 | SAC station: Txz | 5.169129e-09 | 7.679863e-10 | PASS (<=5e-5) |
 | SAC station: Tzz | 2.927325e-09 | 5.808959e-10 | PASS (<=5e-5) |
@@ -378,7 +378,7 @@ Candidate: `dev/benchmark/output/b08_cart_cfspml_analytic_grid_media`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/b09_import_ablexp_discrete_layer_media`  
 Candidate: `dev/benchmark/output/b09_import_ablexp_discrete_layer_media`
 
-- Overall: **PASS**; worst `max_abs/max|ref|` = 0.000000e+00; worst `rel_L2` = 0.000000e+00; structural check (dims/vars/attrs/file sets/SAC headers): PASS; SAC header-difference files: 0
+- Overall: **PASS**; worst `max_abs/max|ref|` = 1.679390e-07; worst `rel_L2` = 1.063153e-07; structural check (dims/vars/attrs/file sets/SAC headers): PASS; SAC header-difference files: 0
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
@@ -395,9 +395,9 @@ Candidate: `dev/benchmark/output/b09_import_ablexp_discrete_layer_media`
 | volume_vel.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume_vel.nc: Vz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| SAC station: Exx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| SAC station: Exx | 1.679390e-07 | 1.041694e-07 | PASS (<=5e-5) |
 | SAC station: Exz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| SAC station: Ezz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| SAC station: Ezz | 1.330210e-07 | 1.063153e-07 | PASS (<=5e-5) |
 | SAC station: Txx | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | SAC station: Txz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | SAC station: Tzz | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |

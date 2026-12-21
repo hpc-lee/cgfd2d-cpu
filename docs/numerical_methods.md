@@ -47,6 +47,18 @@ The shared interior, free-surface, CFSPML, and source kernels are templated
 on the medium policy so the time-loop code exists once and has no runtime
 virtual dispatch.
 
+## Floating-point precision
+
+The time-stepping path, wavefield storage, snapshots, SAC traces, and station
+strain conversion use FP32 (`float` / `numpy.float32`) arithmetic. Geometry
+and metric setup, media conversion/discretization, GMB fitting, and PML/ABLEXP
+profile initialization compute analytic intermediate quantities in double
+precision before storing their results as FP32 coefficients; those setup
+routines do not execute inside the time loop. This distinction is intentional
+and keeps setup expressions close to their mathematical definitions while
+preserving an FP32 stepping path. Station strain in Python follows the same
+FP32 formula/order as the C++ snapshot strain conversion.
+
 ## Time stepping
 
 Time integration uses a four-stage Runge-Kutta scheme with the coefficients

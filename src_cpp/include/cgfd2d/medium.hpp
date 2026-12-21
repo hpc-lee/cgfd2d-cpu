@@ -16,9 +16,10 @@ struct Medium {
   size_t siz_iz = 0;
   size_t siz_icmp = 0;
 
-  // Stored for the full grid including ghosts. During setup this holds
-  // density; before time stepping, convert_density_to_slowness() converts it
-  // in place to slowness (1/rho), which ctx.slw points to.
+  // Both arrays cover the full grid including ghosts. density holds the
+  // physical density written by media setup; slowness holds 1/density and is
+  // rebuilt by prepare_for_time_stepping() before each simulation run.
+  std::vector<float> density;
   std::vector<float> slowness;
   std::vector<float> kappa;   // acoustic
   std::vector<float> lambda;  // elastic iso / visco
@@ -36,7 +37,7 @@ struct Medium {
                   ViscoKind visco_kind_ = ViscoKind::None,
                   int nmaxwell_ = 0);
 
-  // Code-generated media (matching md_gen_test_*)
+  // Built-in synthetic media used by the ``code`` input mode.
   void set_code();
   void set_code_el_iso();
   void set_code_ac_iso();
@@ -58,7 +59,7 @@ struct Medium {
   void set_grid(const Grid& g, const GridModel& gm,
                 const std::string& method);
 
-  // Backwards-compatible wrappers
+  // Convenience wrappers using the default equivalent-medium method.
   void set_layer_el_iso(const Grid& g, const LayerModel& lm) {
     set_layer(g, lm, "loc");
   }
@@ -71,12 +72,13 @@ struct Medium {
   std::vector<float> export_component(const std::string& name) const;
 
   std::vector<float> export_rho() const;
+  std::vector<float> export_slowness() const;
   std::vector<float> export_lambda() const;
   std::vector<float> export_mu() const;
   std::vector<float> export_kappa() const;
 
-  // Convert density storage in slowness[] to slowness (1/rho) in place.
-  void convert_density_to_slowness();
+  // Fill slowness[] with 1/density[] without modifying the physical density.
+  void prepare_for_time_stepping();
   void cal_gmb_coeffs(float fr, float fmin, float fmax);
   DtEstimate estimate_dtmax(const Grid& g, float CFL) const;
 };

@@ -59,7 +59,7 @@ void grid_ac_iso_har(Medium& md, const Grid& g, const GridModel& gm,
         return on;
       },
       [&](size_t, size_t, size_t indx, int num_dis) {
-        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
+        md.density[indx] = static_cast<float>(ari_rho / num_dis);
         md.kappa[indx] = static_cast<float>(1.0 * num_dis / har_kappa);
         ari_rho = har_kappa = 0.0f;
       });
@@ -93,7 +93,7 @@ void grid_ac_iso_ari(Medium& md, const Grid& g, const GridModel& gm,
         return on;
       },
       [&](size_t, size_t, size_t indx, int num_dis) {
-        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
+        md.density[indx] = static_cast<float>(ari_rho / num_dis);
         md.kappa[indx] = static_cast<float>(ari_kappa / num_dis);
         ari_rho = ari_kappa = 0.0f;
       });
@@ -214,7 +214,7 @@ void grid_el_vti_har(Medium& md, const Grid& g, const GridModel& gm,
         md.c13[indx] = static_cast<float>(1.0 * num_dis / har_c13);
         md.c33[indx] = static_cast<float>(1.0 * num_dis / har_c33);
         md.c55[indx] = static_cast<float>(1.0 * num_dis / har_c55);
-        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
+        md.density[indx] = static_cast<float>(ari_rho / num_dis);
         har_c11 = har_c13 = har_c33 = har_c55 = ari_rho = 0.0f;
       });
 }
@@ -255,7 +255,7 @@ void grid_el_vti_ari(Medium& md, const Grid& g, const GridModel& gm,
         md.c13[indx] = static_cast<float>(ari_c13 / num_dis);
         md.c33[indx] = static_cast<float>(ari_c33 / num_dis);
         md.c55[indx] = static_cast<float>(ari_c55 / num_dis);
-        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
+        md.density[indx] = static_cast<float>(ari_rho / num_dis);
         ari_c11 = ari_c13 = ari_c33 = ari_c55 = ari_rho = 0.0f;
       });
 }
@@ -302,7 +302,7 @@ void grid_el_aniso_har(Medium& md, const Grid& g, const GridModel& gm,
         md.c33[indx] = static_cast<float>((1.0 * num_dis) / har_c33);
         md.c35[indx] = static_cast<float>((1.0 * num_dis) / har_c35);
         md.c55[indx] = static_cast<float>((1.0 * num_dis) / har_c55);
-        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
+        md.density[indx] = static_cast<float>(ari_rho / num_dis);
         har_c11 = har_c13 = har_c15 = har_c33 = har_c35 = har_c55 = 0.0f;
         ari_rho = 0.0f;
       });
@@ -350,7 +350,7 @@ void grid_el_aniso_ari(Medium& md, const Grid& g, const GridModel& gm,
         md.c33[indx] = static_cast<float>(ari_c33 / num_dis);
         md.c35[indx] = static_cast<float>(ari_c35 / num_dis);
         md.c55[indx] = static_cast<float>(ari_c55 / num_dis);
-        md.slowness[indx] = static_cast<float>(ari_rho / num_dis);
+        md.density[indx] = static_cast<float>(ari_rho / num_dis);
         ari_c11 = ari_c13 = ari_c15 = ari_c33 = ari_c35 = ari_c55 = 0.0f;
         ari_rho = 0.0f;
       });
@@ -384,9 +384,10 @@ void grid_el_iso_tti(Medium& md, const Grid& g, const GridModel& gm,
     cum += gm.NGz[i];
     layer_indx.insert(cum);
   }
-  for (size_t k = 1; k < g.nz - 1; k++) {
-    for (size_t i = 1; i < g.nx - 1; i++) {
-      size_t indx = i + k * g.nx;
+  for (int k = 1; k < g.nz - 1; k++) {
+    for (int i = 1; i < g.nx - 1; i++) {
+      size_t indx = static_cast<size_t>(i) +
+                    static_cast<size_t>(k) * static_cast<size_t>(g.nx);
       int v[4];
       v[0] = MaterNum[indx - 1 - g.nx];
       v[1] = MaterNum[indx - g.nx];
@@ -487,9 +488,10 @@ void grid_el_vti_tti(Medium& md, const Grid& g, const GridModel& gm,
     cum += gm.NGz[i];
     layer_indx.insert(cum);
   }
-  for (size_t k = 1; k < g.nz - 1; k++) {
-    for (size_t i = 1; i < g.nx - 1; i++) {
-      size_t indx = i + k * g.nx;
+  for (int k = 1; k < g.nz - 1; k++) {
+    for (int i = 1; i < g.nx - 1; i++) {
+      size_t indx = static_cast<size_t>(i) +
+                    static_cast<size_t>(k) * static_cast<size_t>(g.nx);
       int v[4];
       v[0] = MaterNum[indx - 1 - g.nx];
       v[1] = MaterNum[indx - g.nx];

@@ -435,11 +435,11 @@ void store_iso_results(Medium& md, size_t indx, float lam, float mu,
   if (md.kind == MediumKind::ElasticAniso) {
     md.c13[indx] = lam;
     md.c55[indx] = mu;
-    md.slowness[indx] = rho;
+    md.density[indx] = rho;
   } else {
     md.lambda[indx] = lam;
     md.mu[indx] = mu;
-    md.slowness[indx] = rho;
+    md.density[indx] = rho;
   }
 }
 
@@ -448,14 +448,14 @@ void convert_point_var_to_medium(Medium& md, size_t indx,
   if (md.kind == MediumKind::AcousticIso) {
     float vp = var[1], rho = var[0];
     md.kappa[indx] = vp * vp * rho;
-    md.slowness[indx] = rho;
+    md.density[indx] = rho;
   } else if (md.kind == MediumKind::ElasticIso) {
     float vp = var[1], vs = var[2], rho = var[0];
     float mu = vs * vs * rho;
     float lam = vp * vp * rho - 2.0 * mu;
     md.lambda[indx] = lam;
     md.mu[indx] = mu;
-    md.slowness[indx] = rho;
+    md.density[indx] = rho;
   } else if (md.kind == MediumKind::ElasticVti ||
              (md.kind == MediumKind::ElasticAniso &&
               (media_type == ELASTIC_ISOTROPIC || is_vti_format(media_type)))) {
@@ -471,7 +471,7 @@ void convert_point_var_to_medium(Medium& md, size_t indx,
       md.c13[indx] = c13;
       md.c33[indx] = c33;
       md.c55[indx] = c55;
-      md.slowness[indx] = rho;
+      md.density[indx] = rho;
     }
   } else if (md.kind == MediumKind::ElasticAniso) {
     float c11, c13, c15, c33, c35, c55, rho;
@@ -482,7 +482,7 @@ void convert_point_var_to_medium(Medium& md, size_t indx,
     md.c33[indx] = c33;
     md.c35[indx] = c35;
     md.c55[indx] = c55;
-    md.slowness[indx] = rho;
+    md.density[indx] = rho;
   }
 }
 
