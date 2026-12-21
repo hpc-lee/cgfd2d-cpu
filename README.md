@@ -24,10 +24,14 @@ through runnable examples under `example/`.
   - `elastic_vti`
   - `elastic_aniso` (including TTI Bond rotation)
   - `elastic_viscoelastic_iso` (GMB and Graves Qs attenuation)
-- Media input methods: code-generated, NetCDF import, layer files
-  (`.md2lay`), and grid files (`.md2grd`).
-- Equivalent-medium methods for layer/grid media: `loc`, `har`, `ari`, and
-  `tti` where applicable.
+- Media input methods: `code` (built-in), `import` (NetCDF on the
+  computation grid), and `grid` (`.md2grd` regular-grid table). Layered
+  `.md2lay` files are converted to `.md2grd` before a run with the standalone
+  `cgfd2d-prepare-medium` torch tool; the simulation itself accepts only
+  `code`, `import`, or `grid`.
+- Grid media use pointwise local (`loc`) interpolation only; the former
+  `har`, `ari`, and `tti` equivalent methods and layer metadata have been
+  removed.
 - Sources: analytic wavelets (Ricker, Ricker derivative, Gaussian, Gaussian
   derivative) and discrete source time functions, with force and moment
   mechanisms.
@@ -62,6 +66,10 @@ tables, source wavelets/injection arrays, and station/source localization are
 implemented in Python using FP32 PyTorch tensors (`cgfd2d/grid.py`,
 `cgfd2d/fd.py`, `cgfd2d/source.py`). They are assembled into one
 `SolverInputs` object (`cgfd2d/solver/inputs.py`) and handed to C++ once.
+Medium preparation (`cgfd2d/prepare_medium.py`) is a separate standalone
+torch tool that converts `.md2lay` layer descriptions or raw regular
+Cartesian-grid `.bin` arrays into `.md2grd` tables; it is not called by the
+simulation.
 Torch tensors cross the pybind11 boundary through pybind11's array/buffer
 interface without copying; C++ verifies float32 CPU contiguous tensors and
 returns torch tensors through the same interface.
@@ -81,7 +89,7 @@ immediately to torch tensors at the I/O boundary.
 A complete runnable example is provided in
 `example/elastic_iso_cfspml_code_analytic/`; see `example/README.md` for the
 example overview and `docs/configuration.md` for all supported media,
-boundaries, sources, media input methods, and equivalent-medium settings.
+boundaries, sources, and media input methods.
 The example is the recommended starting point for building a model:
 
 1. Edit `example/elastic_iso_cfspml_code_analytic/config.json` and the input
@@ -114,7 +122,7 @@ python3 -m cgfd2d example/my_model/config.json
 ```
 
 The complete configuration parameter reference and snippets for switching
-medium, boundary, source, media input, and equivalent-medium settings are in
+medium, boundary, source, and media input settings are in
 [`docs/configuration.md`](docs/configuration.md). The example's `README.md`
 documents its files and exact command sequence.
 
@@ -144,13 +152,49 @@ Outputs are written to the directory specified by `output.directory` in the conf
 - **Station `.json`**: `coordinate_type`, `depth_from_surface`, and a
   `stations` list of `{"name", "x", "z"}` entries. See
   `docs/configuration.md` for the schema.
-- **Layer media `.md2lay`**: media type, interface count, and per-interface
-  point data `x elevation prop prop_grad prop_pow ...`.
-- **Grid media `.md2grd`**: media type, layer count, vertical counts,
-  `NX MINX DX`, and per-surface grid rows with `elevation` and properties.
+- **Grid media `.md2grd`**: regular-grid table with header `media_type`,
+  number of rows `NI`, `NX MINX DX`, followed by `NI * NX` entries of
+  `elevation` and properties ordered by row (top to bottom) then column; rows
+  and columns are linearly interpolated. See `docs/configuration.md` for the
+  full format and interpolation rules.
+- **Layer media `.md2lay` (converter input only)**: legacy interface
+  description with `x elevation prop prop_grad prop_pow ...`; it is converted
+  to `.md2grd` by the standalone script described below and is not read by
+  the simulation.
 - **NetCDF import**: `coord_px0_pz0.nc` (`x`, `z`),
   `metric_px0_pz0.nc` (`jac`, `xi_x`, `xi_z`, `zeta_x`, `zeta_z`), and
   `media_px0_pz0.nc` (component variables for the selected media type).
+
+### Preparing media files with the standalone converter
+
+The simulation does not read `.md2lay` files. To prepare a regular-grid table:
+
+```bash
+# Convert a layer description to .md2grd.  Interfaces are sampled exactly;
+# increase sampling density with a smaller --vertical-spacing or use
+# --samples-per-layer N.  Last-layer extent can be set with --bottom-elevation.
+python3 -m cgfd2d.prepare_medium layer model.md2lay model.md2grd \
+    --vertical-spacing 10
+
+# Convert a raw regular Cartesian-grid binary (.bin) to .md2grd.  The input
+# layout is a permutation of z, x, f (default zxf); format parameters such
+# as layout, field order, dtype, byte order, origin, and spacing are given on
+# the command line.
+python3 -m cgfd2d.prepare_medium regular model.bin model.md2grd \
+    --media-type elastic_isotropic --nx 201 --nz 101 \
+    --x0 0 --dx 10 --z0 0 --dz 10 --z-order descending \
+    --fields rho,vp,vs --layout zxf --dtype float32 --byte-order little
+```
+
+After installation the same tool is available as
+`cgfd2d-prepare-medium`. The output is a simplified `.md2grd` table
+(`media_type`, `NI`, `NX MINX DX`, then `NI * NX` `elevation` + property
+entries); there is no layer count or `NGz` list. The converter writes one
+row per vertical sample height (regular-grid input) or samples each layer
+vertically to the chosen density with exact interface rows (layer input).
+Use `python3 -m cgfd2d.prepare_medium --help` or the subcommand help for all
+options. Full details of the format, sampling-density choice, and output
+mapping are in [`docs/configuration.md`](docs/configuration.md).
 
 ### Outputs
 
@@ -203,12 +247,13 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 52 tests cover configuration validation and unknown-key warnings, CLI
+The 62 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
-parsers, source/station I/O, station/line NetCDF output, media policy consistency, end-to-end solver
-runs, and plotting/gather helpers. Tests use temporary synthetic fixtures and do not depend on any
+parsers and the standalone media converter, source/station I/O, station/line
+NetCDF output, media policy consistency, end-to-end solver runs, and
+plotting/gather helpers. Tests use temporary synthetic fixtures and do not depend on any
 external benchmark data.
 
 Numerical comparisons against stored reference outputs are maintained by
@@ -228,10 +273,11 @@ cgfd2d/                 Python package
   grid.py               torch grid generation, metric calculation, localization
   fd.py                 torch finite-difference operator tables
   source.py             torch source wavelets and injection arrays
+  prepare_medium.py     standalone torch converter for .md2lay/.bin -> .md2grd
 src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers
   core/                 lightweight geometric-symmetry helper
-  medium/               media storage, GBM coefficients, media discretization
+  medium/               media storage, GBM coefficients, grid pointwise interpolation
   boundary/             CFSPML/ABLEXP/free-surface boundary implementation
   solver/               driver context, numerical kernels, simulation loop
   bindings/             pybind11 tensor bridge and compact module bindings

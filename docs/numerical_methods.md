@@ -184,3 +184,9 @@ index tables). The C++ module exposes only `build_medium`, `Medium.export`,
 `Medium.estimate_dtmax`, `Simulation(inputs, medium, params)`,
 `Simulation.run_chunk`, `Simulation.metadata`, and the `_policy_rates`
 consistency test helper.
+
+Grid media (`.md2grd`) are simplified regular tables without layer metadata
+and use only pointwise local interpolation (`loc`) in C++ (`media_eval.cpp`,
+`media_grid.cpp`). The former `har`, `ari`, and `tti` equivalent methods were
+removed; layer descriptions are converted externally by
+`cgfd2d/prepare_medium.py`.

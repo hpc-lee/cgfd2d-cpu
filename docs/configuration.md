@@ -95,19 +95,21 @@ Fields for `ablexp`:
 | Key | Type | Description |
 |---|---|---|
 | `type` | string | `acoustic_iso`, `elastic_iso`, `elastic_vti`, `elastic_aniso`, or `viscoelastic_iso`. |
-| `input` | string | `code`, `import`, `layer`, or `grid`. |
+| `input` | string | `code`, `import`, or `grid`. |
 
 Input-specific fields:
 
 - `input: "code"` uses the built-in synthetic medium definitions.
 - `input: "import"` requires `directory` containing `media_px0_pz0.nc`.
-- `input: "layer"` requires `layer_file` (a `.md2lay` file) and accepts
-  optional `equivalent_method` (default `"loc"`).
-- `input: "grid"` requires `grid_file` (a `.md2grd` file) and accepts
-  optional `equivalent_method` (default `"loc"`).
+- `input: "grid"` requires `grid_file` (a `.md2grd` regular-grid media table).
 
-`equivalent_method` is one of `loc`, `har`, `ari`, or `tti` (supported
-combinations depend on the medium/input format).
+The simulation accepts only these three input modes. A layered `.md2lay`
+file is used only as an input to the standalone conversion script before a
+run; see [Medium input methods](#medium-input-methods). Setting
+`medium.input` to `"layer"` (or supplying `layer_file`) is rejected with a
+message pointing to the converter. The former `equivalent_method` setting
+(`loc`, `har`, `ari`, `tti`) has been removed and is also rejected; only
+pointwise local interpolation (`loc`) is implemented.
 
 For `type: "viscoelastic_iso"`, a `viscoelastic` object is required:
 
@@ -123,6 +125,141 @@ For `type: "viscoelastic_iso"`, a `viscoelastic` object is required:
 Medium coefficient storage: the C++ `Medium` object keeps physical density in
 `Medium::density`; before time stepping, `prepare_for_time_stepping()` builds
 `Medium::slowness = 1/density`, which is read by the velocity update kernels.
+
+### Medium input methods
+
+There are four conceptual ways to provide material properties. Only `code`,
+`import`, and `grid` are simulation inputs; layer descriptions are converted
+to a grid table outside the simulation.
+
+1. **`code` — built-in synthetic medium.** C++ defines the properties
+   directly on the computation grid (`Medium::set_code`). There is no
+   interpolation and no input file.
+2. **Layer description (`.md2lay`) — external converter only.** The file
+   describes horizontal/curved interfaces, each as a set of points with an
+   `x` coordinate, an elevation, and base property values plus `_grad` and
+   `_pow` columns. The standalone `cgfd2d-prepare-medium layer` command
+   evaluates each layer's property profile
+   `base + (interface_elevation - z)^pow * grad`, samples it onto a regular
+   `x` grid and vertically within each layer, and writes a `.md2grd` table.
+   Interface elevations are sampled exactly (both the top and bottom sample
+   of a layer coincide with the adjacent interface). The simulation itself
+   never reads `.md2lay` files and performs no layer lookup.
+3. **`grid` (`.md2grd`) — regular-grid table.** The file has no layer
+   metadata. It stores a media type, the number of rows `NI`, the horizontal
+   header `NX MINX DX`, and then `NI * NX` entries ordered by row (top to
+   bottom, decreasing elevation) and then by column; every entry contains an
+   elevation followed by the property values for that media type. At a
+   computation point the solver interpolates linearly along `x` on each row
+   and then linearly between adjacent rows according to elevation. Above the
+   first row or below the last row the first/last row value is used; `x`
+   outside `[MINX, MINX + (NX - 1) * DX]` is an error. Adjacent rows with the
+   same elevation represent a sharp interface: just above or below selects the
+   corresponding side, and at the interface elevation itself the two sides are
+   averaged (the same `loc` interface convention as the former layered path).
+   Thus the rows are just a way to write the table, not a geological layer
+   classification.
+4. **`import` — NetCDF on the computation grid.** The file `media_px0_pz0.nc`
+   already has one value per computation-grid point `(nk, ni)`. It is copied
+   directly into the C++ medium arrays without interpolation or equivalent
+   averaging; see [NetCDF inputs](#netcdf-inputs) for component names.
+
+Only pointwise local interpolation (`loc`) exists in the current code. The
+former `har`, `ari`, and `tti` equivalent methods, along with the layer-count
+`NL`/`NGz` structure, were removed: there is no cell subdivision, no harmonic
+or arithmetic averaging, and no interface-angle rotation of grid media. The
+TTI media types (`elastic_tti_thomsen`, `elastic_tti_bond`, and the direct
+`elastic_aniso_cij` stiffness table) remain supported as property formats and
+their `dip`/stiffness conversion is performed when the grid values are
+converted to the solver's anisotropic coefficients. Consequently notes about
+single-layer `har`/`ari` no-averaging or horizontal-interface `tti`
+theta-zero behavior no longer apply to the simulation.
+
+### Standalone medium conversion
+
+The conversion tool is a standalone Python/torch module in the package
+(`cgfd2d/prepare_medium.py`, console command `cgfd2d-prepare-medium`). It is
+not part of simulation startup.
+
+Convert a layer file to a `.md2grd` table:
+
+```bash
+python3 -m cgfd2d.prepare_medium layer model.md2lay model.md2grd \
+    --vertical-spacing 10
+# or, after installation:
+cgfd2d-prepare-medium layer model.md2lay model.md2grd --vertical-spacing 10
+```
+
+Important options for `layer`:
+
+- `--vertical-spacing D` (default `10`, in elevation units): for each layer
+  the number of vertical samples is
+  `max(2, ceil(max_x(top(x) - bottom(x)) / D) + 1)`. Smaller values increase
+  vertical sampling density and reduce sampling error for nonlinear property
+  profiles; `--samples-per-layer N` (`N >= 2`) fixes the sample count for
+  every layer instead. Both interfaces (top/bottom of a layer) are always
+  sampled exactly.
+- `--bottom-elevation Z`: constant bottom elevation for the last layer. By
+  default the last layer extends below its last interface by
+  `max(100, previous-layer vertical span)`; set this option explicitly when
+  properties with nonzero gradients must be preserved down to a specific
+  depth.
+- `--dx DX`, `--x-min XMIN`, `--x-max XMAX`: output horizontal columns. By
+  default the converter uses the common uniform interface `x` grid when all
+  interfaces share it; otherwise `--dx` is required, and the default range is
+  the intersection of all interface `x` ranges. Interface elevation and
+  property profiles are linearly resampled at the output columns.
+
+Convert a raw regular Cartesian-grid medium (for example a `.bin` property
+array) to a `.md2grd` table:
+
+```bash
+python3 -m cgfd2d.prepare_medium regular model.bin model.md2grd \
+    --media-type elastic_isotropic --nx 201 --nz 101 \
+    --x0 0 --dx 10 --z0 0 --dz 10 --z-order descending \
+    --fields rho,vp,vs --layout zxf --dtype float32 --byte-order little
+```
+
+The input is a headerless contiguous binary array with axes `z` (vertical),
+`x` (horizontal), and `f` (property channel), in the order named by
+`--layout` (any permutation of `z`, `x`, `f`; default `zxf`). `--fields`
+lists property names in file channel order; it must match the media type's
+property set, and the output is written in the media type's canonical column
+order. `--dtype` is `float32` or `float64`; `--byte-order` is `little` or
+`big`. The vertical coordinates are `z0 + k*dz` for `--z-order ascending`
+(first sample at the bottom) and `z0 - k*dz` for `descending` (first sample
+at the top); output rows are ordered from top to bottom, one row per input
+sample height, with `elevation` repeated across the `nx` columns. Because the
+grid table has no layer grouping and only `loc` interpolation is used, no
+duplicate interface rows or artificial layer partition are required: each
+sample height is one row. Horizontal and tilted structures are represented by
+different elevations in the row/column table; there is no dip-angle
+averaging.
+
+### `.md2grd` table format
+
+Tokens (blank/comment lines skipped):
+
+1. Media type (`one_component`, `acoustic_isotropic`, `elastic_isotropic`,
+   `elastic_vti_prem`, `elastic_vti_thomsen`, `elastic_vti_cij`,
+   `elastic_tti_thomsen`, `elastic_tti_bond`, `elastic_aniso_cij`).
+2. Number of rows `NI`.
+3. `NX MINX DX` (number of columns, left `x` coordinate, spacing).
+4. `NI * NX` lines/tokens of `elevation prop_1 ... prop_p` ordered by row
+   (row 0 first, top to bottom) and within each row by increasing column.
+   Property columns follow the media type:
+   - `one_component`: `var`;
+   - `acoustic_isotropic`: `rho`, `vp`;
+   - `elastic_isotropic`: `rho`, `vp`, `vs`;
+   - `elastic_vti_prem`: `rho`, `vph`, `vpv`, `vsv`, `eta`;
+   - `elastic_vti_thomsen`: `rho`, `vp0`, `vs0`, `epsilon`, `delta`;
+   - `elastic_vti_cij`: `rho`, `c11`, `c33`, `c55`, `c13`;
+   - `elastic_tti_thomsen`: `rho`, `vp0`, `vs0`, `epsilon`, `delta`, `dip`;
+   - `elastic_tti_bond`: `rho`, `c11`, `c33`, `c55`, `c13`, `dip`;
+   - `elastic_aniso_cij`: `rho`, `c11`, `c13`, `c15`, `c33`, `c35`, `c55`.
+
+The simulation restricts the table to the computation grid's x range before
+building the medium.
 
 ## `source` and `stations`
 
@@ -288,21 +425,27 @@ arrays. Each sample array must have exactly `stf.nt` values.
 `is_coord` and `is_depth` are derived from `coordinate_type` and
 `depth_from_surface`.
 
-### Layer media `.md2lay`
+### Layer media `.md2lay` (converter input only)
 
-Tokens (blank/comment lines skipped):
+The simulation no longer parses this format; it is read only by
+`cgfd2d-prepare-medium layer`. Tokens (blank/comment lines skipped):
 
-1. Media type (`acoustic_isotropic`, `elastic_isotropic`,
-   `elastic_vti_thomsen`, `elastic_vti_prem`, `elastic_vti_cij`,
-   `elastic_tti_thomsen`, `elastic_tti_bond`, `elastic_aniso_cij`).
+1. Media type (the same names as the `.md2grd` table).
 2. Number of interfaces `NI`.
 3. For each interface: `npoint`, then `npoint` rows containing
-   `x elevation prop prop_grad prop_pow ...` for every base property.
+   `x elevation prop prop_grad prop_pow ...` for every base property, sorted
+   by increasing `x`.
+
+The layer property at depth `dz = interface_elevation - z` is
+`base + pow(dz, pow) * grad`, with `base`, `grad`, and `pow` linearly
+interpolated along the interface `x` coordinates.
 
 ### Grid media `.md2grd`
 
-Media type, layer count `NL`, `NGz` for each layer, `NX MINX DX`, then layer
-rows containing `elevation` and property columns.
+Regular-grid table with header `media_type`, `NI`, `NX MINX DX`, followed by
+`NI * NX` entries (`elevation` + properties) ordered by row then column. See
+[`.md2grd` table format](#md2grd-table-format) and
+[Standalone medium conversion](#standalone-medium-conversion).
 
 ### NetCDF inputs
 
@@ -383,14 +526,14 @@ Imported NetCDF medium:
 }
 ```
 
-Layer or grid file with equivalent method:
+Layer or regular-grid file (convert `.md2lay` first with
+`cgfd2d-prepare-medium layer`):
 
 ```json
 "medium": {
   "type": "elastic_vti",
-  "input": "layer",
-  "layer_file": "path/to/model.md2lay",
-  "equivalent_method": "har"
+  "input": "grid",
+  "grid_file": "path/to/model.md2grd"
 }
 ```
 
@@ -398,8 +541,7 @@ Layer or grid file with equivalent method:
 "medium": {
   "type": "elastic_aniso",
   "input": "grid",
-  "grid_file": "path/to/model.md2grd",
-  "equivalent_method": "ari"
+  "grid_file": "path/to/model.md2grd"
 }
 ```
 
