@@ -6,6 +6,8 @@ import time
 from typing import Any, Dict
 import warnings
 
+import torch
+
 from .. import _core
 from .. import fd as fd_mod
 from .. import grid as grid_mod
@@ -22,6 +24,7 @@ from .time import resolve_time
 
 
 def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
+    torch.set_num_threads(1)
     t_start = time.perf_counter()
     gd = prepare_grid(cfg, verbose=verbose)
     fd_tables = fd_mod.build_fd_tables()
