@@ -45,6 +45,8 @@ through runnable examples under `example/`.
 - Python >= 3.8
 - `torch`, `netCDF4`, `pybind11`; `matplotlib` and `Pillow` for
   example and post-processing plotting
+- `numpy` only for the unit tests (declared as the optional `test`
+  dependency in `pyproject.toml`; not imported by the package)
 - A C++17 compiler (extension compiled with `-std=c++17 -O3`)
 
 Build the extension in place from the repository root:

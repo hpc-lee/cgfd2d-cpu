@@ -12,6 +12,7 @@ dependencies = ["torch", "netCDF4"]
 
 [project.optional-dependencies]
 plotting = ["matplotlib", "pillow"]
+test = ["numpy"]
 
 [project.scripts]
 cgfd2d = "cgfd2d.__main__:main"

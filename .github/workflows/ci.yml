@@ -15,7 +15,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch netCDF4 pybind11 matplotlib pillow
+          python -m pip install torch netCDF4 pybind11 matplotlib pillow numpy
       - name: Build C++ extension
         run: python setup.py build_ext --inplace
       - name: Run unit tests
