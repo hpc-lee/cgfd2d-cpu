@@ -68,9 +68,6 @@ bool isEqual(float a, float b);
 float LinearInterpolation(const std::vector<float>& x, const float* v,
                           float xq);
 int findLastGreaterEqualIndex(float value, const float* x, int n);
-void eval_grid_fields(const Point2& A, const std::vector<float>& xvec,
-                      const float* elevation, int nelev, int mi, float* var,
-                      const GridFieldCache& cache);
 void assign_grid_point(size_t ix, size_t iz, const Point2& A,
                        const GridFieldCache& cache,
                        const std::vector<float>& xvec, float* var);

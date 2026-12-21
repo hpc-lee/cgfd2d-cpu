@@ -70,51 +70,6 @@ GridFieldCache::GridFieldCache(const GridModel& gm, int media_type) {
   }
 }
 
-void eval_grid_fields(const Point2& A, const std::vector<float>& xvec,
-                      const float* elevation, int nelev, int mi, float* var,
-                      const GridFieldCache& cache) {
-  int NI = cache.NI;
-  int NX = cache.NX;
-  float dis_r = 1.0 / 2.0;
-  if (mi >= 0 && mi + 1 < NI) {
-    if (std::fabs(elevation[mi + 1] - elevation[mi]) > 1e-6) {
-      dis_r = static_cast<float>((A.z - elevation[mi]) /
-                                 (elevation[mi + 1] - elevation[mi]));
-    }
-  }
-  (void)nelev;
-  auto interp_row = [&](int row, int prop) -> float {
-    return LinearInterpolation(
-        xvec, cache.field[prop] + static_cast<size_t>(row) * NX,
-        static_cast<float>(A.x));
-  };
-
-  if (mi == -1) {
-    int mi2 = findLastGreaterEqualIndex(elevation[0], elevation, nelev);
-    for (int p = 0; p < cache.nprop; p++) {
-      var[p] = interp_row(mi2, p);
-    }
-  } else if (mi == NI - 1) {
-    for (int p = 0; p < cache.nprop; p++) {
-      var[p] = interp_row(mi, p);
-    }
-  } else {
-    // Adjacent rows with the same elevation represent a sharp interface.
-    // At that elevation average the two sides, matching the previous loc
-    // behavior without needing explicit layer metadata.
-    if (mi > 0 && isEqual(elevation[mi], static_cast<float>(A.z)) &&
-        elevation[mi] == elevation[mi - 1]) {
-      mi--;
-      dis_r = 1.0 / 2.0;
-    }
-    for (int p = 0; p < cache.nprop; p++) {
-      float v0 = interp_row(mi, p);
-      float v1 = interp_row(mi + 1, p);
-      var[p] = v0 + (v1 - v0) * dis_r;
-    }
-  }
-}
-
 void assign_grid_point(size_t ix, size_t iz, const Point2& A,
                        const GridFieldCache& cache,
                        const std::vector<float>& xvec, float* var) {
@@ -138,7 +93,43 @@ void assign_grid_point(size_t ix, size_t iz, const Point2& A,
   }
   int mi = findLastGreaterEqualIndex(static_cast<float>(A.z),
                                      elevation.data(), NI);
-  eval_grid_fields(A, xvec, elevation.data(), NI, mi, var, cache);
+  float dis_r = 1.0 / 2.0;
+  if (mi >= 0 && mi + 1 < NI) {
+    if (std::fabs(elevation[mi + 1] - elevation[mi]) > 1e-6) {
+      dis_r = static_cast<float>((A.z - elevation[mi]) /
+                                 (elevation[mi + 1] - elevation[mi]));
+    }
+  }
+  auto interp_row = [&](int row, int prop) -> float {
+    return LinearInterpolation(
+        xvec, cache.field[prop] + static_cast<size_t>(row) * NX,
+        static_cast<float>(A.x));
+  };
+
+  if (mi == -1) {
+    int mi2 = findLastGreaterEqualIndex(elevation[0], elevation.data(), NI);
+    for (int p = 0; p < cache.nprop; p++) {
+      var[p] = interp_row(mi2, p);
+    }
+  } else if (mi == NI - 1) {
+    for (int p = 0; p < cache.nprop; p++) {
+      var[p] = interp_row(mi, p);
+    }
+  } else {
+    // Adjacent rows with the same elevation represent a sharp interface.
+    // At that elevation average the two sides, matching the previous loc
+    // behavior without needing explicit layer metadata.
+    if (mi > 0 && isEqual(elevation[mi], static_cast<float>(A.z)) &&
+        elevation[mi] == elevation[mi - 1]) {
+      mi--;
+      dis_r = 1.0 / 2.0;
+    }
+    for (int p = 0; p < cache.nprop; p++) {
+      float v0 = interp_row(mi, p);
+      float v1 = interp_row(mi + 1, p);
+      var[p] = v0 + (v1 - v0) * dis_r;
+    }
+  }
 }
 
 bool is_vti_format(int mt) {

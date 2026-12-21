@@ -3,10 +3,18 @@
 namespace cgfd2d {
 namespace media_detail {
 
+namespace {
+
+// Legacy coordinate/elevation matching tolerance inherited from the original
+// media discretization. Values within 1.0 model unit are treated as
+// coincident when snapping to x interpolation nodes and detecting
+// duplicated-elevation interfaces; kept unchanged to preserve loc numerics.
+constexpr float kLegacyMatchTolerance = 1.0f;
+
+} // namespace
+
 bool isEqual(float a, float b) {
-  // Kept from the original media discretization for numerical consistency at
-  // interfaces and interpolation nodes.
-  return std::fabs(a - b) < 1.0f;
+  return std::fabs(a - b) < kLegacyMatchTolerance;
 }
 
 float LinearInterpolation(const std::vector<float>& x, const float* v,
