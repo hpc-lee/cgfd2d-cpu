@@ -185,9 +185,11 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 36 tests cover configuration parsing, grid/metric/media setup, media
-file parsers, source I/O, SAC I/O, end-to-end solver runs, and plotting/gather
-helpers. Tests use temporary synthetic fixtures and do not depend on any
+The 46 tests cover configuration validation and unknown-key warnings, CLI
+options and a small end-to-end run, grid/time refinement convergence, PML
+reflection energy, acoustic free-surface pressure, grid/metric/media setup,
+media file parsers, source I/O, SAC I/O, media policy consistency, end-to-end
+solver runs, and plotting/gather helpers. Tests use temporary synthetic fixtures and do not depend on any
 external benchmark data.
 
 Numerical comparisons against stored reference outputs are maintained by
