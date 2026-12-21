@@ -6,8 +6,7 @@ import argparse
 import sys
 
 from . import __version__
-from .config import load_config
-from .solver import run_config
+from ._runtime import configure_single_thread
 
 
 def _summary(cfg) -> str:
@@ -28,6 +27,10 @@ def _summary(cfg) -> str:
 
 
 def main(argv=None) -> int:
+    configure_single_thread()
+    from .config import load_config
+    from .solver import run_config
+
     parser = argparse.ArgumentParser(
         prog="cgfd2d",
         description="Run the 2D curvilinear-grid elastic FD simulation.",

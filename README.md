@@ -54,6 +54,13 @@ To enable host-specific SIMD instructions, build with
 `-march=native -ffp-contract=off` (contraction is disabled to preserve the
 FP32 reference results).
 
+Threading note: the solver is single-threaded. The `cgfd2d`/`python -m
+cgfd2d` entry point calls `cgfd2d.configure_single_thread()` before importing
+numerical libraries to set `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, and the
+related variables to `1`. When embedding the Python API (`cgfd2d.solver`) in
+another program, call `cgfd2d.configure_single_thread()` before importing
+NumPy or SciPy, or set those environment variables yourself.
+
 ## Quick start: run and modify an example
 
 A complete runnable example is provided in
