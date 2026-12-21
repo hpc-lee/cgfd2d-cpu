@@ -2,29 +2,14 @@
 
 from __future__ import annotations
 
-import json
 import os
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ..config import remove_comment_keys
-from ..sac import read_sac
-
-
-def _load_raw_config(fname: str) -> dict:
-    with open(fname, "r", encoding="utf-8") as f:
-        return remove_comment_keys(json.load(f))
-
-
-def _first_non_comment_line(fname: str) -> str:
-    with open(fname, "r", encoding="utf-8") as f:
-        for line in f:
-            s = line.rstrip("\r\n")
-            if not s.strip() or s.startswith("#"):
-                continue
-            return s
-    raise ValueError(f"no event name found in {fname}")
+from ..io.sac import read_sac
+from ._shared import event_name as _first_non_comment_line
+from ._shared import load_raw_config as _load_raw_config
 
 
 def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",

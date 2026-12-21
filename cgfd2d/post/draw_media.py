@@ -5,13 +5,8 @@ from __future__ import annotations
 import numpy as np
 import matplotlib.pyplot as plt
 
+from ._shared import colormap as _colormap
 from .netcdf_io import gather_coord, gather_media
-
-
-def _colormap(name):
-    if name == "parula":
-        return "viridis"
-    return name
 
 
 def draw_media(output_dir: str, subs=(1, 1), subc=(-1, -1), subt=(1, 1),

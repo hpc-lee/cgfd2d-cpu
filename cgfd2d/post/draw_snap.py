@@ -3,20 +3,14 @@
 from __future__ import annotations
 
 import io
-import json
 import os
 
 import numpy as np
 import matplotlib.pyplot as plt
 from PIL import Image
 
-from ..config import remove_comment_keys
+from ._shared import load_raw_config as _load_raw_config
 from .netcdf_io import gather_coord, gather_snap
-
-
-def _load_raw_config(fname: str) -> dict:
-    with open(fname, "r", encoding="utf-8") as f:
-        return remove_comment_keys(json.load(f))
 
 
 def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",

@@ -2,46 +2,16 @@
 
 from __future__ import annotations
 
-import json
 import os
 
 import numpy as np
 from netCDF4 import Dataset
 
-from ..config import remove_comment_keys
+from ..io.netcdf import counts_1based, read_2d_var, subsample_bounds
+from ._shared import load_raw_config as _load_raw_config
 
-
-def _load_raw_config(fname: str) -> dict:
-    with open(fname, "r", encoding="utf-8") as f:
-        return remove_comment_keys(json.load(f))
-
-
-def _counts_1based(nx: int, nz: int, subs, subc, subt):
-    """Compute sample counts with MATLAB-style 1-based start/count/stride."""
-    if subc[0] == -1:
-        xc = int(np.ceil((nx - subs[0] + 1) / subt[0]))
-    else:
-        xc = int(subc[0])
-    if subc[1] == -1:
-        zc = int(np.ceil((nz - subs[1] + 1) / subt[1]))
-    else:
-        zc = int(subc[1])
-    return xc, zc
-
-
-def _read_2d_var(ds, varnm, subs, subc, subt):
-    """Read a (k, i) NetCDF variable with 1-based [x, z] sub-sampling."""
-    xzc = ds.getncattr("count_of_physical_points")
-    nx, nz = int(xzc[0]), int(xzc[1])
-    xc, zc = _counts_1based(nx, nz, subs, subc, subt)
-
-    x0 = int(subs[0]) - 1
-    z0 = int(subs[1]) - 1
-    x1 = x0 + (xc - 1) * int(subt[0]) + 1
-    z1 = z0 + (zc - 1) * int(subt[1]) + 1
-
-    v = ds[varnm][z0:z1:int(subt[1]), x0:x1:int(subt[0])]
-    return np.asarray(v)
+_counts_1based = counts_1based
+_read_2d_var = read_2d_var
 
 
 def _open_check(fname: str, func_name: str) -> Dataset:
@@ -96,14 +66,9 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
                 f"{fname}"
             )
 
-        xc, zc = _counts_1based(
+        x0, z0, x1, z1 = subsample_bounds(
             int(snap_subc[0]), int(snap_subc[1]), subs, subc, subt
         )
-        x0 = int(subs[0]) - 1
-        z0 = int(subs[1]) - 1
-        x1 = x0 + (xc - 1) * int(subt[0]) + 1
-        z1 = z0 + (zc - 1) * int(subt[1]) + 1
-
         v = ds[varnm][nlayer - 1, z0:z1:int(subt[1]), x0:x1:int(subt[0])]
         v = np.asarray(v)
         t = float(ds["time"][nlayer - 1])
