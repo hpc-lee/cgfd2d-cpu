@@ -31,8 +31,6 @@ ext_modules = [
             "src_cpp/medium/media_layer.cpp",
             "src_cpp/medium/media_grid.cpp",
             "src_cpp/medium/media_dispatch.cpp",
-            "src_cpp/source/wavelets.cpp",
-            "src_cpp/source/source_build.cpp",
             "src_cpp/boundary/boundary.cpp",
             "src_cpp/solver/kernels.cpp",
             "src_cpp/solver/simulation.cpp",

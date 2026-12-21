@@ -61,10 +61,6 @@ struct Grid {
     return z2d[static_cast<size_t>(i) + static_cast<size_t>(k) * siz_iz];
   }
 
-  // Temporary localization helpers (moved to Python in a later step).
-  int coord_to_local_indx(float sx, float sz, int& si, int& sk,
-                          float& sx_inc, float& sz_inc) const;
-  void depth_to_axis(float sx, float& sz) const;
 };
 
 } // namespace cgfd2d

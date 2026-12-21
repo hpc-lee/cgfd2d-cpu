@@ -26,10 +26,7 @@ void check_2d_array(const pybind11::handle& arr, int rows, int cols, const char*
 
 LayerModel parse_layer_model(const py::dict& d);
 GridModel parse_grid_model(const py::dict& d);
-ParsedSource parse_source(const py::dict& d);
-Source build_source_py(Grid& gd, const py::dict& source_dict, float t0,
-                       float dt, const std::array<float, 4>& rk_rhs_time);
-std::vector<StationInput> parse_station_inputs(const py::list& stations);
+Source build_source_py(const py::dict& data);
 FdScheme parse_fd_scheme(const py::handle& obj);
 SimulationParams parse_params(const py::dict& d);
 py::dict simulation_metadata_to_dict(const Simulation& sim);

@@ -630,9 +630,9 @@ void source_kernel(RunContext& ctx) {
     int it_end = src.it_end[is];
     if (it >= it_start && it <= it_end) {
       const int* ptr_ext_indx =
-          src.ext_indx.data() + static_cast<size_t>(is) * max_ext;
+          src.ext_indx + static_cast<size_t>(is) * max_ext;
       const float* ptr_ext_coef =
-          src.ext_coef.data() + static_cast<size_t>(is) * max_ext;
+          src.ext_coef + static_cast<size_t>(is) * max_ext;
       int it_to_it_start = it - it_start;
       size_t iptr_cur_stage =
           static_cast<size_t>(is) * src.max_nt * src.max_stage +

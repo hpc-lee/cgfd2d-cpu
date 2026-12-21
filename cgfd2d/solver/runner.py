@@ -8,6 +8,8 @@ import warnings
 
 from .. import _core
 from .. import fd as fd_mod
+from .. import grid as grid_mod
+from .. import source as source_mod
 
 from ..config.models import SimulationConfig
 from ..io import source as source_io
@@ -28,8 +30,11 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     dt, t0, steps = resolve_time(cfg, gd, md, verbose=verbose)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
-    src = _core.build_source(gd.cpp, src_cfg.to_dict(), float(t0), float(dt))
-    skipped_sources = list(src.skipped_source_indices)
+    src_data = source_mod.build_source_data(
+        gd, src_cfg, float(t0), float(dt), fd_tables.rk_rhs_time
+    )
+    src = _core.build_source(src_data.to_dict())
+    skipped_sources = list(src_data.skipped_source_indices)
     if skipped_sources:
         warnings.warn(
             "source(s) outside calculation area skipped: "
@@ -39,23 +44,23 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         )
     log_detail(
         f"source: file={cfg.source_file}, event={src_cfg.evtnm}, "
-        f"requested={src_cfg.in_num_source}, located={src.total_number}, "
+        f"requested={src_cfg.in_num_source}, located={src_data.total_number}, "
         f"skipped={len(skipped_sources)}, stf_given={src_cfg.stf_given}",
         verbose,
     )
     log_detail("src located results:", verbose)
-    for idx in range(src.total_number):
+    for idx in range(src_data.total_number):
         log_detail(
-            f"-- {idx}: indx=({src.si[idx]},{src.sk[idx]}), "
-            f"inc=({src.sx_inc[idx]:.6f},{src.sz_inc[idx]:.6f}), "
-            f"it=[{src.it_begin[idx]},{src.it_end[idx]}]",
+            f"-- {idx}: indx=({src_data.si[idx]},{src_data.sk[idx]}), "
+            f"inc=({src_data.sx_inc[idx]:.6f},{src_data.sz_inc[idx]:.6f}), "
+            f"it=[{int(src_data.it_begin[idx])},{int(src_data.it_end[idx])}]",
             verbose,
         )
 
     stations = (
         parse_station_file(cfg.station_file) if cfg.station_file else []
     )
-    station_res = _core.resolve_stations(gd.cpp, stations)
+    station_res = grid_mod.resolve_stations(gd, stations)
     skipped_stations = list(station_res["skipped"])
     if skipped_stations:
         warnings.warn(

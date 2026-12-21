@@ -19,24 +19,11 @@ namespace detail {
 struct RunContext;
 }
 
-struct StationInput {
-  std::string name;
-  int is_coord = 1;
-  int is_depth = 0;
-  float x = 0.0f;
-  float z = 0.0f;
-};
-
 struct StationLocation {
   std::string name;
   float x = 0.0f, z = 0.0f;
   float di = 0.0f, dk = 0.0f;
   int i = 0, k = 0;
-};
-
-struct StationResolution {
-  std::vector<StationLocation> located;
-  std::vector<std::string> skipped;
 };
 
 struct LineInput {
@@ -167,8 +154,5 @@ class Simulation {
   size_t siz_ilevel_ = 0;
   SimulationChunk chunk_;
 };
-
-StationResolution resolve_stations(
-    const Grid& gd, const std::vector<StationInput>& stations);
 
 } // namespace cgfd2d

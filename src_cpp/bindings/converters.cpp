@@ -63,69 +63,40 @@ GridModel parse_grid_model(const py::dict& d) {
   return gm;
 }
 
-ParsedSource parse_source(const py::dict& d) {
-  ParsedSource ps;
-  ps.in_num_source = d["in_num_source"].cast<int>();
-  ps.stf_given = d["stf_given"].cast<int>();
-  ps.stf_length = d["stf_length"].cast<float>();
-  ps.stf_dt = d["stf_dt"].cast<float>();
-  ps.stf_nt = d["stf_nt"].cast<int>();
-  ps.cmp_type = d["cmp_type"].cast<int>();
-  ps.is_coord = d["is_coord"].cast<int>();
-  ps.is_depth = d["is_depth"].cast<int>();
-
-  py::list src_list = d["sources"].cast<py::list>();
-  ps.sources.resize(ps.in_num_source);
-  for (int i = 0; i < ps.in_num_source; i++) {
-    py::dict sd = src_list[i].cast<py::dict>();
-    SourceRecord& rec = ps.sources[i];
-    rec.x = sd["x"].cast<float>();
-    rec.z = sd["z"].cast<float>();
-    rec.tstart = sd["tstart"].cast<float>();
-    if (ps.stf_given == 0) {
-      rec.wavelet_name = sd["wavelet_name"].cast<std::string>();
-      py::list coefs = sd["coefs"].cast<py::list>();
-      for (int j = 0; j < 10 && j < static_cast<int>(coefs.size()); j++) {
-        rec.coefs[j] = coefs[j].cast<float>();
-      }
-      rec.fx = sd["fx"].cast<float>();
-      rec.fz = sd["fz"].cast<float>();
-      rec.mxx = sd["mxx"].cast<float>();
-      rec.mzz = sd["mzz"].cast<float>();
-      rec.mxz = sd["mxz"].cast<float>();
-    } else {
-      rec.f1 = array_to_vec(sd["f1"], "src.f1");
-      rec.f3 = array_to_vec(sd["f3"], "src.f3");
-      rec.m11 = array_to_vec(sd["m11"], "src.m11");
-      rec.m33 = array_to_vec(sd["m33"], "src.m33");
-      rec.m13 = array_to_vec(sd["m13"], "src.m13");
-    }
+Source build_source_py(const py::dict& d) {
+  Source s;
+  s.total_number = d["total_number"].cast<int>();
+  s.max_nt = d["max_nt"].cast<int>();
+  s.max_stage = d["max_stage"].cast<int>();
+  s.max_ext = d["max_ext"].cast<int>();
+  s.force_actived = d["force_actived"].cast<int>();
+  s.moment_actived = d["moment_actived"].cast<int>();
+  IntTensorView it_begin(d[py::str("it_begin")], "source.it_begin");
+  IntTensorView it_end(d[py::str("it_end")], "source.it_end");
+  IntTensorView ext_num(d[py::str("ext_num")], "source.ext_num");
+  IntTensorView ext_indx(d[py::str("ext_indx")], "source.ext_indx");
+  TensorView ext_coef(d[py::str("ext_coef")], "source.ext_coef");
+  TensorView Fx(d[py::str("Fx")], "source.Fx");
+  TensorView Fz(d[py::str("Fz")], "source.Fz");
+  TensorView Mxx(d[py::str("Mxx")], "source.Mxx");
+  TensorView Mzz(d[py::str("Mzz")], "source.Mzz");
+  TensorView Mxz(d[py::str("Mxz")], "source.Mxz");
+  if (it_begin.size() != s.total_number || it_end.size() != s.total_number ||
+      ext_num.size() != s.total_number) {
+    throw std::runtime_error("source array length mismatch");
   }
-  return ps;
+  s.it_begin = it_begin.data();
+  s.it_end = it_end.data();
+  s.ext_num = ext_num.data();
+  s.ext_indx = ext_indx.data();
+  s.ext_coef = ext_coef.data();
+  s.Fx = Fx.data();
+  s.Fz = Fz.data();
+  s.Mxx = Mxx.data();
+  s.Mzz = Mzz.data();
+  s.Mxz = Mxz.data();
+  return s;
 }
-
-Source build_source_py(Grid& gd, const py::dict& source_dict, float t0,
-                       float dt, const std::array<float, 4>& rk_rhs_time) {
-  ParsedSource ps = parse_source(source_dict);
-  return build_source(gd, ps, t0, dt, rk_rhs_time, 3);
-}
-
-std::vector<StationInput> parse_station_inputs(const py::list& stations) {
-  std::vector<StationInput> inputs;
-  inputs.reserve(stations.size());
-  for (size_t i = 0; i < stations.size(); i++) {
-    py::dict sd = stations[i].cast<py::dict>();
-    StationInput st;
-    st.name = sd["name"].cast<std::string>();
-    st.is_coord = sd["is_coord"].cast<int>();
-    st.is_depth = sd["is_depth"].cast<int>();
-    st.x = sd["x"].cast<float>();
-    st.z = sd["z"].cast<float>();
-    inputs.push_back(std::move(st));
-  }
-  return inputs;
-}
-
 
 namespace {
 void load_fd_ops(FdOp* ops, const IntTensorView& indx,

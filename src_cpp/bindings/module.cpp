@@ -164,41 +164,13 @@ PYBIND11_MODULE(_core, m) {
 
   py::class_<Source>(m, "Source")
       .def_readonly("total_number", &Source::total_number)
-      .def_readonly("it_begin", &Source::it_begin)
-      .def_readonly("it_end", &Source::it_end)
-      .def_readonly("si", &Source::si)
-      .def_readonly("sk", &Source::sk)
-      .def_readonly("sx_inc", &Source::sx_inc)
-      .def_readonly("sz_inc", &Source::sz_inc)
-      .def_readonly("skipped_source_indices", &Source::skipped_source_indices);
+      .def_readonly("max_nt", &Source::max_nt)
+      .def_readonly("max_ext", &Source::max_ext)
+      .def_readonly("force_actived", &Source::force_actived)
+      .def_readonly("moment_actived", &Source::moment_actived);
 
-  m.def("build_source", &build_source_py, py::arg("grid"),
-        py::arg("source_dict"), py::arg("t0"), py::arg("dt"),
-        py::arg("rk_rhs_time") = std::array<float, 4>{0.0f, 0.5f, 0.5f, 1.0f});
-
-  m.def("resolve_stations",
-        [](const Grid& gd, const py::list& stations) {
-          std::vector<StationInput> inputs =
-              parse_station_inputs(stations);
-          StationResolution res = resolve_stations(gd, inputs);
-          py::dict out;
-          py::list located;
-          for (const auto& st : res.located) {
-            py::dict d;
-            d["name"] = st.name;
-            d["x"] = st.x;
-            d["z"] = st.z;
-            d["di"] = st.di;
-            d["dk"] = st.dk;
-            d["i"] = st.i;
-            d["k"] = st.k;
-            located.append(d);
-          }
-          out["stations"] = located;
-          out["skipped"] = res.skipped;
-          return out;
-        },
-        py::arg("grid"), py::arg("stations"));
+  m.def("build_source", &build_source_py, py::arg("data"),
+        py::keep_alive<0, 1>());
 
   py::class_<Simulation>(m, "Simulation")
       .def(py::init([](Grid& g, Medium& m_, Source& s,

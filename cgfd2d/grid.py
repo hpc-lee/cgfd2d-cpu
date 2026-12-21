@@ -249,3 +249,191 @@ def export_metric(grid: Grid) -> Dict[str, torch.Tensor]:
         "zeta_x": export_metric_zeta_x(grid),
         "zeta_z": export_metric_zeta_z(grid),
     }
+
+
+def _f32_t(value) -> torch.Tensor:
+    return torch.tensor(value, dtype=torch.float32)
+
+
+def _is_inner(grid: Grid, i: int, k: int) -> bool:
+    return grid.ni1 <= i <= grid.ni2 and grid.nk1 <= k <= grid.nk2
+
+
+def _is_point_in_quad(px: torch.Tensor, py: torch.Tensor,
+                      vertx: torch.Tensor, verty: torch.Tensor) -> bool:
+    vx = torch.stack((vertx[0], vertx[1], vertx[3], vertx[2]))
+    vy = torch.stack((verty[0], verty[1], verty[3], verty[2]))
+    sum1 = _f32_t(0.0)
+    sum2 = _f32_t(0.0)
+    for i in range(4):
+        j = 0 if i == 3 else i + 1
+        ex = vx[j] - vx[i]
+        ey = vy[j] - vy[i]
+        pxv = px - vx[i]
+        pyv = py - vy[i]
+        cross = ex * pyv - ey * pxv
+        sum1 = sum1 + cross
+        sum2 = (
+            sum2.to(torch.float64) + torch.abs(cross.to(torch.float64))
+        ).to(torch.float32)
+    if float(torch.abs(sum1.to(torch.float64))) - float(
+        sum2.to(torch.float64)
+    ) > 1e-6:
+        return False
+    return True
+
+
+def _coord2index_sample(sx: torch.Tensor, sz: torch.Tensor,
+                        points_x: torch.Tensor, points_z: torch.Tensor,
+                        points_i: torch.Tensor,
+                        points_k: torch.Tensor) -> Tuple[float, float]:
+    n1 = torch.arange(101, dtype=torch.float32)
+    n3 = torch.arange(101, dtype=torch.float32)
+    denom = _f32_t(100.0)
+    lx1 = n1 / denom
+    lx0 = _f32_t(1.0) - lx1
+    lz1 = n3 / denom
+    lz0 = _f32_t(1.0) - lz1
+    # C++ loops kk (n3) then ii (n1), accumulating p0..p3.
+    x_pt = (lx0[None, :] * lz0[:, None]) * points_x[0]
+    x_pt = x_pt + (lx1[None, :] * lz0[:, None]) * points_x[1]
+    x_pt = x_pt + (lx0[None, :] * lz1[:, None]) * points_x[2]
+    x_pt = x_pt + (lx1[None, :] * lz1[:, None]) * points_x[3]
+    z_pt = (lx0[None, :] * lz0[:, None]) * points_z[0]
+    z_pt = z_pt + (lx1[None, :] * lz0[:, None]) * points_z[1]
+    z_pt = z_pt + (lx0[None, :] * lz1[:, None]) * points_z[2]
+    z_pt = z_pt + (lx1[None, :] * lz1[:, None]) * points_z[3]
+    dx = sx - x_pt
+    dz = sz - z_pt
+    dist = torch.sqrt(dx * dx + dz * dz)
+    flat = int(torch.argmin(dist))
+    min_k = flat // 101
+    min_i = flat % 101
+    si_curv = points_i[0] + _f32_t(min_i) / denom
+    sk_curv = points_k[0] + _f32_t(min_k) / denom
+    return float(si_curv), float(sk_curv)
+
+
+def depth_to_axis(grid: Grid, sx: float, sz: float) -> float:
+    sx_t = _f32_t(sx)
+    sz_t = _f32_t(sz)
+    if float(sx_t) < grid.xmin or float(sx_t) > grid.xmax:
+        return float(sz_t)
+    xs = grid.x[grid.nk2, grid.ni1:grid.ni2 + 1]
+    zs = grid.z[grid.nk2, grid.ni1:grid.ni2 + 1]
+    x0 = xs[:-1]
+    x1 = xs[1:]
+    mask = (sx_t >= x0) & (sx_t < x1)
+    idxs = torch.nonzero(mask, as_tuple=False).flatten()
+    if idxs.numel() > 0:
+        idx = int(idxs[-1])
+        xa = xs[idx]
+        xb = xs[idx + 1]
+        za = zs[idx]
+        zb = zs[idx + 1]
+    else:
+        xa = xb = _f32_t(0.0)
+        za = zb = _f32_t(0.0)
+    ztopo = ((sx_t - xb) / (xa - xb)) * za + (
+        (sx_t - xa) / (xb - xa)
+    ) * zb
+    return float(ztopo - sz_t)
+
+
+def coord_to_local_index(
+    grid: Grid, sx: float, sz: float
+) -> Tuple[int, int, int, float, float]:
+    sx_t = _f32_t(sx)
+    sz_t = _f32_t(sz)
+    if (float(sx_t) < grid.xmin or float(sx_t) > grid.xmax or
+            float(sz_t) < grid.zmin or float(sz_t) > grid.zmax):
+        return 0, -1000, -1000, 0.0, 0.0
+    dx = grid.x - sx_t
+    dz = grid.z - sz_t
+    dist2 = dx * dx + dz * dz
+    flat = int(torch.argmin(dist2))
+    min_i = flat % grid.nx
+    min_k = flat // grid.nx
+    if not _is_inner(grid, min_i, min_k):
+        return 0, -1000, -1000, 0.0, 0.0
+    for kk in range(2):
+        for ii in range(2):
+            cur_i = min_i - 1 + ii
+            cur_k = min_k - 1 + kk
+            pxs = []
+            pzs = []
+            pis = []
+            pks = []
+            for n3 in range(2):
+                for n1 in range(2):
+                    gi = cur_i + n1
+                    gk = cur_k + n3
+                    pxs.append(grid.x[gk, gi])
+                    pzs.append(grid.z[gk, gi])
+                    pis.append(_f32_t(cur_i + n1))
+                    pks.append(_f32_t(cur_k + n3))
+            px = torch.stack(pxs)
+            pz = torch.stack(pzs)
+            pi_arr = torch.stack(pis)
+            pk_arr = torch.stack(pks)
+            if _is_point_in_quad(sx_t, sz_t, px, pz):
+                si_curv, sk_curv = _coord2index_sample(
+                    sx_t, sz_t, px, pz, pi_arr, pk_arr
+                )
+                return (
+                    1, min_i, min_k,
+                    float(_f32_t(si_curv) - _f32_t(min_i)),
+                    float(_f32_t(sk_curv) - _f32_t(min_k)),
+                )
+    return 1, -1000, -1000, 0.0, 0.0
+
+
+def resolve_stations(grid: Grid, stations) -> Dict[str, object]:
+    located = []
+    skipped = []
+    for st in stations:
+        rx = _f32_t(st["x"])
+        rz = _f32_t(st["z"])
+        is_coord = int(st["is_coord"])
+        is_depth = int(st["is_depth"])
+        rx_inc = _f32_t(0.0)
+        rz_inc = _f32_t(0.0)
+        if is_coord == 0:
+            rx = rx + _f32_t(grid.fdx_nghosts)
+            rz = rz + _f32_t(grid.fdz_nghosts)
+            if is_depth == 1:
+                rz = _f32_t(grid.nk2) - rz + _f32_t(grid.fdz_nghosts)
+            ix = int(float(rx))
+            iz = int(float(rz))
+            rx_inc = rx - _f32_t(ix)
+            rz_inc = rz - _f32_t(iz)
+        else:
+            if is_depth == 1:
+                rz = _f32_t(depth_to_axis(grid, float(rx), float(rz)))
+            _, ix, iz, rxi, rzi = coord_to_local_index(
+                grid, float(rx), float(rz)
+            )
+            rx_inc = _f32_t(rxi)
+            rz_inc = _f32_t(rzi)
+            if float(rx_inc) < 0.0:
+                rx_inc = _f32_t(1.0) + rx_inc
+                ix -= 1
+            if float(rz_inc) < 0.0:
+                rz_inc = _f32_t(1.0) + rz_inc
+                iz -= 1
+        if not _is_inner(grid, ix, iz):
+            skipped.append(st["name"])
+            continue
+        if is_coord == 0:
+            rx = grid.x[iz, ix]
+            rz = grid.z[iz, ix]
+        located.append({
+            "name": st["name"],
+            "x": float(rx),
+            "z": float(rz),
+            "di": float(rx_inc),
+            "dk": float(rz_inc),
+            "i": int(ix),
+            "k": int(iz),
+        })
+    return {"stations": located, "skipped": skipped}

@@ -1,0 +1,418 @@
+"""Source localization, wavelets, and injection arrays in PyTorch."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any, Dict, List
+
+import torch
+
+from .grid import Grid, coord_to_local_index, depth_to_axis
+from .numeric import f32
+
+PI_D = 3.14159265358979323846264338327950288419716939937510
+
+
+@dataclass
+class SourceData:
+    total_number: int
+    max_nt: int
+    max_stage: int
+    max_ext: int
+    force_actived: int
+    moment_actived: int
+    it_begin: torch.Tensor
+    it_end: torch.Tensor
+    ext_num: torch.Tensor
+    ext_indx: torch.Tensor
+    ext_coef: torch.Tensor
+    Fx: torch.Tensor
+    Fz: torch.Tensor
+    Mxx: torch.Tensor
+    Mzz: torch.Tensor
+    Mxz: torch.Tensor
+    skipped_source_indices: List[int] = field(default_factory=list)
+    si: List[int] = field(default_factory=list)
+    sk: List[int] = field(default_factory=list)
+    sx_inc: List[float] = field(default_factory=list)
+    sz_inc: List[float] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "total_number": self.total_number,
+            "max_nt": self.max_nt,
+            "max_stage": self.max_stage,
+            "max_ext": self.max_ext,
+            "force_actived": self.force_actived,
+            "moment_actived": self.moment_actived,
+            "it_begin": self.it_begin,
+            "it_end": self.it_end,
+            "ext_num": self.ext_num,
+            "ext_indx": self.ext_indx,
+            "ext_coef": self.ext_coef,
+            "Fx": self.Fx,
+            "Fz": self.Fz,
+            "Mxx": self.Mxx,
+            "Mzz": self.Mzz,
+            "Mxz": self.Mxz,
+        }
+
+
+def _t32(x) -> torch.Tensor:
+    if isinstance(x, torch.Tensor):
+        return x.detach().to(dtype=torch.float32)
+    return torch.tensor(x, dtype=torch.float32)
+
+
+def _ricker(t: float, fc: float, t0: float) -> float:
+    t32 = _t32(t)
+    t0_32 = _t32(t0)
+    d = t32 - t0_32
+    u64 = d.to(torch.float64) * 2.0 * PI_D * float(_t32(fc))
+    u = u64.to(torch.float32).to(torch.float64)
+    v = (1.0 - u * u / 2.0) * torch.exp(-u * u / 4.0)
+    return float(v.to(torch.float32))
+
+
+def _ricker_deriv(t: float, fc: float, t0: float) -> float:
+    t32 = _t32(t)
+    t0_32 = _t32(t0)
+    d = t32 - t0_32
+    u64 = d.to(torch.float64) * 2.0 * PI_D * float(_t32(fc))
+    u = u64.to(torch.float32).to(torch.float64)
+    v = (
+        u * (-3.0 + 0.5 * u * u) * torch.exp(-u * u / 4.0) * PI_D
+        * float(_t32(fc))
+    )
+    return float(v.to(torch.float32))
+
+
+def _sqrtf(x: float) -> float:
+    return float(torch.sqrt(_t32(x)).item())
+
+
+def _gauss(t: float, a: float, t0: float) -> float:
+    t32 = _t32(t)
+    t0_32 = _t32(t0)
+    a32 = _t32(a)
+    d = t32 - t0_32
+    num = -(d * d) / (a32 * a32)
+    e = torch.exp(num.to(torch.float64))
+    denom = _t32(_sqrtf(f32(PI_D))) * a32
+    return float((e / denom.to(torch.float64)).to(torch.float32))
+
+
+def _gauss_deriv(t: float, a: float, t0: float) -> float:
+    t32 = _t32(t)
+    t0_32 = _t32(t0)
+    a32 = _t32(a)
+    d = t32 - t0_32
+    num = -(d * d) / (a32 * a32)
+    e = torch.exp(num.to(torch.float64))
+    denom = _t32(_sqrtf(f32(PI_D))) * a32
+    der = _t32(-2.0) * d / (a32 * a32)
+    v = (e / denom.to(torch.float64)) * der.to(torch.float64)
+    return float(v.to(torch.float32))
+
+
+def cal_wavelet(t: float, name: str, coefs) -> float:
+    if name == "ricker":
+        return _ricker(t, float(coefs[0]), float(coefs[1]))
+    if name == "gaussian":
+        return _gauss(t, float(coefs[0]), float(coefs[1]))
+    if name == "ricker_deriv":
+        return _ricker_deriv(t, float(coefs[0]), float(coefs[1]))
+    if name == "gaussian_deriv":
+        return _gauss_deriv(t, float(coefs[0]), float(coefs[1]))
+    raise RuntimeError(f"wavelet_name={name} not implemented yet")
+
+
+def lag_interp_piecewise_1d(t_arr, z_arr, order: int, t_start: float,
+                            dt: float, ti: float) -> float:
+    """Piecewise Lagrange interpolation matching the original formulation."""
+    n = len(z_arr)
+    lower = order // 2 if order % 2 == 0 else int(math.floor(order / 2.0))
+    upper = lower if order % 2 == 0 else int(math.floor(order / 2.0)) + 1
+    indx = int(float(_t32((ti - t_start) / dt)) + 0.5)
+    if indx > n - 1:
+        indx = n - 1
+    lx = [0.0] * (order + 1)
+    li = 0.0
+
+    def weight(i_idx, j_idx, ti_val):
+        t_i = float(t_arr[i_idx])
+        t_j = float(t_arr[j_idx])
+        return float(_t32((ti_val - t_j) / (t_i - t_j)))
+
+    if indx - lower >= 0 and indx + upper <= n - 1:
+        for i in range(indx - lower, indx + upper + 1):
+            lx[i - indx + lower] = 1.0
+            for j in range(indx - lower, indx + upper + 1):
+                if i == j:
+                    continue
+                lx[i - indx + lower] = float(_t32(
+                    lx[i - indx + lower] * (ti - float(t_arr[j]))
+                    / (float(t_arr[i]) - float(t_arr[j]))
+                ))
+        for i in range(indx - lower, indx + upper + 1):
+            li = float(_t32(li + lx[i - indx + lower] * float(z_arr[i])))
+    if indx - lower < 0:
+        inc = lower - indx
+        hi = indx + upper + inc
+        for i in range(0, hi + 1):
+            lx[i] = 1.0
+            for j in range(0, hi + 1):
+                if i == j:
+                    continue
+                lx[i] = float(_t32(
+                    lx[i] * (ti - float(t_arr[j]))
+                    / (float(t_arr[i]) - float(t_arr[j]))
+                ))
+        for i in range(0, hi + 1):
+            li = float(_t32(li + lx[i] * float(z_arr[i])))
+    if indx + upper > n - 1:
+        inc = indx + upper - (n - 1)
+        lo = indx - lower - inc
+        for i in range(lo, n):
+            slot = i - indx + lower + inc
+            lx[slot] = 1.0
+            for j in range(lo, n):
+                if i == j:
+                    continue
+                lx[slot] = float(_t32(
+                    lx[slot] * (ti - float(t_arr[j]))
+                    / (float(t_arr[i]) - float(t_arr[j]))
+                ))
+        for i in range(lo, n):
+            slot = i - indx + lower + inc
+            li = float(_t32(li + lx[slot] * float(z_arr[i])))
+    return li
+
+
+def build_source_data(grid: Grid, src_cfg, t0: float, dt: float,
+                      rk_rhs_time: torch.Tensor,
+                      npoint_half_ext: int = 3) -> SourceData:
+    ni1, ni2 = grid.ni1, grid.ni2
+    nk1, nk2 = grid.nk1, grid.nk2
+    siz_iz = grid.siz_iz
+    len_ext = 2 * npoint_half_ext + 1
+    max_ext = len_ext * len_ext
+    in_num_source = src_cfg.in_num_source
+    if in_num_source <= 0:
+        raise RuntimeError("ERROR: in_num_source <= 0")
+
+    all_in_thread = [0] * in_num_source
+    si_all = [0] * in_num_source
+    sk_all = [0] * in_num_source
+    sx_inc_all = [0.0] * in_num_source
+    sz_inc_all = [0.0] * in_num_source
+    for isrc, rec in enumerate(src_cfg.sources):
+        sx = _t32(rec["x"])
+        sz = _t32(rec["z"])
+        if src_cfg.is_coord == 1:
+            if src_cfg.is_depth == 1:
+                sz = _t32(depth_to_axis(grid, float(sx), float(sz)))
+            _, si, sk, sx_inc, sz_inc = coord_to_local_index(
+                grid, float(sx), float(sz)
+            )
+        else:
+            sx = sx + _t32(grid.fdx_nghosts)
+            sz = sz + _t32(grid.fdz_nghosts)
+            if src_cfg.is_depth == 1:
+                sz = _t32(nk2) - sz + _t32(grid.fdz_nghosts)
+            si = int(float(sx + _t32(0.5)))
+            sk = int(float(sz + _t32(0.5)))
+            sx_inc = float(sx - _t32(si))
+            sz_inc = float(sz - _t32(sk))
+        si_all[isrc] = si
+        sk_all[isrc] = sk
+        sx_inc_all[isrc] = sx_inc
+        sz_inc_all[isrc] = sz_inc
+        if ni1 <= si <= ni2 and nk1 <= sk <= nk2:
+            all_in_thread[isrc] = 1
+
+    num_here = sum(all_in_thread)
+    if num_here < 1:
+        raise RuntimeError("no source inside calculation area")
+    force_actived = int(src_cfg.cmp_type in (1, 3) and num_here > 0)
+    moment_actived = int(src_cfg.cmp_type in (2, 3) and num_here > 0)
+    if src_cfg.stf_given == 0:
+        q = _t32(_t32(src_cfg.stf_length) / _t32(dt))
+        max_nt = int(float(q.to(torch.float64)) + 0.5)
+    else:
+        q = _t32(
+            (_t32(src_cfg.stf_nt - 1) * _t32(src_cfg.stf_dt)) / _t32(dt)
+        )
+        max_nt = int(float(q.to(torch.float64)) + 0.5) + 1
+
+    it_begin = torch.zeros(num_here, dtype=torch.int32)
+    it_end = torch.zeros(num_here, dtype=torch.int32)
+    ext_num = torch.zeros(num_here, dtype=torch.int32)
+    ext_indx = torch.zeros((num_here, max_ext), dtype=torch.int32)
+    ext_coef = torch.zeros((num_here, max_ext), dtype=torch.float32)
+    Fx = torch.zeros((num_here, max_nt, 4), dtype=torch.float32)
+    Fz = torch.zeros_like(Fx)
+    Mxx = torch.zeros_like(Fx)
+    Mzz = torch.zeros_like(Fx)
+    Mxz = torch.zeros_like(Fx)
+    skipped = [i for i in range(in_num_source) if all_in_thread[i] == 0]
+    si_list: List[int] = []
+    sk_list: List[int] = []
+    sx_inc_list: List[float] = []
+    sz_inc_list: List[float] = []
+
+    wid_gauss = float(_t32(f32(npoint_half_ext) / f32(2.0)))
+    rk_time = rk_rhs_time.to(torch.float32)
+    is_local = 0
+    for isrc, rec in enumerate(src_cfg.sources):
+        if all_in_thread[isrc] != 1:
+            continue
+        si = si_all[isrc]
+        sk = sk_all[isrc]
+        sx_inc = sx_inc_all[isrc]
+        sz_inc = sz_inc_all[isrc]
+        si_list.append(si)
+        sk_list.append(sk)
+        sx_inc_list.append(sx_inc)
+        sz_inc_list.append(sz_inc)
+
+        # 7x7 normalized Gaussian footprint.
+        delta = []
+        total = _t32(0.0)
+        for k in range(-npoint_half_ext, npoint_half_ext + 1):
+            for i in range(-npoint_half_ext, npoint_half_ext + 1):
+                d1 = _t32(_gauss(float(_t32(i) - _t32(sx_inc)), wid_gauss, 0.0))
+                d3 = _t32(_gauss(float(_t32(k) - _t32(sz_inc)), wid_gauss, 0.0))
+                val = d1 * d3
+                delta.append(val)
+                total = total + val
+        if float(total) < 1e-20:
+            raise RuntimeError("cal_norm_delt is zero")
+        delta = [val / total for val in delta]
+
+        iptr_ext = 0
+        for k in range(sk - npoint_half_ext, sk + npoint_half_ext + 1):
+            for i in range(si - npoint_half_ext, si + npoint_half_ext + 1):
+                if ni1 <= i <= ni2 and nk1 <= k <= nk2:
+                    iptr_grid = i + k * siz_iz
+                    iptr_coef = (i - (si - npoint_half_ext)) + len_ext * (
+                        k - (sk - npoint_half_ext)
+                    )
+                    ext_indx[is_local, iptr_ext] = iptr_grid
+                    ext_coef[is_local, iptr_ext] = delta[iptr_coef]
+                    iptr_ext += 1
+        ext_num[is_local] = iptr_ext
+
+        wavelet_tstart = float(rec["tstart"])
+        it_b = int(float(_t32((_t32(wavelet_tstart) - _t32(t0)) / _t32(dt))))
+        it_e = it_b + max_nt - 1
+        it_begin[is_local] = it_b
+        it_end[is_local] = it_e
+        t_in = [
+            float(_t32(wavelet_tstart) + _t32(it) * _t32(src_cfg.stf_dt))
+            for it in range(src_cfg.stf_nt)
+        ]
+        z_arrays = {
+            "f1": rec.get("f1"),
+            "f3": rec.get("f3"),
+            "m11": rec.get("m11"),
+            "m33": rec.get("m33"),
+            "m13": rec.get("m13"),
+        }
+        for it in range(it_b, it_e + 1):
+            it_to_it1 = it - it_b
+            t_shift = _t32(wavelet_tstart) - (
+                _t32(it_b) * _t32(dt) + _t32(t0)
+            )
+            for istage in range(4):
+                if src_cfg.stf_given == 0:
+                    t = _t32(
+                        _t32(it_to_it1) * _t32(dt)
+                        + rk_time[istage] * _t32(dt)
+                        - t_shift
+                    )
+                    stf_val = cal_wavelet(
+                        float(t), rec["wavelet_name"], rec["coefs"]
+                    )
+                    if force_actived == 1:
+                        Fx[is_local, it_to_it1, istage] = _t32(
+                            float(_t32(stf_val) * _t32(rec["fx"]))
+                        )
+                        Fz[is_local, it_to_it1, istage] = _t32(
+                            float(_t32(stf_val) * _t32(rec["fz"]))
+                        )
+                    if moment_actived == 1:
+                        Mxx[is_local, it_to_it1, istage] = _t32(
+                            float(_t32(stf_val) * _t32(rec["mxx"]))
+                        )
+                        Mzz[is_local, it_to_it1, istage] = _t32(
+                            float(_t32(stf_val) * _t32(rec["mzz"]))
+                        )
+                        Mxz[is_local, it_to_it1, istage] = _t32(
+                            float(_t32(stf_val) * _t32(rec["mxz"]))
+                        )
+                else:
+                    t = _t32(
+                        _t32(it) * _t32(dt)
+                        + rk_time[istage] * _t32(dt)
+                        - t_shift
+                    )
+                    ti = float(t)
+                    if force_actived == 1:
+                        Fx[is_local, it_to_it1, istage] = _t32(
+                            lag_interp_piecewise_1d(
+                                t_in, z_arrays["f1"].tolist(), 3,
+                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
+                            )
+                        )
+                        Fz[is_local, it_to_it1, istage] = _t32(
+                            lag_interp_piecewise_1d(
+                                t_in, z_arrays["f3"].tolist(), 3,
+                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
+                            )
+                        )
+                    if moment_actived == 1:
+                        Mxx[is_local, it_to_it1, istage] = _t32(
+                            lag_interp_piecewise_1d(
+                                t_in, z_arrays["m11"].tolist(), 3,
+                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
+                            )
+                        )
+                        Mzz[is_local, it_to_it1, istage] = _t32(
+                            lag_interp_piecewise_1d(
+                                t_in, z_arrays["m33"].tolist(), 3,
+                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
+                            )
+                        )
+                        Mxz[is_local, it_to_it1, istage] = _t32(
+                            lag_interp_piecewise_1d(
+                                t_in, z_arrays["m13"].tolist(), 3,
+                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
+                            )
+                        )
+        is_local += 1
+
+    return SourceData(
+        total_number=num_here,
+        max_nt=max_nt,
+        max_stage=4,
+        max_ext=max_ext,
+        force_actived=force_actived,
+        moment_actived=moment_actived,
+        it_begin=it_begin,
+        it_end=it_end,
+        ext_num=ext_num,
+        ext_indx=ext_indx.reshape(-1).contiguous(),
+        ext_coef=ext_coef.reshape(-1).contiguous(),
+        Fx=Fx.reshape(-1).contiguous(),
+        Fz=Fz.reshape(-1).contiguous(),
+        Mxx=Mxx.reshape(-1).contiguous(),
+        Mzz=Mzz.reshape(-1).contiguous(),
+        Mxz=Mxz.reshape(-1).contiguous(),
+        skipped_source_indices=skipped,
+        si=si_list,
+        sk=sk_list,
+        sx_inc=sx_inc_list,
+        sz_inc=sz_inc_list,
+    )

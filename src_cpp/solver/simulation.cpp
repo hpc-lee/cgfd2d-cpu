@@ -9,64 +9,6 @@
 
 namespace cgfd2d {
 
-StationResolution resolve_stations(
-    const Grid& gd, const std::vector<StationInput>& stations) {
-  StationResolution out;
-  for (const StationInput& st : stations) {
-    float rx = st.x;
-    float rz = st.z;
-    const int is_coord = st.is_coord;
-    const int is_depth = st.is_depth;
-    int ix = 0, iz = 0;
-    float rx_inc = 0.0f, rz_inc = 0.0f;
-
-    if (is_coord == 0) {
-      rx = rx + static_cast<float>(gd.fdx_nghosts);
-      rz = rz + static_cast<float>(gd.fdz_nghosts);
-      if (is_depth == 1) {
-        rz = static_cast<float>(gd.nk2) - rz +
-             static_cast<float>(gd.fdz_nghosts);
-      }
-      ix = static_cast<int>(rx + 0.0f);
-      iz = static_cast<int>(rz + 0.0f);
-      rx_inc = rx - ix;
-      rz_inc = rz - iz;
-    } else {
-      if (is_depth == 1) {
-        gd.depth_to_axis(rx, rz);
-      }
-      gd.coord_to_local_indx(rx, rz, ix, iz, rx_inc, rz_inc);
-      if (rx_inc < 0.0f) {
-        rx_inc = 1.0f + rx_inc;
-        ix -= 1;
-      }
-      if (rz_inc < 0.0f) {
-        rz_inc = 1.0f + rz_inc;
-        iz -= 1;
-      }
-    }
-
-    if (!gd.lindx_is_inner(ix, iz)) {
-      out.skipped.push_back(st.name);
-      continue;
-    }
-    if (is_coord == 0) {
-      rx = gd.coord_get_x(ix, iz);
-      rz = gd.coord_get_z(ix, iz);
-    }
-    StationLocation one;
-    one.name = st.name;
-    one.x = rx;
-    one.z = rz;
-    one.di = rx_inc;
-    one.dk = rz_inc;
-    one.i = ix;
-    one.k = iz;
-    out.located.push_back(std::move(one));
-  }
-  return out;
-}
-
 Simulation::Simulation(Grid& gd, Medium& md, Source& src,
                        const SimulationParams& params)
     : gd_(gd),
