@@ -8,8 +8,8 @@
 using namespace cgfd2d;
 using namespace cgfd2d::bindings;
 
-PYBIND11_MODULE(cgfd2d_cpu, m) {
-  m.doc() = "CPU kernels for cgfd2d curvilinear-grid elastic wave solver";
+PYBIND11_MODULE(_core, m) {
+  m.doc() = "C++ kernels for the cgfd2d curvilinear-grid elastic wave solver";
 
   py::class_<Grid>(m, "Grid")
       .def(py::init<int, int>(), py::arg("ni"), py::arg("nk"))

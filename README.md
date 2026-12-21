@@ -3,7 +3,7 @@
 `cgfd2d-cpu` is a single-core CPU simulator for 2D elastic/acoustic wave
 propagation on Cartesian or curvilinear finite-difference grids. It combines
 a Python package (`cgfd2d`) for configuration, I/O, orchestration, and
-post-processing with a pybind11 C++17 extension (`cgfd2d_cpu`) for grid and
+post-processing with a pybind11 C++17 extension (`cgfd2d._core`) for grid and
 media setup and time stepping.
 
 The project is configured through JSON files and is intended to be used

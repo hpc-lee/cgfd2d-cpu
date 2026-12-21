@@ -20,7 +20,7 @@ if os.environ.get("CGFD2D_NATIVE") == "1":
 
 ext_modules = [
     Extension(
-        "cgfd2d_cpu",
+        "cgfd2d._core",
         sources=[
             "src_cpp/core/fd_operators.cpp",
             "src_cpp/core/grid.cpp",
@@ -53,7 +53,7 @@ ext_modules = [
 setup(
     name="cgfd2d",
     version=_read_version(),
-    description="2D curvilinear-grid elastic wave simulator (CPU, Python + C++)",
+    description="2D curvilinear-grid elastic wave simulator",
     packages=find_packages(),
     ext_modules=ext_modules,
     python_requires=">=3.8",

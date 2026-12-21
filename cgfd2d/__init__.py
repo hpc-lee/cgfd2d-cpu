@@ -1,4 +1,4 @@
-"""cgfd2d: Python package for the CPU 2D curvilinear-grid FD simulator."""
+"""cgfd2d: Python package for the 2D curvilinear-grid FD simulator."""
 
 from ._version import __version__
 
