@@ -14,7 +14,8 @@ namespace {
 // Free-surface boundary helpers (boundary geometry and branches only; media
 // constitutive behavior is supplied by Policy where coefficients are needed).
 // ---------------------------------------------------------------------------
-void free_surface_pressure_mirror(RunContext& ctx, float* w_cur) {
+void free_surface_pressure_mirror(RunContext& ctx,
+                                  float* __restrict__ w_cur) {
   const Grid& g = ctx.gd;
   const int ni1 = g.ni1, ni2 = g.ni2, nk2 = g.nk2;
   const size_t siz_iz = g.siz_iz;
@@ -38,7 +39,8 @@ void free_surface_pressure_mirror(RunContext& ctx, float* w_cur) {
   }
 }
 
-void free_surface_velocity_correction(RunContext& ctx, float* w_cur,
+void free_surface_velocity_correction(RunContext& ctx,
+                                      float* __restrict__ w_cur,
                                       const FdOp& fdx_inn,
                                       const FdOp& fdz_inn) {
   const Grid& g = ctx.gd;
@@ -129,13 +131,103 @@ void free_surface_velocity_correction(RunContext& ctx, float* w_cur,
 }
 
 // ---------------------------------------------------------------------------
-// Shared interior hot loop.  All elastic media use one implementation and
-// obtain stress rates from Policy; acoustic uses the same loop template with
-// its scalar policy update.
+// Shared interior hot loops.  All elastic media use one implementation and
+// obtain stress rates from Policy; acoustic uses the scalar policy update.
+// Each row is passed to a helper with restrict-qualified pointer parameters
+// so the compiler can vectorize the inner loop without a pragma.
 // ---------------------------------------------------------------------------
 template <typename Policy>
-void interior_kernel(RunContext& ctx, float* w_cur, const FdOp& fdx_inn,
-                     const FdOp* fdz_ops) {
+__attribute__((noinline)) void interior_acoustic_row(
+    const float* __restrict__ kappa, const float* __restrict__ slw,
+    const float* __restrict__ Vx, const float* __restrict__ Vz,
+    const float* __restrict__ P, float* __restrict__ hVx,
+    float* __restrict__ hVz, float* __restrict__ hP,
+    const float* __restrict__ xi_x, const float* __restrict__ xi_z,
+    const float* __restrict__ zt_x, const float* __restrict__ zt_z,
+    const int* __restrict__ lfdx_shift, const int* __restrict__ lfdz_shift,
+    const float* __restrict__ lfdx_coef, const float* __restrict__ lfdz_coef,
+    int count) {
+  PolicyPoint mat;
+  mat.kappa = kappa;
+  mat.slw = slw;
+  for (int i = 0; i < count; i++) {
+    float DxVx = fd_macdrp_ptr<kMaxStencil>(Vx, i, lfdx_shift, lfdx_coef);
+    float DzVx = fd_macdrp_ptr<kMaxStencil>(Vx, i, lfdz_shift, lfdz_coef);
+    float DxVz = fd_macdrp_ptr<kMaxStencil>(Vz, i, lfdx_shift, lfdx_coef);
+    float DzVz = fd_macdrp_ptr<kMaxStencil>(Vz, i, lfdz_shift, lfdz_coef);
+    float DxP = fd_macdrp_ptr<kMaxStencil>(P, i, lfdx_shift, lfdx_coef);
+    float DzP = fd_macdrp_ptr<kMaxStencil>(P, i, lfdz_shift, lfdz_coef);
+    float xix = xi_x[i];
+    float xiz = xi_z[i];
+    float ztx = zt_x[i];
+    float ztz = zt_z[i];
+    float hVx_l = 0.0f, hVz_l = 0.0f, hP_l = 0.0f;
+    Policy::acoustic_update(mat, i, xix, xiz, ztx, ztz, DxVx, DzVx, DxVz,
+                            DzVz, DxP, DzP, hVx_l, hVz_l, hP_l);
+    hVx[i] = hVx_l;
+    hVz[i] = hVz_l;
+    hP[i] = hP_l;
+  }
+}
+
+template <typename Policy>
+__attribute__((noinline)) void interior_elastic_row(
+    const float* __restrict__ lam, const float* __restrict__ mu,
+    const float* __restrict__ c11, const float* __restrict__ c13,
+    const float* __restrict__ c15, const float* __restrict__ c33,
+    const float* __restrict__ c35, const float* __restrict__ c55,
+    const float* __restrict__ slw, const float* __restrict__ Vx,
+    const float* __restrict__ Vz, const float* __restrict__ Txx,
+    const float* __restrict__ Tzz, const float* __restrict__ Txz,
+    float* __restrict__ hVx, float* __restrict__ hVz,
+    float* __restrict__ hTxx, float* __restrict__ hTzz,
+    float* __restrict__ hTxz, const float* __restrict__ xi_x,
+    const float* __restrict__ xi_z, const float* __restrict__ zt_x,
+    const float* __restrict__ zt_z, const int* __restrict__ lfdx_shift,
+    const int* __restrict__ lfdz_shift, const float* __restrict__ lfdx_coef,
+    const float* __restrict__ lfdz_coef, int count) {
+  PolicyPoint mat;
+  mat.lam = lam;
+  mat.mu = mu;
+  mat.c11 = c11;
+  mat.c13 = c13;
+  mat.c15 = c15;
+  mat.c33 = c33;
+  mat.c35 = c35;
+  mat.c55 = c55;
+  mat.slw = slw;
+  for (int i = 0; i < count; i++) {
+    float DxVx = fd_macdrp_ptr<kMaxStencil>(Vx, i, lfdx_shift, lfdx_coef);
+    float DzVx = fd_macdrp_ptr<kMaxStencil>(Vx, i, lfdz_shift, lfdz_coef);
+    float DxVz = fd_macdrp_ptr<kMaxStencil>(Vz, i, lfdx_shift, lfdx_coef);
+    float DzVz = fd_macdrp_ptr<kMaxStencil>(Vz, i, lfdz_shift, lfdz_coef);
+    float DxTxx = fd_macdrp_ptr<kMaxStencil>(Txx, i, lfdx_shift, lfdx_coef);
+    float DzTxx = fd_macdrp_ptr<kMaxStencil>(Txx, i, lfdz_shift, lfdz_coef);
+    float DxTzz = fd_macdrp_ptr<kMaxStencil>(Tzz, i, lfdx_shift, lfdx_coef);
+    float DzTzz = fd_macdrp_ptr<kMaxStencil>(Tzz, i, lfdz_shift, lfdz_coef);
+    float DxTxz = fd_macdrp_ptr<kMaxStencil>(Txz, i, lfdx_shift, lfdx_coef);
+    float DzTxz = fd_macdrp_ptr<kMaxStencil>(Txz, i, lfdz_shift, lfdz_coef);
+    float xix = xi_x[i];
+    float xiz = xi_z[i];
+    float ztx = zt_x[i];
+    float ztz = zt_z[i];
+    float slw_l = slw[i];
+    hVx[i] = slw_l * (xix * DxTxx + xiz * DxTxz + ztx * DzTxx +
+                      ztz * DzTxz);
+    hVz[i] = slw_l * (xix * DxTxz + xiz * DxTzz + ztx * DzTxz +
+                      ztz * DzTzz);
+    float hTxx_l = 0.0f, hTzz_l = 0.0f, hTxz_l = 0.0f;
+    Policy::stress_rates(mat, i, xix, xiz, ztx, ztz, DxVx, DzVx, DxVz, DzVz,
+                         hTxx_l, hTzz_l, hTxz_l);
+    hTxx[i] = hTxx_l;
+    hTzz[i] = hTzz_l;
+    hTxz[i] = hTxz_l;
+  }
+}
+
+template <typename Policy>
+void interior_kernel(RunContext& ctx, float* __restrict__ w_cur,
+                     const FdOp& fdx_inn, const FdOp* fdz_ops) {
   const Grid& g = ctx.gd;
   const int ni1 = g.ni1, ni2 = g.ni2, nk1 = g.nk1, nk2 = g.nk2;
   const size_t siz_iz = g.siz_iz;
@@ -154,106 +246,25 @@ void interior_kernel(RunContext& ctx, float* w_cur, const FdOp& fdx_inn,
   }
 
   const WavefieldView view = ctx.wavefield(w_cur);
-  const PolicyPoint mat = ctx.policy_point();
-  if constexpr (Policy::kIsAcoustic) {
-    float* __restrict__ Vx = view.vx;
-    float* __restrict__ Vz = view.vz;
-    float* __restrict__ P = view.p;
-    float* __restrict__ hVx = view.rhs_vx;
-    float* __restrict__ hVz = view.rhs_vz;
-    float* __restrict__ hP = view.rhs_p;
-    for (int k = nk1; k <= nk2; k++) {
-      size_t iptr = static_cast<size_t>(k) * siz_iz +
-                    static_cast<size_t>(ni1);
-#pragma GCC ivdep
-      for (int i = ni1; i <= ni2; i++, iptr++) {
-        const float* Vx_ptr = Vx + iptr;
-        const float* Vz_ptr = Vz + iptr;
-        const float* P_ptr = P + iptr;
-        float DxVx = fd_macdrp_ptr<kMaxStencil>(Vx_ptr, lfdx_shift,
-                                                lfdx_coef);
-        float DzVx = fd_macdrp_ptr<kMaxStencil>(Vx_ptr, lfdz_shift,
-                                                lfdz_coef);
-        float DxVz = fd_macdrp_ptr<kMaxStencil>(Vz_ptr, lfdx_shift,
-                                                lfdx_coef);
-        float DzVz = fd_macdrp_ptr<kMaxStencil>(Vz_ptr, lfdz_shift,
-                                                lfdz_coef);
-        float DxP = fd_macdrp_ptr<kMaxStencil>(P_ptr, lfdx_shift, lfdx_coef);
-        float DzP = fd_macdrp_ptr<kMaxStencil>(P_ptr, lfdz_shift, lfdz_coef);
-        float xix = ctx.xi_x[iptr];
-        float xiz = ctx.xi_z[iptr];
-        float ztx = ctx.zt_x[iptr];
-        float ztz = ctx.zt_z[iptr];
-        float hVx_l = 0.0f, hVz_l = 0.0f, hP_l = 0.0f;
-        Policy::acoustic_update(mat, iptr, xix, xiz, ztx, ztz, DxVx, DzVx,
-                                DxVz, DzVz, DxP, DzP, hVx_l, hVz_l, hP_l);
-        hVx[iptr] = hVx_l;
-        hVz[iptr] = hVz_l;
-        hP[iptr] = hP_l;
-      }
-    }
-  } else {
-    float* __restrict__ Vx = view.vx;
-    float* __restrict__ Vz = view.vz;
-    float* __restrict__ Txx = view.txx;
-    float* __restrict__ Tzz = view.tzz;
-    float* __restrict__ Txz = view.txz;
-    float* __restrict__ hVx = view.rhs_vx;
-    float* __restrict__ hVz = view.rhs_vz;
-    float* __restrict__ hTxx = view.rhs_txx;
-    float* __restrict__ hTzz = view.rhs_tzz;
-    float* __restrict__ hTxz = view.rhs_txz;
-    const float* __restrict__ xi_x_r = ctx.xi_x;
-    const float* __restrict__ xi_z_r = ctx.xi_z;
-    const float* __restrict__ zt_x_r = ctx.zt_x;
-    const float* __restrict__ zt_z_r = ctx.zt_z;
-    const float* __restrict__ slw_r = ctx.slw;
-    for (int k = nk1; k <= nk2; k++) {
-      size_t iptr = static_cast<size_t>(k) * siz_iz +
-                    static_cast<size_t>(ni1);
-#pragma GCC ivdep
-      for (int i = ni1; i <= ni2; i++, iptr++) {
-        const float* Vx_ptr = Vx + iptr;
-        const float* Vz_ptr = Vz + iptr;
-        const float* Txx_ptr = Txx + iptr;
-        const float* Tzz_ptr = Tzz + iptr;
-        const float* Txz_ptr = Txz + iptr;
-        float DxVx = fd_macdrp_ptr<kMaxStencil>(Vx_ptr, lfdx_shift,
-                                                lfdx_coef);
-        float DzVx = fd_macdrp_ptr<kMaxStencil>(Vx_ptr, lfdz_shift,
-                                                lfdz_coef);
-        float DxVz = fd_macdrp_ptr<kMaxStencil>(Vz_ptr, lfdx_shift,
-                                                lfdx_coef);
-        float DzVz = fd_macdrp_ptr<kMaxStencil>(Vz_ptr, lfdz_shift,
-                                                lfdz_coef);
-        float DxTxx = fd_macdrp_ptr<kMaxStencil>(Txx_ptr, lfdx_shift,
-                                                 lfdx_coef);
-        float DzTxx = fd_macdrp_ptr<kMaxStencil>(Txx_ptr, lfdz_shift,
-                                                 lfdz_coef);
-        float DxTzz = fd_macdrp_ptr<kMaxStencil>(Tzz_ptr, lfdx_shift,
-                                                 lfdx_coef);
-        float DzTzz = fd_macdrp_ptr<kMaxStencil>(Tzz_ptr, lfdz_shift,
-                                                 lfdz_coef);
-        float DxTxz = fd_macdrp_ptr<kMaxStencil>(Txz_ptr, lfdx_shift,
-                                                 lfdx_coef);
-        float DzTxz = fd_macdrp_ptr<kMaxStencil>(Txz_ptr, lfdz_shift,
-                                                 lfdz_coef);
-        float xix = xi_x_r[iptr];
-        float xiz = xi_z_r[iptr];
-        float ztx = zt_x_r[iptr];
-        float ztz = zt_z_r[iptr];
-        float slw_l = slw_r[iptr];
-        hVx[iptr] = slw_l * (xix * DxTxx + xiz * DxTxz + ztx * DzTxx +
-                             ztz * DzTxz);
-        hVz[iptr] = slw_l * (xix * DxTxz + xiz * DxTzz + ztx * DzTxz +
-                             ztz * DzTzz);
-        float hTxx_l = 0.0f, hTzz_l = 0.0f, hTxz_l = 0.0f;
-        Policy::stress_rates(mat, iptr, xix, xiz, ztx, ztz, DxVx, DzVx,
-                             DxVz, DzVz, hTxx_l, hTzz_l, hTxz_l);
-        hTxx[iptr] = hTxx_l;
-        hTzz[iptr] = hTzz_l;
-        hTxz[iptr] = hTxz_l;
-      }
+  const int count = ni2 - ni1 + 1;
+  for (int k = nk1; k <= nk2; k++) {
+    size_t off = static_cast<size_t>(k) * siz_iz + static_cast<size_t>(ni1);
+    if constexpr (Policy::kIsAcoustic) {
+      interior_acoustic_row<Policy>(
+          ctx.kappa + off, ctx.slw + off, view.vx + off, view.vz + off,
+          view.p + off, view.rhs_vx + off, view.rhs_vz + off,
+          view.rhs_p + off, ctx.xi_x + off, ctx.xi_z + off, ctx.zt_x + off,
+          ctx.zt_z + off, lfdx_shift, lfdz_shift, lfdx_coef, lfdz_coef,
+          count);
+    } else {
+      interior_elastic_row<Policy>(
+          ctx.lam + off, ctx.mu + off, ctx.c11 + off, ctx.c13 + off,
+          ctx.c15 + off, ctx.c33 + off, ctx.c35 + off, ctx.c55 + off,
+          ctx.slw + off, view.vx + off, view.vz + off, view.txx + off,
+          view.tzz + off, view.txz + off, view.rhs_vx + off, view.rhs_vz + off,
+          view.rhs_txx + off, view.rhs_tzz + off, view.rhs_txz + off,
+          ctx.xi_x + off, ctx.xi_z + off, ctx.zt_x + off, ctx.zt_z + off,
+          lfdx_shift, lfdz_shift, lfdx_coef, lfdz_coef, count);
     }
   }
 }
@@ -262,7 +273,8 @@ void interior_kernel(RunContext& ctx, float* w_cur, const FdOp& fdx_inn,
 // Shared CFSPML boundary kernel.
 // ---------------------------------------------------------------------------
 template <typename Policy>
-void cfspml_kernel(RunContext& ctx, float* w_cur, const FdOp& fdx_inn,
+void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
+                   const FdOp& fdx_inn,
                    const FdOp& fdz_inn, int istage) {
   const Grid& g = ctx.gd;
   const size_t siz_iz = g.siz_iz;
@@ -519,7 +531,8 @@ void cfspml_kernel(RunContext& ctx, float* w_cur, const FdOp& fdx_inn,
 }
 
 template <typename Policy>
-void free_surface_stress_kernel(RunContext& ctx, float* w_cur,
+void free_surface_stress_kernel(RunContext& ctx,
+                                float* __restrict__ w_cur,
                                 const FdOp& fdx_inn, const FdOp* fdz_ops) {
   const Grid& g = ctx.gd;
   const int ni1 = g.ni1, ni2 = g.ni2, nk2 = g.nk2;
@@ -654,7 +667,7 @@ void source_kernel(RunContext& ctx) {
   }
 }
 
-void visco_gmb_attenuation(RunContext& ctx, float* w_cur) {
+void visco_gmb_attenuation(RunContext& ctx, float* __restrict__ w_cur) {
   const Grid& g = ctx.gd;
   const int ni1 = g.ni1, ni2 = g.ni2, nk1 = g.nk1, nk2 = g.nk2;
   const size_t siz_iz = g.siz_iz;
@@ -714,7 +727,8 @@ void visco_gmb_attenuation(RunContext& ctx, float* w_cur) {
 }
 
 template <typename Policy>
-void onestage_for_policy(RunContext& ctx, float* w_cur, const FdOp& fdx_inn,
+void onestage_for_policy(RunContext& ctx, float* __restrict__ w_cur,
+                         const FdOp& fdx_inn,
                          const FdOp* fdz_ops, int istage) {
   if constexpr (Policy::kIsAcoustic) {
     if (ctx.bdry.is_sides_free[1][1] == 1) {
@@ -747,7 +761,7 @@ void onestage_for_policy(RunContext& ctx, float* w_cur, const FdOp& fdx_inn,
 
 } // namespace
 
-void RunContext::onestage(float* w_cur, const FdOp& fdx_inn,
+void RunContext::onestage(float* __restrict__ w_cur, const FdOp& fdx_inn,
                           const FdOp* fdz_ops, int istage) {
   visit_medium_policy(md.kind, [&](auto policy) {
     using Policy = decltype(policy);
@@ -755,7 +769,7 @@ void RunContext::onestage(float* w_cur, const FdOp& fdx_inn,
   });
 }
 
-void RunContext::zero_edge(float* w4d) {
+void RunContext::zero_edge(float* __restrict__ w4d) {
   const Grid& g = gd;
   for (int icmp = 0; icmp < ncmp; icmp++) {
     float* var = w4d + static_cast<size_t>(icmp) * siz_icmp;

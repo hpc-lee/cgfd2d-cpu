@@ -29,14 +29,15 @@ inline float fd_noshift(const float* var, int len, const float* coef) {
 }
 
 template <int N = kMaxStencil>
-inline float fd_macdrp_ptr(const float* var_ptr, const int* shift,
-                           const float* coef) {
+inline float fd_macdrp_ptr(const float* __restrict__ var, long idx,
+                           const int* __restrict__ shift,
+                           const float* __restrict__ coef) {
   static_assert(N >= 1 && N <= kMaxStencil, "stencil length out of range");
-  float deriv = coef[0] * var_ptr[shift[0]];
-  if constexpr (N > 1) deriv += coef[1] * var_ptr[shift[1]];
-  if constexpr (N > 2) deriv += coef[2] * var_ptr[shift[2]];
-  if constexpr (N > 3) deriv += coef[3] * var_ptr[shift[3]];
-  if constexpr (N > 4) deriv += coef[4] * var_ptr[shift[4]];
+  float deriv = coef[0] * var[idx + shift[0]];
+  if constexpr (N > 1) deriv += coef[1] * var[idx + shift[1]];
+  if constexpr (N > 2) deriv += coef[2] * var[idx + shift[2]];
+  if constexpr (N > 3) deriv += coef[3] * var[idx + shift[3]];
+  if constexpr (N > 4) deriv += coef[4] * var[idx + shift[4]];
   return deriv;
 }
 
@@ -84,27 +85,27 @@ struct RunContext {
   float t0;
   float* w_pre;
   float* w_tmp;
-  float* w_rhs;
+  float* __restrict__ w_rhs;
   float* w_end;
   int ncmp;
   size_t siz_icmp;
   size_t siz_ilevel;
-  const float* lam;
-  const float* mu;
-  const float* slw;
-  const float* kappa;
-  const float* c11;
-  const float* c13;
-  const float* c15;
-  const float* c33;
-  const float* c35;
-  const float* c55;
-  const float* Qs;
-  const float* jac;
-  const float* xi_x;
-  const float* xi_z;
-  const float* zt_x;
-  const float* zt_z;
+  const float* __restrict__ lam;
+  const float* __restrict__ mu;
+  const float* __restrict__ slw;
+  const float* __restrict__ kappa;
+  const float* __restrict__ c11;
+  const float* __restrict__ c13;
+  const float* __restrict__ c15;
+  const float* __restrict__ c33;
+  const float* __restrict__ c35;
+  const float* __restrict__ c55;
+  const float* __restrict__ Qs;
+  const float* __restrict__ jac;
+  const float* __restrict__ xi_x;
+  const float* __restrict__ xi_z;
+  const float* __restrict__ zt_x;
+  const float* __restrict__ zt_z;
   WavefieldView rhs_view;
 
   static WavefieldView split_wavefield(float* base, size_t siz_icmp,
@@ -186,9 +187,9 @@ struct RunContext {
     return p;
   }
 
-  void onestage(float* w_cur, const FdOp& fdx_inn, const FdOp* fdz_ops,
-                int istage);
-  void zero_edge(float* w4d);
+  void onestage(float* __restrict__ w_cur, const FdOp& fdx_inn,
+                const FdOp* fdz_ops, int istage);
+  void zero_edge(float* __restrict__ w4d);
 };
 
 } // namespace detail
