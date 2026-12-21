@@ -848,3 +848,14 @@ Reference outputs are never modified during the refactor.
   OK; all 71 cases rerun serially and compared -> 71/71 PASS, all
   components `max_abs/max|ref| = 0.0` and `rel_L2 = 0.0` (worst `0.0`;
   0 failures).
+
+### Step 3 -- Solver split and cleanup (completed)
+
+- Split `solver.cpp` into `solver/run_context.hpp` (helper functions and
+  internal `RunContext` declaration), `solver/kernels.cpp` (RHS/onestage and
+  edge zeroing), and `solver/simulation.cpp` (`run_simulation` setup, time
+  loop, and output sampling).
+- Removed the dead `has_strain_sac` variable.
+- Verification: clean rebuild succeeded; 30 tests OK; all 71 cases rerun
+  serially and compared -> 71/71 PASS, all components
+  `max_abs/max|ref| = 0.0` and `rel_L2 = 0.0` (worst `0.0`; 0 failures).
