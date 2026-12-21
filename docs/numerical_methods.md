@@ -183,7 +183,11 @@ without copying; all arrays must be CPU, contiguous, float32 (or int32 for
 index tables). The C++ module exposes only `build_medium`, `Medium.export`,
 `Medium.estimate_dtmax`, `Simulation(inputs, medium, params)`,
 `Simulation.run_chunk`, `Simulation.metadata`, and the `_policy_rates`
-consistency test helper.
+consistency test helper. `_policy_rates` exists only for
+`tests/test_media_policy_consistency.py`: keeping it in the production
+extension lets the tests call the compiled policy formulas directly instead
+of duplicating them in Python; it is not used by the simulation or CLI and is
+not part of the user-facing simulation interface.
 
 Grid media (`.md2grd`) are simplified regular tables without layer metadata
 and use only pointwise local interpolation (`loc`) in C++ (`media_eval.cpp`,

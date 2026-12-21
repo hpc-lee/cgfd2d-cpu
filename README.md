@@ -79,7 +79,10 @@ The C++ public interface has seven callables/constructors:
 - `build_medium(inputs, params)` and `Medium.export()`
 - `Medium.estimate_dtmax(inputs, cfl)`
 - `Simulation(inputs, medium, params)` with `.metadata()` and `.run_chunk(n)`
-- `_policy_rates(...)` (pointwise constitutive-consistency test helper)
+- `_policy_rates(...)` (test-only pointwise constitutive-consistency helper;
+  retained in the compiled extension so tests exercise the same policy code as
+  the solver; it is not called by the simulation or CLI and is not a
+  user-facing simulation API)
 
 The Python package does not import NumPy; netCDF4 arrays are converted
 immediately to torch tensors at the I/O boundary.
@@ -247,7 +250,7 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 62 tests cover configuration validation and unknown-key warnings, CLI
+The 63 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
