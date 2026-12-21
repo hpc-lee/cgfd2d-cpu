@@ -27,6 +27,19 @@ class TestMediaIO(unittest.TestCase):
         # value at x=0 should come from source ix=1 (all uniform)
         self.assertEqual(float(gm["rho"][0]), 1500.0)
 
+    def test_parse_grid_range_beyond_last_column_rejected(self):
+        # NX=3 -> x columns 0, 10, 20; requesting up to 30 needs index 3.
+        lines = ["elastic_isotropic", "1", "3 0 10"]
+        for _ in range(3):
+            lines.append("0 1500 3000 2000")
+        content = "\n".join(lines) + "\n"
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "m.md2grd")
+            with open(path, "w") as f:
+                f.write(content)
+            with self.assertRaises(ValueError):
+                media_io.parse_grid_file(path, 0.0, 30.0)
+
     def test_parse_grid_multiple_rows_order(self):
         # NI=2, NX=3; rows top-to-bottom and columns left-to-right.
         lines = ["acoustic_isotropic", "2", "3 0 10"]

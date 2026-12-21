@@ -131,7 +131,7 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
     nx = ix1 - ix0 + 1
     minx = _f32(_f32(_f32(ix0) * DX) + MINX)
 
-    if ix0 < 0 or ix1 > NX or nx <= 0:
+    if ix0 < 0 or ix1 >= NX or nx <= 0:
         raise ValueError(
             "Error: The given media range is smaller than the calculation "
             "grid range in x-direction!"
@@ -147,6 +147,10 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
         dtype=torch.float32,
     ).reshape(NI, NX, ncol)
     sub = values[:, ix0:ix1 + 1, :]
+    if sub.shape[1] != nx:
+        raise ValueError(
+            "Error: media grid x range does not match the requested columns!"
+        )
 
     result: Dict[str, Any] = {
         "media_type": media_type,
