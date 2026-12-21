@@ -16,7 +16,7 @@ from ._shared import event_name
 def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
                      startid: int = 1, endid: int | None = None,
                      flag_print: int = 0, out_dir: str = ".",
-                     show: bool = False):
+                     include_t0: bool = False, show: bool = False):
     cfg = load_config(parfnm)
     if not cfg.station_file:
         raise ValueError("configuration does not define a station file")
@@ -43,6 +43,10 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
         sac = read_sac(sacnm)
         y = sac.data.astype(float)
         t = sac.t
+        if include_t0:
+            # Prepend the unsaved t=0 zero sample.
+            y = np.concatenate(([0.0], y))
+            t = float(cfg.time.start) + np.arange(len(y)) * float(sac.delta)
         maxabs = np.max(np.abs(y))
         if maxabs > 0.0:
             y = y / maxabs

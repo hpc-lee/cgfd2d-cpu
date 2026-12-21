@@ -236,6 +236,27 @@ class TestPostProcessing(unittest.TestCase):
             os.path.join(self.td, "Vx_line_no1.png")))
         plt.close(fig)
 
+        figs_t0, data_t0, t_t0 = draw_seismo_recv(
+            self.cfg_path, self.td, varnm="Vx", startid=1, endid=1,
+            include_t0=True, out_dir=self.td,
+        )
+        self.assertEqual(data_t0.shape, (22, 1))
+        self.assertTrue(np.all(data_t0[0, :] == 0.0))
+        self.assertEqual(t_t0[0, 0], 0.0)
+        self.assertAlmostEqual(t_t0[-1, 0], 0.021, places=6)
+        for f in figs_t0:
+            plt.close(f)
+
+        fig_t0, _, ldata_t0, lt_t0 = draw_seismo_line(
+            self.cfg_path, self.td, lineid=1, varnm="Vx",
+            include_t0=True, out_dir=self.td,
+        )
+        self.assertEqual(ldata_t0.shape, (4, 22))
+        self.assertTrue(np.all(ldata_t0[:, 0] == 0.0))
+        self.assertEqual(lt_t0[0, 0], 0.0)
+        self.assertAlmostEqual(lt_t0[0, -1], 0.021, places=6)
+        plt.close(fig_t0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,8 @@ from ..config import load_config
 
 def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
                      varnm: str = "Vx", flag_print: int = 0,
-                     out_dir: str = ".", show: bool = False):
+                     out_dir: str = ".", include_t0: bool = False,
+                     show: bool = False):
     cfg = load_config(parfnm)
     if lineid < 1 or lineid > len(cfg.receiver_lines):
         raise ValueError(
@@ -46,6 +47,10 @@ def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
         sac = read_sac(sacnm)
         y = sac.data.astype(float)
         t = sac.t
+        if include_t0:
+            # Prepend the unsaved t=0 zero sample.
+            y = np.concatenate(([0.0], y))
+            t = float(cfg.time.start) + np.arange(len(y)) * float(sac.delta)
         ymax = np.max(y)
         if ymax != 0.0:
             data_row = y / ymax
