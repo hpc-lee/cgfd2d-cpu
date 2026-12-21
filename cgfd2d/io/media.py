@@ -41,6 +41,11 @@ GRID_FIELDS = {
     ],
 }
 
+# Base property names without the leading elevation column.
+MEDIA_FIELDS = {
+    name: columns[1:] for name, columns in GRID_FIELDS.items()
+}
+
 
 def _f32(token: str) -> float:
     return f32(token)

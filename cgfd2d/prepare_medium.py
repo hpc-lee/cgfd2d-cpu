@@ -25,37 +25,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import torch
 
+from .io.media import GRID_FIELDS, MEDIA_FIELDS, MEDIA_TYPE_CODES
 from .io.text import iter_media_tokens
-
-MEDIA_TYPE_CODES = {
-    "one_component": 0,
-    "acoustic_isotropic": 10,
-    "elastic_isotropic": 21,
-    "elastic_vti_prem": 22,
-    "elastic_vti_thomsen": 23,
-    "elastic_vti_cij": 24,
-    "elastic_tti_thomsen": 25,
-    "elastic_tti_bond": 26,
-    "elastic_aniso_cij": 27,
-}
-
-# Base property names for each media type.  A layer file stores each base
-# property followed by its *_grad and *_pow columns.
-MEDIA_FIELDS = {
-    "one_component": ["var"],
-    "acoustic_isotropic": ["rho", "vp"],
-    "elastic_isotropic": ["rho", "vp", "vs"],
-    "elastic_vti_prem": ["rho", "vph", "vpv", "vsv", "eta"],
-    "elastic_vti_thomsen": ["rho", "vp0", "vs0", "epsilon", "delta"],
-    "elastic_vti_cij": ["rho", "c11", "c33", "c55", "c13"],
-    "elastic_tti_thomsen": ["rho", "vp0", "vs0", "epsilon", "delta", "dip"],
-    "elastic_tti_bond": ["rho", "c11", "c33", "c55", "c13", "dip"],
-    "elastic_aniso_cij": ["rho", "c11", "c13", "c15", "c33", "c35", "c55"],
-}
-
-GRID_FIELDS = {
-    name: ["elevation"] + props for name, props in MEDIA_FIELDS.items()
-}
 
 _F32 = torch.float32
 
