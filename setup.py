@@ -1,8 +1,17 @@
+from pathlib import Path
+
 from setuptools import Extension, find_packages, setup
 
 import os
 
 import pybind11
+
+
+def _read_version():
+    namespace = {}
+    version_file = Path(__file__).with_name("cgfd2d") / "_version.py"
+    exec(version_file.read_text(encoding="utf-8"), namespace)
+    return namespace["__version__"]
 
 compile_args = ["-std=c++17", "-O3", "-fno-math-errno", "-flto"]
 link_args = ["-flto"]
@@ -43,7 +52,7 @@ ext_modules = [
 
 setup(
     name="cgfd2d",
-    version="0.1.0",
+    version=_read_version(),
     description="2D curvilinear-grid elastic wave simulator (CPU, Python + C++)",
     packages=find_packages(),
     ext_modules=ext_modules,
