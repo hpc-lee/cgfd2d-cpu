@@ -123,39 +123,16 @@ void Medium::set_grid(const Grid& g, const GridModel& gm,
   if (method == "loc") {
     grid_loc_medium(*this, g, gm, mt);
   } else if (method == "har") {
-    if (kind == MediumKind::AcousticIso) grid_ac_iso_har(*this, g, gm, mt);
-    else if (kind == MediumKind::ElasticIso) grid_el_iso_har(*this, g, gm, mt);
-    else if (kind == MediumKind::ElasticVti) grid_el_vti_har(*this, g, gm, mt);
-    else if (kind == MediumKind::ElasticAniso) {
-      if (mt == ELASTIC_ISOTROPIC) grid_el_iso_har(*this, g, gm, mt);
-      else if (is_vti_format(mt)) grid_el_vti_har(*this, g, gm, mt);
-      else grid_el_aniso_har(*this, g, gm, mt);
-    }
+    grid_equiv_har_medium(*this, g, gm, mt);
   } else if (method == "ari") {
-    if (kind == MediumKind::AcousticIso) grid_ac_iso_ari(*this, g, gm, mt);
-    else if (kind == MediumKind::ElasticIso) grid_el_iso_ari(*this, g, gm, mt);
-    else if (kind == MediumKind::ElasticVti) grid_el_vti_ari(*this, g, gm, mt);
-    else if (kind == MediumKind::ElasticAniso) {
-      if (mt == ELASTIC_ISOTROPIC) grid_el_iso_ari(*this, g, gm, mt);
-      else if (is_vti_format(mt)) grid_el_vti_ari(*this, g, gm, mt);
-      else grid_el_aniso_ari(*this, g, gm, mt);
-    }
+    grid_equiv_ari_medium(*this, g, gm, mt);
   } else if (method == "tti") {
-    if (kind == MediumKind::ElasticAniso) {
-      if (mt == ELASTIC_ISOTROPIC) {
-        grid_el_iso_tti(*this, g, gm, mt);
-      } else if (mt == ELASTIC_VTI_PREM || mt == ELASTIC_VTI_THOMSEN ||
-                 mt == ELASTIC_VTI_CIJ) {
-        // For VTI input with anisotropic media, use the VTI TTI routine.
-        grid_el_vti_tti(*this, g, gm, mt);
-      } else {
-        // Direct anisotropic tti method is a no-op.
-      }
-    } else if (kind == MediumKind::ElasticVti) {
+    if (kind == MediumKind::ElasticVti) {
       throw std::runtime_error("tti method not supported for elastic_vti");
-    } else {
+    } else if (kind != MediumKind::ElasticAniso) {
       throw std::runtime_error("tti method not supported for this medium");
     }
+    grid_equiv_tti_medium(*this, g, gm, mt);
   } else {
     throw std::runtime_error("Unknown equivalent_medium_method: " + method);
   }

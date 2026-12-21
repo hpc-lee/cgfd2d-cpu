@@ -172,16 +172,9 @@ void layer_el_aniso_ari(Medium& md, const Grid& g, const LayerModel& lm, int med
 void layer_el_iso_tti(Medium& md, const Grid& g, const LayerModel& lm, int media_type);
 void layer_el_vti_tti(Medium& md, const Grid& g, const LayerModel& lm, int media_type);
 void grid_loc_medium(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_ac_iso_har(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_ac_iso_ari(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_iso_har(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_iso_ari(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_vti_har(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_vti_ari(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_aniso_har(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_aniso_ari(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_iso_tti(Medium& md, const Grid& g, const GridModel& gm, int media_type);
-void grid_el_vti_tti(Medium& md, const Grid& g, const GridModel& gm, int media_type);
+void grid_equiv_har_medium(Medium& md, const Grid& g, const GridModel& gm, int media_type);
+void grid_equiv_ari_medium(Medium& md, const Grid& g, const GridModel& gm, int media_type);
+void grid_equiv_tti_medium(Medium& md, const Grid& g, const GridModel& gm, int media_type);
 
 template <typename PointEval, typename Finalize>
 void run_layer_submesh(size_t nx, size_t nz, const LayerModel& lm,
