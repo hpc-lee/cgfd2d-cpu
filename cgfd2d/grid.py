@@ -6,9 +6,6 @@ from typing import Dict, Optional, Tuple
 
 import torch
 
-# Centered 7-point operator used for metric derivatives.
-_METRIC_INDX = (-3, -2, -1, 0, 1, 2, 3)
-_METRIC_COEF = (-0.02084, 0.1667, -0.7709, 0.0, 0.7709, -0.1667, 0.02084)
 _NGHOSTS = 3
 
 
@@ -155,10 +152,11 @@ def import_metric(grid: Grid, metric: Dict[str, torch.Tensor]) -> None:
     grid._cpp = None
 
 
-def _metric_offset(arr: torch.Tensor, shift: torch.Tensor,
-                   coef: torch.Tensor, grid: Grid, axis: int) -> torch.Tensor:
+def _metric_offset(arr: torch.Tensor, indx, coef: torch.Tensor,
+                   grid: Grid, axis: int) -> torch.Tensor:
     out = None
-    for n, sh in enumerate(_METRIC_INDX):
+    for n, sh in enumerate(indx):
+        sh = int(sh)
         if axis == 0:
             sl = arr[grid.nk1:grid.nk2 + 1,
                      grid.ni1 + sh:grid.ni2 + 1 + sh]
@@ -171,17 +169,19 @@ def _metric_offset(arr: torch.Tensor, shift: torch.Tensor,
 
 
 def calc_metric(grid: Grid, coef=None, indx=None) -> None:
-    if coef is None:
-        coef = torch.tensor(_METRIC_COEF, dtype=torch.float32)
+    if coef is None or indx is None:
+        from .fd import centered_operator
+        c, i = centered_operator()
+        if coef is None:
+            coef = c
+        if indx is None:
+            indx = i
     else:
         coef = torch.as_tensor(coef, dtype=torch.float32)
-    if indx is not None:
-        global _METRIC_INDX
-        _METRIC_INDX = tuple(int(x) for x in indx)
-    x_xi = _metric_offset(grid.x, None, coef, grid, 0)
-    z_xi = _metric_offset(grid.z, None, coef, grid, 0)
-    x_zt = _metric_offset(grid.x, None, coef, grid, 1)
-    z_zt = _metric_offset(grid.z, None, coef, grid, 1)
+    x_xi = _metric_offset(grid.x, indx, coef, grid, 0)
+    z_xi = _metric_offset(grid.z, indx, coef, grid, 0)
+    x_zt = _metric_offset(grid.x, indx, coef, grid, 1)
+    z_zt = _metric_offset(grid.z, indx, coef, grid, 1)
     cross_z = x_xi * z_zt - z_xi * x_zt
     jac_l = torch.sqrt((cross_z * cross_z).to(torch.float64)).to(
         torch.float32

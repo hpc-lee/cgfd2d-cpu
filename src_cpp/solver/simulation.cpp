@@ -75,6 +75,7 @@ Simulation::Simulation(Grid& gd, Medium& md, Source& src,
       dt_(params.dt),
       steps_(params.steps),
       t0_(params.t0),
+      fd_(params.fd),
       chunk_steps_(params.chunk_steps) {
   if (chunk_steps_ < 1) {
     throw std::runtime_error("chunk_steps must be >= 1");

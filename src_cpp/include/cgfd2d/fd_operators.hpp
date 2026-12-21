@@ -15,31 +15,19 @@ constexpr int kMaxStencil = 5;
 // corresponding weights.
 struct FdOp {
   int total_len = 0;
-  int half_len = 0;
-  int left_len = 0;
-  int right_len = 0;
   std::array<int, kMaxStencil> indx{};
   std::array<float, kMaxStencil> coef{};
 };
 
-// All operators of the collocated DRP/MacCormack scheme.
+// All operators of the collocated DRP/MacCormack scheme.  The tables are
+// generated in Python (cgfd2d/fd.py) and copied into this structure.
 struct FdScheme {
-  static constexpr int num_rk_stages = NUM_RK_STAGES;
-  float CFL = 1.3f;
+  int num_rk_stages = NUM_RK_STAGES;
+  int num_of_pairs = NUM_RK_PAIRS;
+  int num_of_fdz_op = 4;
   std::array<float, 3> rk_a{};
   std::array<float, 4> rk_b{};
   std::array<float, 4> rk_rhs_time{};
-
-  int fdx_nghosts = 3;
-  int fdz_nghosts = 3;
-  int fdx_max_len = kMaxStencil;
-  int fdz_max_len = kMaxStencil;
-  int fdx_max_half_len = 3;
-  int fdz_max_half_len = 3;
-
-  int num_of_pairs = 4;
-  int num_of_fdx_op = 1;
-  int num_of_fdz_op = 4;
 
   // [pair][stage][nlay]
   FdOp pair_fdx_op[NUM_RK_PAIRS][NUM_RK_STAGES][1];
@@ -50,8 +38,6 @@ struct FdScheme {
   int fdc_half_len = 3;
   std::array<int, 7> fdc_indx{};
   std::array<float, 7> fdc_coef{};
-
-  FdScheme();
 };
 
 } // namespace cgfd2d

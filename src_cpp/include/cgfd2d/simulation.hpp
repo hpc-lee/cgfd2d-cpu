@@ -67,6 +67,7 @@ struct SimulationParams {
   std::vector<LineInput> lines;
   std::vector<SnapshotInput> snapshots;
   int chunk_steps = 10;
+  FdScheme fd;
 };
 
 struct ReceiverInfo {

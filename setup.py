@@ -22,7 +22,6 @@ ext_modules = [
     Extension(
         "cgfd2d._core",
         sources=[
-            "src_cpp/core/fd_operators.cpp",
             "src_cpp/core/grid.cpp",
             "src_cpp/medium/medium.cpp",
             "src_cpp/medium/medium_gmb.cpp",

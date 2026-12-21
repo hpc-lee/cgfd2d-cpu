@@ -31,6 +31,24 @@ class TensorView {
   std::vector<int64_t> shape_;
 };
 
+// Borrowed view of a contiguous int32 CPU tensor (used by compact index
+// tables such as finite-difference offsets).
+class IntTensorView {
+ public:
+  IntTensorView() = default;
+  IntTensorView(const py::handle& obj, const char* name);
+
+  const int* data() const { return data_; }
+  int ndim() const { return static_cast<int>(shape_.size()); }
+  int64_t shape(int dim) const { return shape_.at(static_cast<size_t>(dim)); }
+  int64_t size() const;
+
+ private:
+  py::array array_;
+  const int* data_ = nullptr;
+  std::vector<int64_t> shape_;
+};
+
 bool is_tensor_like(const py::handle& obj);
 void check_2d_tensor(const TensorView& tensor, int64_t rows, int64_t cols,
                      const char* name);

@@ -7,6 +7,7 @@ from typing import Any, Dict
 import warnings
 
 from .. import _core
+from .. import fd as fd_mod
 
 from ..config.models import SimulationConfig
 from ..io import source as source_io
@@ -20,7 +21,8 @@ from .time import resolve_time
 def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     t_start = time.perf_counter()
     gd = prepare_grid(cfg, verbose=verbose)
-    prepare_metric(cfg, gd, verbose=verbose)
+    fd_tables = fd_mod.build_fd_tables()
+    prepare_metric(cfg, gd, fd_tables=fd_tables, verbose=verbose)
     md = prepare_medium(cfg, gd, verbose=verbose)
 
     dt, t0, steps = resolve_time(cfg, gd, md, verbose=verbose)
@@ -103,6 +105,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         "lines": [line.to_dict() for line in cfg.receiver_lines],
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
         "chunk_steps": int(cfg.output.chunk_steps),
+        "fd": fd_tables.to_dict(),
     }
 
     snapshot_bytes = estimate_snapshot_bytes(cfg, int(steps))

@@ -126,6 +126,82 @@ std::vector<StationInput> parse_station_inputs(const py::list& stations) {
   return inputs;
 }
 
+
+namespace {
+void load_fd_ops(FdOp* ops, const IntTensorView& indx,
+                 const TensorView& coef, const IntTensorView& len) {
+  const int* ip = indx.data();
+  const float* cp = coef.data();
+  const int* lp = len.data();
+  for (int i = 0; i < len.size(); i++) {
+    ops[i].total_len = lp[i];
+    if (lp[i] < 0 || lp[i] > kMaxStencil) {
+      throw std::runtime_error("invalid finite-difference stencil length");
+    }
+    for (int k = 0; k < lp[i]; k++) {
+      ops[i].indx[k] = ip[i * kMaxStencil + k];
+      ops[i].coef[k] = cp[i * kMaxStencil + k];
+    }
+  }
+}
+} // namespace
+
+FdScheme parse_fd_scheme(const py::handle& obj) {
+  FdScheme fd;
+  py::dict mapping;
+  const bool is_dict = py::isinstance<py::dict>(obj);
+  if (is_dict) mapping = obj.cast<py::dict>();
+  auto get = [&](const char* name) -> py::object {
+    if (is_dict) return mapping[py::str(name)];
+    return py::getattr(obj, name);
+  };
+  auto get_int = [&](const char* name) -> int {
+    if (is_dict) return mapping[py::str(name)].cast<int>();
+    return py::getattr(obj, name).cast<int>();
+  };
+  TensorView rk_a(get("rk_a"), "fd.rk_a");
+  TensorView rk_b(get("rk_b"), "fd.rk_b");
+  TensorView rk_time(get("rk_rhs_time"), "fd.rk_rhs_time");
+  if (rk_a.size() != 3 || rk_b.size() != 4 || rk_time.size() != 4) {
+    throw std::runtime_error("fd RK coefficient size mismatch");
+  }
+  for (int i = 0; i < 3; i++) fd.rk_a[i] = rk_a.data()[i];
+  for (int i = 0; i < 4; i++) fd.rk_b[i] = rk_b.data()[i];
+  for (int i = 0; i < 4; i++) fd.rk_rhs_time[i] = rk_time.data()[i];
+  fd.num_of_pairs = get_int("num_of_pairs");
+  fd.num_rk_stages = get_int("num_rk_stages");
+  fd.num_of_fdz_op = get_int("num_of_fdz_op");
+
+  IntTensorView fdx_indx(get("pair_fdx_indx"), "fd.pair_fdx_indx");
+  TensorView fdx_coef(get("pair_fdx_coef"), "fd.pair_fdx_coef");
+  IntTensorView fdx_len(get("pair_fdx_len"), "fd.pair_fdx_len");
+  IntTensorView fdz_indx(get("pair_fdz_indx"), "fd.pair_fdz_indx");
+  TensorView fdz_coef(get("pair_fdz_coef"), "fd.pair_fdz_coef");
+  IntTensorView fdz_len(get("pair_fdz_len"), "fd.pair_fdz_len");
+  if (fdx_indx.size() != NUM_RK_PAIRS * NUM_RK_STAGES * kMaxStencil ||
+      fdx_coef.size() != NUM_RK_PAIRS * NUM_RK_STAGES * kMaxStencil ||
+      fdx_len.size() != NUM_RK_PAIRS * NUM_RK_STAGES ||
+      fdz_indx.size() != NUM_RK_PAIRS * NUM_RK_STAGES * 4 * kMaxStencil ||
+      fdz_coef.size() != NUM_RK_PAIRS * NUM_RK_STAGES * 4 * kMaxStencil ||
+      fdz_len.size() != NUM_RK_PAIRS * NUM_RK_STAGES * 4) {
+    throw std::runtime_error("fd table shape mismatch");
+  }
+  load_fd_ops(&fd.pair_fdx_op[0][0][0], fdx_indx, fdx_coef, fdx_len);
+  load_fd_ops(&fd.pair_fdz_op[0][0][0], fdz_indx, fdz_coef, fdz_len);
+
+  IntTensorView fdc_indx(get("fdc_indx"), "fd.fdc_indx");
+  TensorView fdc_coef(get("fdc_coef"), "fd.fdc_coef");
+  fd.fdc_len = get_int("fdc_len");
+  if (fd.fdc_len != 7 || fdc_indx.size() != 7 || fdc_coef.size() != 7) {
+    throw std::runtime_error("fd centered operator shape mismatch");
+  }
+  for (int i = 0; i < 7; i++) {
+    fd.fdc_indx[i] = fdc_indx.data()[i];
+    fd.fdc_coef[i] = fdc_coef.data()[i];
+  }
+  return fd;
+}
+
 SimulationParams parse_params(const py::dict& d) {
   SimulationParams p;
   p.dt = d["dt"].cast<float>();
@@ -133,6 +209,9 @@ SimulationParams parse_params(const py::dict& d) {
   p.t0 = d["t0"].cast<float>();
   p.chunk_steps =
       d.contains("chunk_steps") ? d["chunk_steps"].cast<int>() : 10;
+  if (d.contains("fd")) {
+    p.fd = parse_fd_scheme(d["fd"]);
+  }
 
   py::dict bd = d["boundary"].cast<py::dict>();
   const char* side_names[4] = {"x_left", "x_right", "z_bottom", "z_top"};

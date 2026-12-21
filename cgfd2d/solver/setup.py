@@ -57,7 +57,7 @@ def prepare_grid(cfg: SimulationConfig, verbose: int = 1) -> grid_mod.Grid:
 
 
 def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
-                   verbose: int = 1) -> None:
+                   fd_tables=None, verbose: int = 1) -> None:
     ni, nk = cfg.grid.shape
     metric_cfg = cfg.metric
     log_info("prepare metric ...", verbose)
@@ -73,7 +73,12 @@ def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
     )
     if metric_cfg.type == "calculate":
         log_info("calculate metrics ...", verbose)
-        grid_mod.calc_metric(gd)
+        if fd_tables is not None:
+            grid_mod.calc_metric(
+                gd, fd_tables.fdc_coef, fd_tables.fdc_indx
+            )
+        else:
+            grid_mod.calc_metric(gd)
     else:
         log_info("import metric file ...", verbose)
         metric = io_netcdf.read_metric_file(metric_cfg.directory)
