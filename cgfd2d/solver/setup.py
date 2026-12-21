@@ -114,7 +114,7 @@ def medium_component_names(kind: int, visco_kind: int,
     try:
         names = list(_MEDIUM_BASE_COMPONENTS[kind])
     except KeyError:
-        raise ValueError(f"Unsupported medium kind: {kind}")
+        raise ValueError(f"Unsupported medium kind: {kind}") from None
     if kind == MEDIUM_KINDS["viscoelastic_iso"]:
         if visco_kind == VISCO_KINDS["gmb"]:
             names += ["Qp", "Qs"]

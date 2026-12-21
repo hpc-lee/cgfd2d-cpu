@@ -11,6 +11,8 @@ from cgfd2d import grid as grid_mod
 from cgfd2d.solver.inputs import SolverInputs
 from cgfd2d.io import media as media_io
 from cgfd2d import prepare_medium as prepare_mod
+from cgfd2d.config.schema import MEDIUM_KINDS, VISCO_KINDS
+from cgfd2d.solver.setup import medium_component_names
 
 
 def make_inputs(gd):
@@ -148,6 +150,36 @@ class TestGridMedium(unittest.TestCase):
         np.testing.assert_array_equal(exported["rho"], rho)
         np.testing.assert_array_equal(exported["lambda"], lam)
         np.testing.assert_array_equal(exported["mu"], mu)
+
+    def test_medium_component_names_match_cpp_export_table(self):
+        gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
+        cases = [
+            ("acoustic_iso", 0, 0),
+            ("elastic_iso", 0, 0),
+            ("elastic_vti", 0, 0),
+            ("elastic_aniso", 0, 0),
+            ("viscoelastic_iso", VISCO_KINDS["graves"], 0),
+            ("viscoelastic_iso", VISCO_KINDS["gmb"], 1),
+            ("viscoelastic_iso", VISCO_KINDS["gmb"], 2),
+            ("viscoelastic_iso", VISCO_KINDS["gmb"], 4),
+        ]
+        for type_name, visco_kind, nmaxwell in cases:
+            with self.subTest(type=type_name, visco_kind=visco_kind,
+                              nmaxwell=nmaxwell):
+                kind = MEDIUM_KINDS[type_name]
+                expected = medium_component_names(
+                    kind, visco_kind, nmaxwell
+                )
+                overrides = {"kind": kind, "visco_kind": visco_kind,
+                             "nmaxwell": nmaxwell}
+                if type_name == "viscoelastic_iso":
+                    overrides["Qs_freq"] = 1.0
+                    if visco_kind == VISCO_KINDS["gmb"]:
+                        overrides.update(
+                            refer_freq=5.0, min_freq=1.0, max_freq=15.0
+                        )
+                md = build_medium(gd, **overrides)
+                self.assertEqual(list(md.export().keys()), expected)
 
     def test_medium_kind_components(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
