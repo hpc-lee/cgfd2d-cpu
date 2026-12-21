@@ -51,7 +51,7 @@ def parse_boundary(raw: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
 
 
 def parse_time(raw: Dict[str, Any]) -> Tuple[Any, int, Any, Any, int]:
-    """Parse/normalize time settings in the original validation order."""
+    """Parse/normalize time settings in validation order."""
     size_of_time_step = f32(raw.get("size_of_time_step", -1.0))
     number_of_time_steps = int(raw.get("number_of_time_steps", -1))
     time_window_length = f32(raw.get("time_window_length", -1.0))

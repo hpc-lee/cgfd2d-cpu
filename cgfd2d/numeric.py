@@ -8,5 +8,5 @@ import numpy as np
 
 
 def f32(value: Any) -> np.float32:
-    """Convert a value to float32, preserving the original parser behavior."""
+    """Convert a value to float32."""
     return np.float32(value)

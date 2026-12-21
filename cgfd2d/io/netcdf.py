@@ -1,4 +1,4 @@
-"""NetCDF input/output compatible with the original C implementation."""
+"""NetCDF input/output for cgfd2d grid, metric, media, and snapshots."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _ensure_dir(path: str) -> None:
 
 
 def counts_1based(nx: int, nz: int, subs, subc, subt):
-    """Compute sample counts with MATLAB-style 1-based start/count/stride."""
+    """Compute sample counts with 1-based start/count/stride."""
     if subc[0] == -1:
         xc = int(np.ceil((nx - subs[0] + 1) / subt[0]))
     else:

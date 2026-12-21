@@ -6,7 +6,7 @@ from typing import Iterator
 
 
 class LineReader:
-    """Read non-comment lines while preserving the original end-of-file behavior."""
+    """Read non-comment lines with consistent end-of-file behavior."""
 
     def __init__(self, path: str,
                  eof_message: str = "ERROR: unexpected end of source file",

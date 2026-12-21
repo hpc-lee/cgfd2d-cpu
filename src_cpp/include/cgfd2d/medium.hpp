@@ -17,7 +17,7 @@ struct Medium {
   size_t siz_icmp = 0;
 
   // Stored for the full grid including ghosts. After run() starts, rho holds
-  // slowness (1/rho), matching the original solver.
+  // slowness (1/rho) after rho_to_slow().
   std::vector<float> rho;
   std::vector<float> kappa;   // acoustic
   std::vector<float> lambda;  // elastic iso / visco

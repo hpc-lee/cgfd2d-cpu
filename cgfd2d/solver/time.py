@@ -17,7 +17,7 @@ def _log(verbose: bool, msg: str) -> None:
 
 
 def _keep_three_digits(dt: float) -> np.float32:
-    """Port of blk_keep_three_digi using C %4.3e and str[4]='0'."""
+    """Keep three significant digits using C %4.3e and str[4]='0'."""
     s = f"{float(np.float32(dt)):.3e}"
     if len(s) > 4:
         s = s[:4] + "0" + s[5:]

@@ -10,7 +10,7 @@
 
 namespace cgfd2d {
 
-// Media-type codes matching the original media file format type constants.
+// Media-type codes for the media file format.
 enum MediaFileType {
   ONE_COMPONENT = 0,
   ACOUSTIC_ISOTROPIC = 10,
