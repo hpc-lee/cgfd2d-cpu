@@ -43,7 +43,7 @@ struct SnapshotInput {
 
 struct SimulationParams {
   float dt = 0.0f;
-  int nt_total = 0;
+  int steps = 0;
   float t0 = 0.0f;
   BoundaryConfig boundary;
   std::vector<StationInput> stations;
@@ -90,7 +90,7 @@ struct SnapshotResult {
 
 struct SimResult {
   int ncmp = NCMP;
-  int nt_total = 0;
+  int steps = 0;
   int active_snapshots = 0;
   int medium_type = 0;
   int visco_type = 0;

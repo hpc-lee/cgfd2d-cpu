@@ -55,7 +55,7 @@ def _make_post_case(td):
             "spacing": [10.0, 10.0],
         },
         "metric": {"type": "calculate"},
-        "time": {"dt": 0.001, "steps": 20, "check_stability": True},
+        "time": {"dt": 0.001, "steps": 21, "check_stability": True},
         "boundaries": {
             "x_left": {"type": "cfspml", "number_of_layers": 5,
                        "alpha_max": 3.14, "beta_max": 2.0, "ref_vel": 3000.0},

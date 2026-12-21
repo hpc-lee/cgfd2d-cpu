@@ -15,15 +15,15 @@ from .strain import compute_strain_traces
 SNAPSHOT_MEMORY_WARNING_BYTES = 256 * 1024 * 1024
 
 
-def estimate_snapshot_bytes(cfg: SimulationConfig, nt_total: int) -> int:
+def estimate_snapshot_bytes(cfg: SimulationConfig, steps: int) -> int:
     """Estimate in-memory snapshot storage in bytes."""
     is_acoustic = cfg.medium.kind == 1
     total = 0
     for snap in cfg.snapshots:
-        if nt_total <= snap.time_start:
+        if steps <= snap.time_start:
             frames = 0
         else:
-            frames = (nt_total - 1 - snap.time_start) // snap.time_increment + 1
+            frames = (steps - 1 - snap.time_start) // snap.time_increment + 1
         npoints = max(0, snap.count[0]) * max(0, snap.count[1])
         ncomp = 0
         if snap.save_velocity:
@@ -37,7 +37,7 @@ def estimate_snapshot_bytes(cfg: SimulationConfig, nt_total: int) -> int:
 
 
 def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
-                  src_cfg: SourceConfig, dt: float, nt_total: int) -> None:
+                  src_cfg: SourceConfig, dt: float, steps: int) -> None:
     out_dir = cfg.output.directory
     os.makedirs(out_dir, exist_ok=True)
 
@@ -61,7 +61,7 @@ def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
                 delta=float(dt),
                 stla=lx,
                 stel=lz,
-                npts=int(nt_total),
+                npts=int(steps),
             )
         if int(result.get("medium_type", 2)) == 2:
             # Elastic isotropic strain components Txx,Tzz,Txz -> Exx,Ezz,Exz
@@ -78,7 +78,7 @@ def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
                     delta=float(dt),
                     stla=lx,
                     stel=lz,
-                    npts=int(nt_total),
+                    npts=int(steps),
                 )
 
     for line in result["lines"]:
@@ -100,5 +100,5 @@ def write_outputs(cfg: SimulationConfig, result: Dict[str, Any],
                     delta=float(dt),
                     stla=lx,
                     stel=lz,
-                    npts=int(nt_total),
+                    npts=int(steps),
                 )

@@ -56,9 +56,10 @@ For `"import"`:
 | `start` | float | Start time `t0` (s), default `0.0`, must be `>= 0`. |
 | `check_stability` | bool | Default `true`. Enables the CFL stability estimate; required to be `true` when `dt` is omitted. |
 
-The solver runs `nt_total = steps + 1` time steps and writes that many
-post-step samples. When `dt` is omitted, the solver chooses `dt` from the
-stability limit and sets `nt_total = round(duration / dt)`.
+The solver runs exactly `steps` time steps and writes one post-step sample
+per step, starting at `t0 + dt` and ending at `t0 + steps * dt`. When `dt` is
+omitted, the solver chooses `dt` from the stability limit and sets
+`steps = round(duration / dt)`.
 
 ## `boundaries`
 
@@ -197,9 +198,10 @@ The solver writes:
   `media_px0_pz0.nc` in `medium_directory`, when their export flags are set.
 
 No `t=0` state is written. Snapshot times are `t_end = (it + 1)*dt + t0`.
-SAC traces contain `nt_total` samples (`steps + 1` for explicit `dt`), with
-sample index 0 corresponding to the state after the first time step. SAC
-headers use `delta = dt`, `b = 0`, `e = delta*(npts - 1)`.
+SAC traces contain `steps` samples; sample index 0 corresponds to the state
+after the first time step and the last sample to the state at
+`t0 + steps * dt`. SAC headers use `delta = dt`, `b = 0`,
+`e = delta*(npts - 1)`.
 
 ## Input file formats
 

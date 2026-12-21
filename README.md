@@ -147,10 +147,11 @@ written; a warning is emitted when the estimated snapshot storage exceeds
 
 Output time convention: the solver samples after each RK step and boundary
 damping; no `t=0` state is written. Snapshot times start at `dt` (saved time
-`t_end = (it + 1)*dt + t0`), and SAC traces contain `nt_total = time.steps + 1`
-samples corresponding to states after time steps `1..nt_total`; sample index
-0 is the state after the first time step. SAC headers follow `delta = dt`,
-`b = 0`, `e = delta*(npts - 1)`.
+`t_end = (it + 1)*dt + t0`), and SAC traces contain `time.steps` samples
+corresponding to states after time steps `1..time.steps`; sample index 0 is
+the state after the first time step and the last sample is at
+`t0 + time.steps * dt`. SAC headers follow `delta = dt`, `b = 0`,
+`e = delta*(npts - 1)`.
 
 ## Post-processing
 

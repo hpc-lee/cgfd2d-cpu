@@ -26,7 +26,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     prepare_metric(cfg, gd, verbose=verbose)
     md = prepare_medium(cfg, gd, verbose=verbose)
 
-    dt, t0, nt_total = resolve_time(cfg, gd, md, verbose=verbose)
+    dt, t0, steps = resolve_time(cfg, gd, md, verbose=verbose)
 
     src_cfg = source_io.parse_source_file(cfg.source_file)
     src = _core.build_source(gd, src_cfg.to_dict(), float(t0), float(dt))
@@ -64,7 +64,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     )
     params = {
         "dt": float(dt),
-        "nt_total": int(nt_total),
+        "steps": int(steps),
         "t0": float(t0),
         "boundary": cfg.boundaries.to_dict(),
         "stations": stations,
@@ -72,7 +72,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
     }
 
-    snapshot_bytes = estimate_snapshot_bytes(cfg, int(nt_total))
+    snapshot_bytes = estimate_snapshot_bytes(cfg, int(steps))
     log_detail(
         f"snapshot memory estimate: "
         f"{snapshot_bytes / (1024.0 * 1024.0):.2f} MiB",
@@ -104,7 +104,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         f"result: receivers={len(result.get('receivers', []))}, "
         f"lines={len(result.get('lines', []))}, "
         f"snapshots={len(result.get('snapshots', []))}, "
-        f"nt_total={result.get('nt_total')}, ncmp={result.get('ncmp')}",
+        f"steps={result.get('steps')}, ncmp={result.get('ncmp')}",
         verbose,
     )
     log_diagnostic(
@@ -115,7 +115,7 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         verbose,
     )
 
-    write_outputs(cfg, result, src_cfg, float(dt), int(nt_total))
+    write_outputs(cfg, result, src_cfg, float(dt), int(steps))
     return result
 
 

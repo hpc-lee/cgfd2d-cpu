@@ -127,7 +127,7 @@ Source build_source_py(Grid& gd, const py::dict& source_dict, float t0,
 SimulationParams parse_params(const py::dict& d) {
   SimulationParams p;
   p.dt = d["dt"].cast<float>();
-  p.nt_total = d["nt_total"].cast<int>();
+  p.steps = d["steps"].cast<int>();
   p.t0 = d["t0"].cast<float>();
 
   py::dict bd = d["boundary"].cast<py::dict>();
@@ -195,7 +195,7 @@ SimulationParams parse_params(const py::dict& d) {
 py::dict result_to_dict(const SimResult& res) {
   py::dict out;
   out["ncmp"] = res.ncmp;
-  out["nt_total"] = res.nt_total;
+  out["steps"] = res.steps;
   out["active_snapshots"] = res.active_snapshots;
   out["medium_type"] = res.medium_type;
   out["visco_type"] = res.visco_type;
@@ -217,7 +217,7 @@ py::dict result_to_dict(const SimResult& res) {
     d["mu0"] = r.mu0;
     d["seismo"] = vec_to_array<float>(
         r.seismo, {static_cast<py::ssize_t>(res.ncmp),
-                   static_cast<py::ssize_t>(res.nt_total)});
+                   static_cast<py::ssize_t>(res.steps)});
     recv_list.append(d);
   }
   out["receivers"] = recv_list;
@@ -235,7 +235,7 @@ py::dict result_to_dict(const SimResult& res) {
     d["seismo"] = vec_to_array<float>(
         l.seismo,
         {static_cast<py::ssize_t>(l.nr), static_cast<py::ssize_t>(res.ncmp),
-         static_cast<py::ssize_t>(res.nt_total)});
+         static_cast<py::ssize_t>(res.steps)});
     line_list.append(d);
   }
   out["lines"] = line_list;

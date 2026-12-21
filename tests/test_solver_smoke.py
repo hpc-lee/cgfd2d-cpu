@@ -104,7 +104,7 @@ class TestSolverSmoke(unittest.TestCase):
             self.assertEqual(len(res["receivers"]), 2)
             self.assertEqual(len(res["lines"]), 1)
             self.assertEqual(len(res["snapshots"]), 2)
-            self.assertEqual(res["nt_total"], 21)
+            self.assertEqual(res["steps"], 20)
             for recv in res["receivers"]:
                 s = np.asarray(recv["seismo"])
                 self.assertTrue(np.all(np.isfinite(s)))
@@ -119,7 +119,7 @@ class TestSolverSmoke(unittest.TestCase):
             # stations: 2 (5+3)=16 SACs; line: 4*5=20 SACs
             self.assertEqual(len(glob.glob(td + "/*.sac")), 36)
             with Dataset(os.path.join(td, "snap_vel.nc"), "r") as ds:
-                self.assertEqual(ds.variables["Vx"].shape, (3, 31, 51))
+                self.assertEqual(ds.variables["Vx"].shape, (2, 31, 51))
                 self.assertEqual(list(ds.dimensions), ["time", "k", "i"])
                 self.assertEqual(list(ds.variables), ["time", "Vx", "Vz"])
             with Dataset(os.path.join(td, "snap_all.nc"), "r") as ds:

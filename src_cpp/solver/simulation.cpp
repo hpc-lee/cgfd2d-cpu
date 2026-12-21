@@ -17,16 +17,16 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
   res.ncmp = ncmp;
   res.medium_type = static_cast<int>(md.kind);
   res.visco_type = static_cast<int>(md.visco_kind);
-  res.nt_total = params.nt_total;
+  res.steps = params.steps;
   res.cmp_names.clear();
   detail::medium_component_names(md, res.cmp_names);
 
   const float dt = params.dt;
-  const int nt_total = params.nt_total;
+  const int steps = params.steps;
   const float t0 = params.t0;
   const size_t siz_icmp = gd.siz_icmp;
   const size_t siz_ilevel = static_cast<size_t>(ncmp) * siz_icmp;
-  const int max_nt = nt_total;
+  const int max_nt = steps;
 
   // Setup receivers
   for (size_t ir = 0; ir < params.stations.size(); ir++) {
@@ -202,7 +202,7 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
                          ncmp);
 
   // Time loop
-  for (int it = 0; it < nt_total; it++) {
+  for (int it = 0; it < steps; it++) {
     float t_cur = it * dt + t0;
     float t_end = t_cur + dt;
     int ipair = it % fd.num_of_pairs;
@@ -382,8 +382,8 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
       int snap_dit = snap.dit;
       int snap_it_mod = (it - snap_it1) % snap_dit;
       int snap_it_num = (it - snap_it1) / snap_dit;
-      int snap_nt_total = (nt_total - snap_it1) / snap_dit;
-      if (it >= snap_it1 && snap_it_num <= snap_nt_total &&
+      int snap_steps = (steps - snap_it1) / snap_dit;
+      if (it >= snap_it1 && snap_it_num <= snap_steps &&
           snap_it_mod == 0) {
         snap.times.push_back(t_end);
         size_t frame_elems =

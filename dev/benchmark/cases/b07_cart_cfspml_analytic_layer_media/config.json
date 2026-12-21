@@ -19,7 +19,7 @@
   },
   "time": {
     "dt": 0.002,
-    "steps": 800,
+    "steps": 801,
     "start": 0.0,
     "check_stability": true
   },

@@ -46,15 +46,15 @@ def resolve_time(cfg: SimulationConfig, gd: _core.Grid, md: _core.Medium,
         if dt is None:
             dt = _keep_three_digits(float(dtmax))
             q = np.float32(cfg.time.duration / dt)
-            nt_total = int(float(q) + 0.5)
+            steps = int(float(q) + 0.5)
             log_info(
                 "-> Set dt       = %f according to maximum allowed value"
                 % float(dt),
                 verbose,
             )
-            log_info("-> Set nt_total = %d" % nt_total, verbose)
+            log_info("-> Set steps    = %d" % steps, verbose)
         else:
-            nt_total = int(cfg.time.steps) + 1
+            steps = int(cfg.time.steps)
             if dtmax < dt:
                 raise RuntimeError(
                     "Serious Error: dt=%f > dtmax=%f, stop!"
@@ -65,11 +65,11 @@ def resolve_time(cfg: SimulationConfig, gd: _core.Grid, md: _core.Medium,
             raise RuntimeError(
                 "time.dt must be specified when check_stability is false"
             )
-        nt_total = int(cfg.time.steps) + 1
+        steps = int(cfg.time.steps)
 
     log_detail(
         f"time settings: dt={float(dt):g}, t0={float(t0):g}, "
-        f"nt_total={nt_total}, duration={cfg.time.duration:g}",
+        f"steps={steps}, duration={cfg.time.duration:g}",
         verbose,
     )
     dtmax_text = "n/a" if dtmax is None else f"{float(dtmax):g}"
@@ -78,4 +78,4 @@ def resolve_time(cfg: SimulationConfig, gd: _core.Grid, md: _core.Medium,
         f"CFL={CFL_ESTIMATE}, dtmax={dtmax_text}",
         verbose,
     )
-    return dt, t0, nt_total
+    return dt, t0, steps
