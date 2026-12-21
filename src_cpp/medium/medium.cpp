@@ -134,27 +134,38 @@ bool Medium::has_component(const std::string& name) const {
   return false;
 }
 
-std::vector<float> Medium::export_component(const std::string& name) const {
-  const std::vector<float>* v = nullptr;
-  if (name == "rho") v = &density;
-  else if (name == "kappa") v = &kappa;
-  else if (name == "lambda") v = &lambda;
-  else if (name == "mu") v = &mu;
-  else if (name == "c11") v = &c11;
-  else if (name == "c13") v = &c13;
-  else if (name == "c15") v = &c15;
-  else if (name == "c33") v = &c33;
-  else if (name == "c35") v = &c35;
-  else if (name == "c55") v = &c55;
-  else if (name == "Qp") v = &Qp;
-  else if (name == "Qs") v = &Qs;
-  else if (name.rfind("Ylam", 0) == 0 || name.rfind("Ymu", 0) == 0) {
+const std::vector<float>* Medium::component_storage(
+    const std::string& name) const {
+  if (name == "rho") return &density;
+  if (name == "kappa") return &kappa;
+  if (name == "lambda") return &lambda;
+  if (name == "mu") return &mu;
+  if (name == "c11") return &c11;
+  if (name == "c13") return &c13;
+  if (name == "c15") return &c15;
+  if (name == "c33") return &c33;
+  if (name == "c35") return &c35;
+  if (name == "c55") return &c55;
+  if (name == "Qp") return &Qp;
+  if (name == "Qs") return &Qs;
+  if (name.rfind("Ylam", 0) == 0 || name.rfind("Ymu", 0) == 0) {
     bool is_lam = name.rfind("Ylam", 0) == 0;
     int idx = std::stoi(name.substr(is_lam ? 4 : 3)) - 1;
     if (idx >= 0 && idx < nmaxwell) {
-      v = is_lam ? &Ylam[idx] : &Ymu[idx];
+      return is_lam ? &Ylam[static_cast<size_t>(idx)]
+                    : &Ymu[static_cast<size_t>(idx)];
     }
   }
+  return nullptr;
+}
+
+std::vector<float>* Medium::component_storage(const std::string& name) {
+  return const_cast<std::vector<float>*>(
+      static_cast<const Medium*>(this)->component_storage(name));
+}
+
+std::vector<float> Medium::export_component(const std::string& name) const {
+  const std::vector<float>* v = component_storage(name);
   if (v == nullptr) {
     throw std::runtime_error("unknown medium component: " + name);
   }
@@ -167,27 +178,11 @@ void Medium::set_component_physical(const Grid& g, const std::string& name,
   if (!has_component(name)) {
     throw std::runtime_error("medium component not present: " + name);
   }
-  if (name == "rho") copy_physical_and_symmetrize(g, density, phys);
-  else if (name == "kappa") copy_physical_and_symmetrize(g, kappa, phys);
-  else if (name == "lambda") copy_physical_and_symmetrize(g, lambda, phys);
-  else if (name == "mu") copy_physical_and_symmetrize(g, mu, phys);
-  else if (name == "c11") copy_physical_and_symmetrize(g, c11, phys);
-  else if (name == "c13") copy_physical_and_symmetrize(g, c13, phys);
-  else if (name == "c15") copy_physical_and_symmetrize(g, c15, phys);
-  else if (name == "c33") copy_physical_and_symmetrize(g, c33, phys);
-  else if (name == "c35") copy_physical_and_symmetrize(g, c35, phys);
-  else if (name == "c55") copy_physical_and_symmetrize(g, c55, phys);
-  else if (name == "Qp") copy_physical_and_symmetrize(g, Qp, phys);
-  else if (name == "Qs") copy_physical_and_symmetrize(g, Qs, phys);
-  else {
-    bool is_lam = name.rfind("Ylam", 0) == 0;
-    int idx = std::stoi(name.substr(is_lam ? 4 : 3)) - 1;
-    if (is_lam) {
-      copy_physical_and_symmetrize(g, Ylam[idx], phys);
-    } else {
-      copy_physical_and_symmetrize(g, Ymu[idx], phys);
-    }
+  std::vector<float>* storage = component_storage(name);
+  if (storage == nullptr) {
+    throw std::runtime_error("medium component not present: " + name);
   }
+  copy_physical_and_symmetrize(g, *storage, phys);
 }
 
 void Medium::set_code_ac_iso() {

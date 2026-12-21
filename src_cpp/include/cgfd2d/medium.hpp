@@ -62,6 +62,10 @@ struct Medium {
   void prepare_for_time_stepping();
   void cal_gmb_coeffs(float fr, float fmin, float fmax);
   DtEstimate estimate_dtmax(const Grid& g, float CFL) const;
+
+ private:
+  const std::vector<float>* component_storage(const std::string& name) const;
+  std::vector<float>* component_storage(const std::string& name);
 };
 
 } // namespace cgfd2d
