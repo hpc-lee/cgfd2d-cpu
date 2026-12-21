@@ -10,7 +10,7 @@ time            required  time step and duration
 boundaries      required  boundary treatment for the four sides
 medium          required  material type and input method
 source          required  source input file
-stations        optional  station list file
+stations        optional  station JSON file
 receiver_lines  optional  receiver-line sample definitions
 snapshots       optional  snapshot output definitions
 output          required  output directory and export switches
@@ -129,7 +129,7 @@ Medium coefficient storage: the C++ `Medium` object keeps physical density in
 | Section | Key | Type | Description |
 |---|---|---|---|
 | `source` | `file` | string | Required path to the JSON source file. |
-| `stations` | `file` | string | Optional path to the station list; omit the section for no stations. |
+| `stations` | `file` | string | Optional path to the station JSON file; omit the section for no stations. |
 
 ## `receiver_lines` and `snapshots`
 
@@ -141,7 +141,8 @@ Each `receiver_lines` item:
 ```
 
 `start` and `increment` are 0-based physical grid `[i, k]` values; `count` is
-non-negative. Indices in `start` must be `>= 0`.
+non-negative. Indices in `start` must be `>= 0`. Points outside the grid are
+skipped with a warning before the solver starts.
 
 Each `snapshots` item:
 
@@ -198,6 +199,8 @@ The solver writes:
   `media_px0_pz0.nc` in `medium_directory`, when their export flags are set.
 
 No `t=0` state is written. Snapshot times are `t_end = (it + 1)*dt + t0`.
+In post-processing, snapshot layer `0` returns an all-zero field at the
+start time `t0`, while layers `1..N` read the stored frames.
 SAC traces contain `steps` samples; sample index 0 corresponds to the state
 after the first time step and the last sample to the state at
 `t0 + steps * dt`. SAC headers use `delta = dt`, `b = 0`,
@@ -255,10 +258,27 @@ Discrete source item:
 For force sources use `force_x`/`force_z`; for `both` provide all five sample
 arrays. Each sample array must have exactly `stf.nt` values.
 
-### Station list
+### Station JSON
 
-First line: number of stations. Each station line:
-`<name> <is_coord> <is_depth> <x> <z>`.
+```json
+{
+  "coordinate_type": "physical",
+  "depth_from_surface": true,
+  "stations": [
+    {"name": "recv01", "x": 340.0, "z": 100.0},
+    {"name": "recv02", "x": 370.0, "z": 100.0}
+  ]
+}
+```
+
+| Key | Type | Description |
+|---|---|---|
+| `coordinate_type` | string | `physical` for physical `x,z` or `index` for grid indices. |
+| `depth_from_surface` | bool | Default `false`. Same semantics as in the source JSON (`physical`: `z` is depth below surface; `index`: `z` counts downward from top row when true). |
+| `stations` | list | Non-empty list of `{"name", "x", "z"}` station entries. Station names must be unique. |
+
+`is_coord` and `is_depth` are derived from `coordinate_type` and
+`depth_from_surface`.
 
 ### Layer media `.md2lay`
 

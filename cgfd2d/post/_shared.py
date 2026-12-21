@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 
-from ..config import load_config
-
 
 def event_name(fname: str) -> str:
     """Return the event name from a JSON source input file."""

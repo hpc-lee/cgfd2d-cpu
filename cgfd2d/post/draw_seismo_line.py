@@ -8,17 +8,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ..io.sac import read_sac
-from ._shared import event_name as _first_non_comment_line
+from ._shared import event_name
 from ..config import load_config
 
 
 def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
-                     recid: int = 1, varnm: str = "Vx",
-                     flag_print: int = 0, out_dir: str = ".",
-                     show: bool = False):
-    del recid  # reserved for signature stability
+                     varnm: str = "Vx", flag_print: int = 0,
+                     out_dir: str = ".", show: bool = False):
     cfg = load_config(parfnm)
-    lineprefix = _first_non_comment_line(cfg.source_file)
+    lineprefix = event_name(cfg.source_file)
 
     line = cfg.receiver_lines[lineid - 1]
     linenm = line.name
@@ -64,16 +62,6 @@ def draw_seismo_line(parfnm: str, output_dir: str, lineid: int = 1,
             os.path.join(out_dir, f"{varnm}_line_no{lineid}.png"), dpi=100
         )
 
-    from scipy.io import savemat
-
-    savemat(
-        os.path.join(out_dir, "seismodata1.mat"),
-        {"seismodata1": seismodata},
-    )
-    savemat(
-        os.path.join(out_dir, "seismot1.mat"),
-        {"seismot1": seismot},
-    )
     if show:
         plt.show()
     return fig, ax, seismodata, seismot

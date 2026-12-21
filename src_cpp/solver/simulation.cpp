@@ -8,33 +8,14 @@
 
 namespace cgfd2d {
 
-SimResult run_simulation(Grid& gd, Medium& md, Source& src,
-                         const SimulationParams& params,
-                         const FdScheme& fd) {
-  SimResult res;
-  const bool is_acoustic = detail::medium_is_acoustic(md);
-  int ncmp = detail::medium_ncmp(md);
-  res.ncmp = ncmp;
-  res.medium_type = static_cast<int>(md.kind);
-  res.visco_type = static_cast<int>(md.visco_kind);
-  res.steps = params.steps;
-  res.cmp_names.clear();
-  detail::medium_component_names(md, res.cmp_names);
-
-  const float dt = params.dt;
-  const int steps = params.steps;
-  const float t0 = params.t0;
-  const size_t siz_icmp = gd.siz_icmp;
-  const size_t siz_ilevel = static_cast<size_t>(ncmp) * siz_icmp;
-  const int max_nt = steps;
-
-  // Setup receivers
-  for (size_t ir = 0; ir < params.stations.size(); ir++) {
-    const StationInput& st = params.stations[ir];
+StationResolution resolve_stations(
+    const Grid& gd, const std::vector<StationInput>& stations) {
+  StationResolution out;
+  for (const StationInput& st : stations) {
     float rx = st.x;
     float rz = st.z;
-    int is_coord = st.is_coord;
-    int is_depth = st.is_depth;
+    const int is_coord = st.is_coord;
+    const int is_depth = st.is_depth;
     int ix = 0, iz = 0;
     float rx_inc = 0.0f, rz_inc = 0.0f;
 
@@ -64,30 +45,65 @@ SimResult run_simulation(Grid& gd, Medium& md, Source& src,
       }
     }
 
-    if (gd.lindx_is_inner(ix, iz) == 1) {
-      if (is_coord == 0) {
-        rx = gd.coord_get_x(ix, iz);
-        rz = gd.coord_get_z(ix, iz);
-      }
-      ReceiverResult one;
-      one.name = st.name;
-      one.x = rx;
-      one.z = rz;
-      one.i = ix;
-      one.k = iz;
-      one.di = rx_inc;
-      one.dk = rz_inc;
-      one.indx1d[0] = ix + iz * static_cast<int>(gd.siz_iz);
-      one.indx1d[1] = ix + 1 + iz * static_cast<int>(gd.siz_iz);
-      one.indx1d[2] = ix + (iz + 1) * static_cast<int>(gd.siz_iz);
-      one.indx1d[3] = ix + 1 + (iz + 1) * static_cast<int>(gd.siz_iz);
-      one.seismo.assign(static_cast<size_t>(ncmp) * max_nt, 0.0f);
-      detail::medium_receiver_stiffness(md, one.indx1d[0], one.lam0,
-                                        one.mu0);
-      res.receivers.push_back(std::move(one));
-    } else {
-      res.skipped_stations.push_back(st.name);
+    if (!gd.lindx_is_inner(ix, iz)) {
+      out.skipped.push_back(st.name);
+      continue;
     }
+    if (is_coord == 0) {
+      rx = gd.coord_get_x(ix, iz);
+      rz = gd.coord_get_z(ix, iz);
+    }
+    StationLocation one;
+    one.name = st.name;
+    one.x = rx;
+    one.z = rz;
+    one.di = rx_inc;
+    one.dk = rz_inc;
+    one.i = ix;
+    one.k = iz;
+    out.located.push_back(std::move(one));
+  }
+  return out;
+}
+
+SimResult run_simulation(Grid& gd, Medium& md, Source& src,
+                         const SimulationParams& params,
+                         const FdScheme& fd) {
+  SimResult res;
+  const bool is_acoustic = detail::medium_is_acoustic(md);
+  int ncmp = detail::medium_ncmp(md);
+  res.ncmp = ncmp;
+  res.medium_type = static_cast<int>(md.kind);
+  res.visco_type = static_cast<int>(md.visco_kind);
+  res.steps = params.steps;
+  res.cmp_names.clear();
+  detail::medium_component_names(md, res.cmp_names);
+
+  const float dt = params.dt;
+  const int steps = params.steps;
+  const float t0 = params.t0;
+  const size_t siz_icmp = gd.siz_icmp;
+  const size_t siz_ilevel = static_cast<size_t>(ncmp) * siz_icmp;
+  const int max_nt = steps;
+
+  // Setup receivers
+  for (const StationLocation& loc : params.stations) {
+    ReceiverResult one;
+    one.name = loc.name;
+    one.x = loc.x;
+    one.z = loc.z;
+    one.i = loc.i;
+    one.k = loc.k;
+    one.di = loc.di;
+    one.dk = loc.dk;
+    one.indx1d[0] = loc.i + loc.k * static_cast<int>(gd.siz_iz);
+    one.indx1d[1] = loc.i + 1 + loc.k * static_cast<int>(gd.siz_iz);
+    one.indx1d[2] = loc.i + (loc.k + 1) * static_cast<int>(gd.siz_iz);
+    one.indx1d[3] = loc.i + 1 + (loc.k + 1) * static_cast<int>(gd.siz_iz);
+    one.seismo.assign(static_cast<size_t>(ncmp) * max_nt, 0.0f);
+    detail::medium_receiver_stiffness(md, one.indx1d[0], one.lam0,
+                                      one.mu0);
+    res.receivers.push_back(std::move(one));
   }
 
   // Setup lines

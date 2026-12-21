@@ -84,7 +84,6 @@ Source build_source(const Grid& gd, const ParsedSource& ps, float t0, float dt,
   }
 
   Source src;
-  src.evtnm = ps.evtnm;
   src.total_number = num_of_src_here;
   src.max_nt = max_nt;
   src.max_stage = 4;

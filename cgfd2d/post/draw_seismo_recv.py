@@ -7,9 +7,10 @@ import os
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ..io.sac import read_sac
-from ._shared import event_name as _first_non_comment_line
 from ..config import load_config
+from ..io.sac import read_sac
+from ..io.station import parse_station_file
+from ._shared import event_name
 
 
 def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
@@ -17,29 +18,22 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
                      flag_print: int = 0, out_dir: str = ".",
                      show: bool = False):
     cfg = load_config(parfnm)
-    recvprefix = _first_non_comment_line(cfg.source_file)
+    recvprefix = event_name(cfg.source_file)
 
-    with open(cfg.station_file, "r", encoding="utf-8") as f:
-        rows = []
-        for line in f:
-            s = line.strip()
-            if not s or s.startswith("#"):
-                continue
-            rows.append(s)
-
-    n_station = len(rows) - 1
+    stations = parse_station_file(cfg.station_file)
+    n_station = len(stations)
     if endid is None:
         endid = n_station
-    if len(rows) < endid + 1:
+    if endid > n_station or startid < 1 or startid > endid:
         raise ValueError(
-            f"station file has only {n_station} stations, need {endid}"
+            f"station file has only {n_station} stations, need "
+            f"range {startid}..{endid}"
         )
 
     seismodata_list = []
     seismot_list = []
     for irec in range(startid, endid + 1):
-        recvinfo = rows[irec].split()
-        recvnm = recvinfo[0]
+        recvnm = stations[irec - 1]["name"]
         sacnm = os.path.join(
             output_dir, f"{recvprefix}.{recvnm}.{varnm}.sac"
         )
@@ -70,16 +64,6 @@ def draw_seismo_recv(parfnm: str, output_dir: str, varnm: str = "Vx",
             )
         figs.append(fig)
 
-    from scipy.io import savemat
-
-    savemat(
-        os.path.join(out_dir, "seismodata1.mat"),
-        {"seismodata1": seismodata},
-    )
-    savemat(
-        os.path.join(out_dir, "seismot1.mat"),
-        {"seismot1": seismot},
-    )
     if show:
         plt.show()
     return figs, seismodata, seismot

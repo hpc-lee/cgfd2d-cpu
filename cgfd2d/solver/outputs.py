@@ -12,7 +12,6 @@ from ..io import netcdf as io_netcdf
 from ..io import sac
 from .strain import compute_strain_traces
 
-SNAPSHOT_MEMORY_WARNING_BYTES = 256 * 1024 * 1024
 
 
 def estimate_snapshot_bytes(cfg: SimulationConfig, steps: int) -> int:

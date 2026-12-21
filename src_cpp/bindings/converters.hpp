@@ -41,6 +41,7 @@ GridModel parse_grid_model(const py::dict& d);
 ParsedSource parse_source(const py::dict& d);
 Source build_source_py(Grid& gd, const py::dict& source_dict, float t0,
                        float dt, const std::array<float, 4>& rk_rhs_time);
+std::vector<StationInput> parse_station_inputs(const py::list& stations);
 SimulationParams parse_params(const py::dict& d);
 py::dict result_to_dict(const SimResult& res);
 

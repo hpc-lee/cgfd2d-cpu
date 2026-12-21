@@ -22,6 +22,18 @@ struct StationInput {
   float z = 0.0f;
 };
 
+struct StationLocation {
+  std::string name;
+  float x = 0.0f, z = 0.0f;
+  float di = 0.0f, dk = 0.0f;
+  int i = 0, k = 0;
+};
+
+struct StationResolution {
+  std::vector<StationLocation> located;
+  std::vector<std::string> skipped;
+};
+
 struct LineInput {
   std::string name;
   int start_i = 0, start_k = 0;
@@ -46,7 +58,7 @@ struct SimulationParams {
   int steps = 0;
   float t0 = 0.0f;
   BoundaryConfig boundary;
-  std::vector<StationInput> stations;
+  std::vector<StationLocation> stations;
   std::vector<LineInput> lines;
   std::vector<SnapshotInput> snapshots;
 };
@@ -95,10 +107,12 @@ struct SimResult {
   int medium_type = 0;
   int visco_type = 0;
   std::vector<std::string> cmp_names;
-  std::vector<std::string> skipped_stations;
   std::vector<ReceiverResult> receivers;
   std::vector<LineResult> lines;
   std::vector<SnapshotResult> snapshots; // only active snapshots
 };
+
+StationResolution resolve_stations(
+    const Grid& gd, const std::vector<StationInput>& stations);
 
 } // namespace cgfd2d

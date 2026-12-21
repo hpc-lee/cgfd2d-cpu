@@ -7,15 +7,10 @@ import warnings
 
 from .. import _core
 
-from .. import config as config_mod
-from ..config.models import SimulationConfig, SourceConfig
+from ..config.models import SimulationConfig
 from ..io import source as source_io
 from ..io.station import parse_station_file
-from .outputs import (
-    SNAPSHOT_MEMORY_WARNING_BYTES,
-    estimate_snapshot_bytes,
-    write_outputs,
-)
+from .outputs import estimate_snapshot_bytes, write_outputs
 from .setup import prepare_grid, prepare_medium, prepare_metric
 from .progress import log_detail, log_diagnostic, log_info
 from .time import resolve_time
@@ -56,9 +51,44 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     stations = (
         parse_station_file(cfg.station_file) if cfg.station_file else []
     )
+    station_res = _core.resolve_stations(gd, stations)
+    skipped_stations = list(station_res["skipped"])
+    if skipped_stations:
+        warnings.warn(
+            "station(s) outside calculation area skipped: "
+            + ", ".join(skipped_stations),
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    ni, nk = cfg.grid.shape
+    for line in cfg.receiver_lines:
+        outside = 0
+        for ipt in range(line.count):
+            gi = line.start[0] + ipt * line.increment[0]
+            gk = line.start[1] + ipt * line.increment[1]
+            if gi < 0 or gi >= ni or gk < 0 or gk >= nk:
+                outside += 1
+        if outside == 0 and line.count > 0:
+            continue
+        if outside == line.count:
+            warnings.warn(
+                f"receiver line {line.name!r} has no points inside "
+                "calculation area; skipped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        else:
+            warnings.warn(
+                f"receiver line {line.name!r}: {outside} of {line.count} "
+                "points outside calculation area skipped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
     log_detail(
         f"outputs: station_file={cfg.station_file or '<none>'}, "
-        f"stations={len(stations)}, lines={len(cfg.receiver_lines)}, "
+        f"stations={len(stations)}, located={len(station_res['stations'])}, "
+        f"skipped={len(skipped_stations)}, lines={len(cfg.receiver_lines)}, "
         f"snapshots={len(cfg.snapshots)}",
         verbose,
     )
@@ -67,39 +97,19 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         "steps": int(steps),
         "t0": float(t0),
         "boundary": cfg.boundaries.to_dict(),
-        "stations": stations,
+        "stations": station_res["stations"],
         "lines": [line.to_dict() for line in cfg.receiver_lines],
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
     }
 
     snapshot_bytes = estimate_snapshot_bytes(cfg, int(steps))
-    log_detail(
-        f"snapshot memory estimate: "
+    log_info(
+        f"estimated snapshot storage: "
         f"{snapshot_bytes / (1024.0 * 1024.0):.2f} MiB",
         verbose,
     )
-    if snapshot_bytes > SNAPSHOT_MEMORY_WARNING_BYTES:
-        warnings.warn(
-            "estimated snapshot storage is "
-            f"{snapshot_bytes / (1024.0 * 1024.0):.1f} MiB, above the "
-            f"{SNAPSHOT_MEMORY_WARNING_BYTES // (1024 * 1024)} MiB warning "
-            "threshold; snapshots are held in memory until the run finishes",
-            RuntimeWarning,
-            stacklevel=2,
-        )
     log_info("start solver ...", verbose)
     result = _core.run_simulation(gd, md, src, params)
-    skipped = list(result.get("skipped_stations", []))
-    if skipped:
-        warnings.warn(
-            "station(s) outside calculation area skipped: "
-            + ", ".join(str(name) for name in skipped),
-            RuntimeWarning,
-            stacklevel=2,
-        )
-    result["evtnm"] = src_cfg.evtnm
-    result["dt"] = float(dt)
-    result["t0"] = float(t0)
     log_detail(
         f"result: receivers={len(result.get('receivers', []))}, "
         f"lines={len(result.get('lines', []))}, "
@@ -117,8 +127,3 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
 
     write_outputs(cfg, result, src_cfg, float(dt), int(steps))
     return result
-
-
-def run_simulation_from_file(path: str, verbose: int = 1) -> Dict[str, Any]:
-    cfg = config_mod.load_config(path)
-    return run_simulation(cfg, verbose=verbose)

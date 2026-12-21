@@ -77,14 +77,12 @@ GridModel parse_grid_model(const py::dict& d) {
 
 ParsedSource parse_source(const py::dict& d) {
   ParsedSource ps;
-  ps.evtnm = d["evtnm"].cast<std::string>();
   ps.in_num_source = d["in_num_source"].cast<int>();
   ps.stf_given = d["stf_given"].cast<int>();
   ps.stf_length = d["stf_length"].cast<float>();
   ps.stf_dt = d["stf_dt"].cast<float>();
   ps.stf_nt = d["stf_nt"].cast<int>();
   ps.cmp_type = d["cmp_type"].cast<int>();
-  ps.mechanism_type = d["mechanism_type"].cast<int>();
   ps.is_coord = d["is_coord"].cast<int>();
   ps.is_depth = d["is_depth"].cast<int>();
 
@@ -124,6 +122,22 @@ Source build_source_py(Grid& gd, const py::dict& source_dict, float t0,
   return build_source(gd, ps, t0, dt, rk_rhs_time, 3);
 }
 
+std::vector<StationInput> parse_station_inputs(const py::list& stations) {
+  std::vector<StationInput> inputs;
+  inputs.reserve(stations.size());
+  for (size_t i = 0; i < stations.size(); i++) {
+    py::dict sd = stations[i].cast<py::dict>();
+    StationInput st;
+    st.name = sd["name"].cast<std::string>();
+    st.is_coord = sd["is_coord"].cast<int>();
+    st.is_depth = sd["is_depth"].cast<int>();
+    st.x = sd["x"].cast<float>();
+    st.z = sd["z"].cast<float>();
+    inputs.push_back(std::move(st));
+  }
+  return inputs;
+}
+
 SimulationParams parse_params(const py::dict& d) {
   SimulationParams p;
   p.dt = d["dt"].cast<float>();
@@ -150,12 +164,14 @@ SimulationParams parse_params(const py::dict& d) {
   p.stations.resize(stations.size());
   for (size_t i = 0; i < stations.size(); i++) {
     py::dict sd = stations[i].cast<py::dict>();
-    StationInput& st = p.stations[i];
+    StationLocation& st = p.stations[i];
     st.name = sd["name"].cast<std::string>();
-    st.is_coord = sd["is_coord"].cast<int>();
-    st.is_depth = sd["is_depth"].cast<int>();
     st.x = sd["x"].cast<float>();
     st.z = sd["z"].cast<float>();
+    st.di = sd["di"].cast<float>();
+    st.dk = sd["dk"].cast<float>();
+    st.i = sd["i"].cast<int>();
+    st.k = sd["k"].cast<int>();
   }
 
   py::list lines = d["lines"].cast<py::list>();
@@ -200,7 +216,6 @@ py::dict result_to_dict(const SimResult& res) {
   out["medium_type"] = res.medium_type;
   out["visco_type"] = res.visco_type;
   out["cmp_names"] = res.cmp_names;
-  out["skipped_stations"] = res.skipped_stations;
 
   py::list recv_list;
   for (const auto& r : res.receivers) {

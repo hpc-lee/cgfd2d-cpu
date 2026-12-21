@@ -85,15 +85,6 @@ PYBIND11_MODULE(_core, m) {
              return vec_to_array<float>(g.export_metric_zeta_z(),
                                         {g.nk, g.ni});
            })
-      .def("locate_coord",
-           [](const Grid& g, float sx, float sz, int is_depth) {
-             if (is_depth == 1) g.depth_to_axis(sx, sz);
-             int si = 0, sk = 0;
-             float sxi = 0.0f, szk = 0.0f;
-             int is_here = g.coord_to_local_indx(sx, sz, si, sk, sxi, szk);
-             return py::make_tuple(is_here, si, sk, sxi, szk);
-           },
-           py::arg("sx"), py::arg("sz"), py::arg("is_depth") = 0)
       .def_readonly("ni", &Grid::ni)
       .def_readonly("nk", &Grid::nk)
       .def_readonly("nx", &Grid::nx)
@@ -111,20 +102,13 @@ PYBIND11_MODULE(_core, m) {
            py::arg("grid"), py::arg("kind") = 2, py::arg("visco_kind") = 0,
            py::arg("nmaxwell") = 0)
       .def("set_code", &Medium::set_code)
-      .def("set_code_ac_iso", &Medium::set_code_ac_iso)
       .def("set_code_el_iso", &Medium::set_code_el_iso)
-      .def("set_code_el_vti", &Medium::set_code_el_vti)
-      .def("set_code_el_aniso", &Medium::set_code_el_aniso)
-      .def("set_code_vis_iso", &Medium::set_code_vis_iso,
-           py::arg("visco_Qs_freq") = 0.0f, py::arg("fr") = 0.0f,
-           py::arg("fmin") = 0.0f, py::arg("fmax") = 0.0f)
       .def("set_visco_Qs_freq", &Medium::set_visco_Qs_freq)
       .def("cal_gmb_coeffs",
            [](Medium& md, float fr, float fmin, float fmax) {
              md.cal_gmb_coeffs(fr, fmin, fmax);
            })
       .def("component_names", &Medium::component_names)
-      .def("has_component", &Medium::has_component)
       .def("export_component",
            [](const Medium& md, const std::string& name) {
              int ni = md.nx - 6, nk = md.nz - 6;
@@ -214,22 +198,41 @@ PYBIND11_MODULE(_core, m) {
 
   py::class_<Source>(m, "Source")
       .def_readonly("total_number", &Source::total_number)
-      .def_readonly("max_nt", &Source::max_nt)
-      .def_readonly("force_actived", &Source::force_actived)
-      .def_readonly("moment_actived", &Source::moment_actived)
-      .def_readonly("evtnm", &Source::evtnm)
       .def_readonly("it_begin", &Source::it_begin)
       .def_readonly("it_end", &Source::it_end)
       .def_readonly("si", &Source::si)
       .def_readonly("sk", &Source::sk)
       .def_readonly("sx_inc", &Source::sx_inc)
       .def_readonly("sz_inc", &Source::sz_inc)
-      .def_readonly("skipped_source_indices", &Source::skipped_source_indices)
-      .def_readonly("ext_num", &Source::ext_num);
+      .def_readonly("skipped_source_indices", &Source::skipped_source_indices);
 
   m.def("build_source", &build_source_py, py::arg("grid"),
         py::arg("source_dict"), py::arg("t0"), py::arg("dt"),
         py::arg("rk_rhs_time") = std::array<float, 4>{0.0f, 0.5f, 0.5f, 1.0f});
+
+  m.def("resolve_stations",
+        [](const Grid& gd, const py::list& stations) {
+          std::vector<StationInput> inputs =
+              parse_station_inputs(stations);
+          StationResolution res = resolve_stations(gd, inputs);
+          py::dict out;
+          py::list located;
+          for (const auto& st : res.located) {
+            py::dict d;
+            d["name"] = st.name;
+            d["x"] = st.x;
+            d["z"] = st.z;
+            d["di"] = st.di;
+            d["dk"] = st.dk;
+            d["i"] = st.i;
+            d["k"] = st.k;
+            located.append(d);
+          }
+          out["stations"] = located;
+          out["skipped"] = res.skipped;
+          return out;
+        },
+        py::arg("grid"), py::arg("stations"));
 
   m.def("run_simulation",
         [](Grid& g, Medium& m_, Source& s, const py::dict& params) {

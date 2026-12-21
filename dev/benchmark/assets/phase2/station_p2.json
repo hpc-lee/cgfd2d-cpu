@@ -1,0 +1,31 @@
+{
+  "coordinate_type": "physical",
+  "depth_from_surface": true,
+  "stations": [
+    {
+      "name": "recv01",
+      "x": 340.0,
+      "z": 100.0
+    },
+    {
+      "name": "recv02",
+      "x": 370.0,
+      "z": 100.0
+    },
+    {
+      "name": "recv03",
+      "x": 400.0,
+      "z": 100.0
+    },
+    {
+      "name": "recv04",
+      "x": 430.0,
+      "z": 100.0
+    },
+    {
+      "name": "recv05",
+      "x": 460.0,
+      "z": 100.0
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -153,7 +153,6 @@ class SourceConfig:
     stf_dt: float
     stf_nt: int
     cmp_type: int
-    mechanism_type: int
     is_coord: int
     is_depth: int
     sources: List[Dict[str, Any]]
@@ -167,7 +166,6 @@ class SourceConfig:
             "stf_dt": self.stf_dt,
             "stf_nt": self.stf_nt,
             "cmp_type": self.cmp_type,
-            "mechanism_type": self.mechanism_type,
             "is_coord": self.is_coord,
             "is_depth": self.is_depth,
             "sources": self.sources,

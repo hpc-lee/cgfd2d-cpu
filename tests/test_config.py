@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 
 from cgfd2d import config, solver
+from cgfd2d.solver.time import _keep_three_digits
 
 
 def _pml_side():
@@ -40,7 +41,7 @@ def _minimal_raw():
             "input": "code",
         },
         "source": {"file": "source.json"},
-        "stations": {"file": "station.list"},
+        "stations": {"file": "station.json"},
         "receiver_lines": [],
         "snapshots": [],
         "output": {
@@ -119,7 +120,7 @@ class TestConfig(unittest.TestCase):
 
     def test_keep_three_digits(self):
         dt = np.float32(0.003064)
-        self.assertEqual(solver._keep_three_digits(dt), np.float32(0.00306))
+        self.assertEqual(_keep_three_digits(dt), np.float32(0.00306))
 
 
 if __name__ == "__main__":

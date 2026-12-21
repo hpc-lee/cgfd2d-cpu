@@ -27,14 +27,12 @@ struct SourceRecord {
 };
 
 struct ParsedSource {
-  std::string evtnm;
   int in_num_source = 0;
   int stf_given = 0;
   float stf_length = 0.0f;
   float stf_dt = 0.0f;
   int stf_nt = 1;
   int cmp_type = 0;
-  int mechanism_type = 0;
   int is_coord = 1;
   int is_depth = 0;
   std::vector<SourceRecord> sources;
@@ -48,8 +46,6 @@ struct Source {
 
   int it = 0;
   int istage = 0;
-
-  std::string evtnm;
 
   std::vector<int> si, sk;
   std::vector<float> sx_inc, sz_inc;

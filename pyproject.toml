@@ -11,7 +11,7 @@ requires-python = ">=3.8"
 dependencies = ["numpy", "netCDF4"]
 
 [project.optional-dependencies]
-plotting = ["matplotlib", "pillow", "scipy"]
+plotting = ["matplotlib", "pillow"]
 
 [project.scripts]
 cgfd2d = "cgfd2d.__main__:main"

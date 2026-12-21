@@ -55,11 +55,17 @@ def _write_smoke_inputs(td, ablexp=False, discrete=False):
     with open(source_path, "w", encoding="utf-8") as f:
         json.dump(source, f)
 
-    station_path = os.path.join(td, "station.list")
-    with open(station_path, "w") as f:
-        f.write("2\n")
-        f.write("sta1 1 1 250.000 10.000\n")
-        f.write("sta2 1 1 150.000 20.000\n")
+    station_path = os.path.join(td, "station.json")
+    station = {
+        "coordinate_type": "physical",
+        "depth_from_surface": True,
+        "stations": [
+            {"name": "sta1", "x": 250.0, "z": 10.0},
+            {"name": "sta2", "x": 150.0, "z": 20.0},
+        ],
+    }
+    with open(station_path, "w", encoding="utf-8") as f:
+        json.dump(station, f)
 
     if ablexp:
         xb = {"type": "ablexp", "number_of_layers": 5, "ref_vel": 3000.0}

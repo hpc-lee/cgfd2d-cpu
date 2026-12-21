@@ -85,7 +85,7 @@ def _number_list(value: Any, path: str) -> List[float]:
     return [_number(v, f"{path}[{i}]") for i, v in enumerate(value)]
 
 
-def _parse_analytic_source(data: Dict[str, Any], idx: int, mechanism: str,
+def _parse_analytic_source(data: Dict[str, Any], mechanism: str,
                            path: str) -> Dict[str, Any]:
     allowed = ["x", "z", "tstart", "wavelet"]
     if mechanism in ("force", "both"):
@@ -162,7 +162,7 @@ def _parse_analytic_source(data: Dict[str, Any], idx: int, mechanism: str,
 
 
 def _parse_discrete_source(data: Dict[str, Any], mechanism: str,
-                           level: int, nt: int, path: str) -> Dict[str, Any]:
+                           nt: int, path: str) -> Dict[str, Any]:
     allowed = ["x", "z", "tstart", "samples"]
     _check_keys(data, path, allowed)
     x = _number(_required(data, "x", path), f"{path}.x")
@@ -293,9 +293,9 @@ def parse_source_file(path: str) -> SourceConfig:
         path_i = f"source.sources[{idx}]"
         data = _expect_dict(item, path_i)
         if stf_type == "analytic":
-            rec = _parse_analytic_source(data, idx, mechanism, path_i)
+            rec = _parse_analytic_source(data, mechanism, path_i)
         else:
-            rec = _parse_discrete_source(data, mechanism, 0, stf_nt, path_i)
+            rec = _parse_discrete_source(data, mechanism, stf_nt, path_i)
         sources.append(rec)
 
     cmp_type = {"force": 1, "moment": 2, "both": 3}[mechanism]
@@ -307,7 +307,6 @@ def parse_source_file(path: str) -> SourceConfig:
         stf_dt=float(f32(stf_dt)),
         stf_nt=stf_nt,
         cmp_type=cmp_type,
-        mechanism_type=0,
         is_coord=1 if coordinate_type == "physical" else 0,
         is_depth=1 if depth_from_surface else 0,
         sources=sources,

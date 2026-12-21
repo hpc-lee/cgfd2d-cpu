@@ -7,11 +7,8 @@ import os
 import numpy as np
 from netCDF4 import Dataset
 
-from ..io.netcdf import counts_1based, read_2d_var, subsample_bounds
+from ..io.netcdf import read_2d_var, subsample_bounds
 from ..config import load_config
-
-_counts_1based = counts_1based
-_read_2d_var = read_2d_var
 
 
 def _open_check(fname: str, func_name: str) -> Dataset:
@@ -24,8 +21,8 @@ def gather_coord(output_dir: str, subs, subc, subt):
     """Read x, z coordinates, returning arrays of shape (zc, xc)."""
     fname = os.path.join(output_dir, "coord_px0_pz0.nc")
     with _open_check(fname, "gather_coord") as ds:
-        x = _read_2d_var(ds, "x", subs, subc, subt)
-        z = _read_2d_var(ds, "z", subs, subc, subt)
+        x = read_2d_var(ds, "x", subs, subc, subt)
+        z = read_2d_var(ds, "z", subs, subc, subt)
     return x, z
 
 
@@ -33,7 +30,7 @@ def gather_media(output_dir: str, varnm: str, subs, subc, subt):
     """Read a medium variable from media_px0_pz0.nc."""
     fname = os.path.join(output_dir, "media_px0_pz0.nc")
     with _open_check(fname, "gather_media") as ds:
-        v = _read_2d_var(ds, varnm, subs, subc, subt)
+        v = read_2d_var(ds, varnm, subs, subc, subt)
     return v
 
 
@@ -41,13 +38,17 @@ def gather_metric(output_dir: str, varnm: str, subs, subc, subt):
     """Read a metric variable from metric_px0_pz0.nc."""
     fname = os.path.join(output_dir, "metric_px0_pz0.nc")
     with _open_check(fname, "gather_metric") as ds:
-        v = _read_2d_var(ds, varnm, subs, subc, subt)
+        v = read_2d_var(ds, varnm, subs, subc, subt)
     return v
 
 
 def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
                 subs, subc, subt, snap_id: int = 1):
-    """Read one snapshot layer (nlayer is 1-based), returning (v, t)."""
+    """Read one snapshot layer, returning (v, t).
+
+    Stored layers are 1-based (layer 1 is the first saved state at t0 + dt).
+    Layer 0 returns an all-zero initial field at the start time t0.
+    """
     cfg = load_config(parfnm)
     snap = cfg.snapshots[snap_id - 1]
     snap_name = snap.name or "volume_vel"
@@ -57,19 +58,28 @@ def gather_snap(parfnm: str, output_dir: str, nlayer: int, varnm: str,
     if not os.path.exists(fname):
         raise FileNotFoundError(f"gather_snap: file {fname} does not exist")
 
+    x0, z0, x1, z1 = subsample_bounds(
+        int(snap_subc[0]), int(snap_subc[1]), subs, subc, subt
+    )
+    slice_x = slice(x0, x1, int(subt[0]))
+    slice_z = slice(z0, z1, int(subt[1]))
+
     with Dataset(fname, "r") as ds:
+        if nlayer < 0:
+            raise ValueError(f"snapshot layer must be >= 0, got {nlayer}")
+        if nlayer == 0:
+            v = ds[varnm][0:1, slice_z, slice_x]
+            shape = v.shape[1:]
+            return np.zeros(shape, dtype=np.float32), float(cfg.time.start)
+
         tdim = ds.dimensions["time"]
         ntime = len(tdim)
-        if ntime == 0 or (nlayer - 1) >= ntime or nlayer < 1:
+        if ntime == 0 or (nlayer - 1) >= ntime:
             raise ValueError(
                 f"{nlayer}th layer is beyond current time dim ({ntime}) in "
                 f"{fname}"
             )
-
-        x0, z0, x1, z1 = subsample_bounds(
-            int(snap_subc[0]), int(snap_subc[1]), subs, subc, subt
-        )
-        v = ds[varnm][nlayer - 1, z0:z1:int(subt[1]), x0:x1:int(subt[0])]
+        v = ds[varnm][nlayer - 1, slice_z, slice_x]
         v = np.asarray(v)
         t = float(ds["time"][nlayer - 1])
     return v, t

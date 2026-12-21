@@ -15,10 +15,7 @@ import numpy as np
 from cgfd2d import config, solver
 from cgfd2d.__main__ import main as cli_main
 from cgfd2d.solver.progress import log_detail, log_diagnostic, log_info
-from cgfd2d.solver.outputs import (
-    SNAPSHOT_MEMORY_WARNING_BYTES,
-    estimate_snapshot_bytes,
-)
+from cgfd2d.solver.outputs import estimate_snapshot_bytes
 
 
 def _write_source(path, event="evt_test", x=150.0, z=-100.0,
@@ -50,9 +47,13 @@ def _write_source(path, event="evt_test", x=150.0, z=-100.0,
 
 
 def _write_station(path, x, z, depth=False):
-    is_depth = 1 if depth else 0
+    data = {
+        "coordinate_type": "physical",
+        "depth_from_surface": bool(depth),
+        "stations": [{"name": "recv", "x": x, "z": z}],
+    }
     with open(path, "w", encoding="utf-8") as f:
-        f.write(f"1\nrecv 1 {is_depth} {x} {z}\n")
+        json.dump(data, f)
 
 
 def _base_raw(td, source_path, station_path, output_dir,
@@ -101,8 +102,8 @@ def _base_raw(td, source_path, station_path, output_dir,
 
 class TestConfigValidation(unittest.TestCase):
     def _valid_raw(self, td):
-        source_path = os.path.join(td, "s.json")
-        station_path = os.path.join(td, "s.list")
+        source_path = os.path.join(td, "source.json")
+        station_path = os.path.join(td, "station.json")
         _write_source(source_path)
         _write_station(station_path, 180.0, -50.0)
         return _base_raw(td, source_path, station_path,
@@ -172,8 +173,8 @@ class TestConfigValidation(unittest.TestCase):
 class TestSnapshotMemoryEstimate(unittest.TestCase):
     def test_estimate_detects_large_snapshot(self):
         with tempfile.TemporaryDirectory() as td:
-            source_path = os.path.join(td, "s.json")
-            station_path = os.path.join(td, "s.list")
+            source_path = os.path.join(td, "source.json")
+            station_path = os.path.join(td, "station.json")
             _write_source(source_path)
             _write_station(station_path, 180.0, -50.0)
             raw = _base_raw(td, source_path, station_path,
@@ -188,7 +189,34 @@ class TestSnapshotMemoryEstimate(unittest.TestCase):
             }]
             cfg = config.parse_config(raw)
             estimate = estimate_snapshot_bytes(cfg, 1001)
-            self.assertGreater(estimate, SNAPSHOT_MEMORY_WARNING_BYTES)
+            expected = 1001 * 801 * 401 * (2 + 3) * 4
+            self.assertEqual(estimate, expected)
+
+
+class TestReceiverLineBounds(unittest.TestCase):
+    def test_out_of_grid_line_points_warn_before_solver(self):
+        with tempfile.TemporaryDirectory() as td:
+            source_path = os.path.join(td, "source.json")
+            station_path = os.path.join(td, "station.json")
+            _write_source(source_path)
+            _write_station(station_path, 180.0, -50.0)
+            raw = _base_raw(td, source_path, station_path,
+                            os.path.join(td, "out"))
+            raw["receiver_lines"] = [{
+                "name": "edge_line", "start": [30, 0],
+                "increment": [1, 0], "count": 3,
+            }]
+            cfg = config.parse_config(raw)
+            buf = io.StringIO()
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                with contextlib.redirect_stdout(buf):
+                    solver.run_simulation(cfg)
+            messages = [str(item.message) for item in caught]
+            self.assertTrue(
+                any("receiver line 'edge_line': 2 of 3" in m for m in messages)
+            )
+            self.assertIn("start solver ...", buf.getvalue())
 
 
 class TestProgressVerbosity(unittest.TestCase):
@@ -215,8 +243,8 @@ class TestProgressVerbosity(unittest.TestCase):
 
 class TestCLI(unittest.TestCase):
     def _make_config(self, td):
-        source_path = os.path.join(td, "s.json")
-        station_path = os.path.join(td, "s.list")
+        source_path = os.path.join(td, "source.json")
+        station_path = os.path.join(td, "station.json")
         _write_source(source_path)
         _write_station(station_path, 180.0, -50.0)
         out_dir = os.path.join(td, "out")
@@ -272,14 +300,18 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
                 "moment": {"xx": 1e8, "zz": 1e8, "xz": 0.0},
             }],
         }
-        sta_text = "1\nrecv 1 1 140.0 60.0\n"
+        sta_cfg = {
+            "coordinate_type": "physical",
+            "depth_from_surface": True,
+            "stations": [{"name": "recv", "x": 140.0, "z": 60.0}],
+        }
         with tempfile.TemporaryDirectory() as td:
             src = os.path.join(td, "src.json")
-            sta = os.path.join(td, "sta.list")
+            sta = os.path.join(td, "sta.json")
             with open(src, "w", encoding="utf-8") as f:
                 json.dump(src_cfg, f)
             with open(sta, "w", encoding="utf-8") as f:
-                f.write(sta_text)
+                json.dump(sta_cfg, f)
             cases = [
                 ("coarse", 21, 16, 10.0, 10.0, 4, 0.002, 20),
                 ("medium", 41, 31, 5.0, 5.0, 8, 0.001, 40),

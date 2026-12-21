@@ -48,13 +48,17 @@ def _make_post_case(td):
     }
     with open(source_path, "w", encoding="utf-8") as f:
         json.dump(source, f)
-    station_path = os.path.join(td, "station.list")
-    with open(station_path, "w") as f:
-        f.write(
-            "2\n"
-            "sta1 1 1 250.000 10.000\n"
-            "sta2 1 1 150.000 20.000\n"
-        )
+    station_path = os.path.join(td, "station.json")
+    station = {
+        "coordinate_type": "physical",
+        "depth_from_surface": True,
+        "stations": [
+            {"name": "sta1", "x": 250.0, "z": 10.0},
+            {"name": "sta2", "x": 150.0, "z": 20.0},
+        ],
+    }
+    with open(station_path, "w", encoding="utf-8") as f:
+        json.dump(station, f)
     raw = {
         "grid": {
             "shape": [51, 31],
@@ -98,7 +102,7 @@ def _make_post_case(td):
     cfg_path = os.path.join(td, "config.json")
     with open(cfg_path, "w") as f:
         json.dump(raw, f)
-    solver.run_simulation_from_file(cfg_path)
+    solver.run_simulation(config.load_config(cfg_path))
     return cfg_path
 
 
@@ -131,6 +135,14 @@ class TestPostProcessing(unittest.TestCase):
         self.assertEqual(v.shape, (31, 51))
         self.assertTrue(np.all(np.isfinite(v)))
         self.assertAlmostEqual(t, 0.011, places=5)
+
+        v0, t0 = gather_snap(
+            self.cfg_path, self.td, 0, "Vx", subs, subc, subt, snap_id=1
+        )
+        self.assertEqual(v0.shape, (31, 51))
+        self.assertEqual(v0.dtype, np.float32)
+        self.assertTrue(np.all(v0 == 0.0))
+        self.assertEqual(t0, 0.0)
 
     def test_strain_conversion_is_float32(self):
         data = np.arange(15, dtype=np.float32).reshape(5, 3)
@@ -190,6 +202,17 @@ class TestPostProcessing(unittest.TestCase):
         )
         plt.close(fig)
 
+        fig0, _, frames0 = draw_snap(
+            self.cfg_path, self.td, id=1, varnm="Vx", ns=0, ne=1, nt=1,
+            subs=(1, 1), subc=(-1, -1), subt=(1, 1), flag_km=0,
+            flag_print=1, savegif=0, save_dir=self.td,
+        )
+        self.assertEqual(len(frames0), 0)
+        self.assertTrue(
+            os.path.exists(os.path.join(self.td, "Vx_ndim_00000.png"))
+        )
+        plt.close(fig0)
+
     def test_draw_seismo_recv_and_line(self):
         figs, data, t = draw_seismo_recv(
             self.cfg_path, self.td, varnm="Vx", startid=1, endid=2,
@@ -200,15 +223,11 @@ class TestPostProcessing(unittest.TestCase):
         self.assertEqual(t.shape[1], 2)
         self.assertTrue(os.path.exists(
             os.path.join(self.td, "Vx_rec_no1.png")))
-        self.assertTrue(os.path.exists(
-            os.path.join(self.td, "seismodata1.mat")))
-        self.assertTrue(os.path.exists(
-            os.path.join(self.td, "seismot1.mat")))
         for fig in figs:
             plt.close(fig)
 
         fig, ax, ldata, lt = draw_seismo_line(
-            self.cfg_path, self.td, lineid=1, recid=1, varnm="Vx",
+            self.cfg_path, self.td, lineid=1, varnm="Vx",
             flag_print=1, out_dir=self.td,
         )
         self.assertEqual(ldata.shape[0], 4)

@@ -87,8 +87,13 @@ def _write_source(path: str, kind: str) -> None:
 
 
 def _write_station(path: str) -> None:
+    data = {
+        "coordinate_type": "physical",
+        "depth_from_surface": False,
+        "stations": [{"name": "sta1", "x": 160.0, "z": -110.0}],
+    }
     with open(path, "w", encoding="utf-8") as f:
-        f.write("1\nsta1 1 0 160.0 -110.0\n")
+        json.dump(data, f)
 
 
 def _write_media_nc(directory: str, components: dict, ni: int, nk: int) -> None:
@@ -141,7 +146,7 @@ def _base_raw(td: str, medium_type: str, boundary_mode: str,
               import_dir: str = None):
     ni, nk = 31, 23
     src = os.path.join(td, "source.json")
-    sta = os.path.join(td, "station.list")
+    sta = os.path.join(td, "station.json")
     if not os.path.exists(src):
         _write_source(src, source_kind)
     if not os.path.exists(sta):
