@@ -2,11 +2,13 @@
 
 #include <cstring>
 #include <stdexcept>
+#include <type_traits>
 
 namespace cgfd2d {
 namespace bindings {
 
-TensorView::TensorView(const py::handle& obj, const char* name) {
+template <typename T>
+TypedTensorView<T>::TypedTensorView(const py::handle& obj, const char* name) {
   if (!is_tensor_like(obj)) {
     throw std::runtime_error(std::string(name) +
                              ": expected a torch.Tensor");
@@ -18,9 +20,13 @@ TensorView::TensorView(const py::handle& obj, const char* name) {
     throw std::runtime_error(std::string(name) +
                              ": failed to obtain array view of tensor");
   }
-  if (!arr.dtype().is(py::dtype::of<float>())) {
+  if (!arr.dtype().is(py::dtype::of<T>())) {
+    const char* expected = "torch.int32";
+    if constexpr (std::is_same<T, float>::value) {
+      expected = "torch.float32";
+    }
     throw std::runtime_error(std::string(name) +
-                             ": tensor must have dtype torch.float32");
+                             ": tensor must have dtype " + expected);
   }
   if (!(arr.flags() & py::array::c_style)) {
     throw std::runtime_error(std::string(name) +
@@ -28,39 +34,18 @@ TensorView::TensorView(const py::handle& obj, const char* name) {
   }
   array_ = arr;
   shape_.assign(arr.shape(), arr.shape() + arr.ndim());
-  data_ = static_cast<const float*>(arr.data());
+  data_ = static_cast<const T*>(arr.data());
 }
 
-int64_t TensorView::size() const {
+template <typename T>
+int64_t TypedTensorView<T>::size() const {
   int64_t n = 1;
   for (int64_t d : shape_) n *= d;
   return n;
 }
 
-IntTensorView::IntTensorView(const py::handle& obj, const char* name) {
-  if (!is_tensor_like(obj)) {
-    throw std::runtime_error(std::string(name) +
-                             ": expected a torch.Tensor");
-  }
-  py::array arr = py::array::ensure(obj);
-  if (!arr || !arr.dtype().is(py::dtype::of<int32_t>())) {
-    throw std::runtime_error(std::string(name) +
-                             ": tensor must have dtype torch.int32");
-  }
-  if (!(arr.flags() & py::array::c_style)) {
-    throw std::runtime_error(std::string(name) +
-                             ": tensor must be contiguous");
-  }
-  array_ = arr;
-  shape_.assign(arr.shape(), arr.shape() + arr.ndim());
-  data_ = static_cast<const int*>(arr.data());
-}
-
-int64_t IntTensorView::size() const {
-  int64_t n = 1;
-  for (int64_t d : shape_) n *= d;
-  return n;
-}
+template class TypedTensorView<float>;
+template class TypedTensorView<int>;
 
 bool is_tensor_like(const py::handle& obj) {
   return py::hasattr(obj, "__dlpack__") || py::hasattr(obj, "__array__") ||

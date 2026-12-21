@@ -12,42 +12,28 @@ namespace py = pybind11;
 namespace cgfd2d {
 namespace bindings {
 
-// Borrowed view of a float32, CPU, contiguous PyTorch tensor obtained through
+// Borrowed view of a CPU contiguous PyTorch tensor obtained through
 // pybind11's array/buffer interface.  The underlying Python array view keeps
 // the torch storage alive for the duration of the C++ call; no copy is made.
-class TensorView {
+template <typename T>
+class TypedTensorView {
  public:
-  TensorView() = default;
-  TensorView(const py::handle& obj, const char* name);
+  TypedTensorView() = default;
+  TypedTensorView(const py::handle& obj, const char* name);
 
-  const float* data() const { return data_; }
+  const T* data() const { return data_; }
   int ndim() const { return static_cast<int>(shape_.size()); }
   int64_t shape(int dim) const { return shape_.at(static_cast<size_t>(dim)); }
   int64_t size() const;
 
  private:
   py::array array_;
-  const float* data_ = nullptr;
+  const T* data_ = nullptr;
   std::vector<int64_t> shape_;
 };
 
-// Borrowed view of a contiguous int32 CPU tensor (used by compact index
-// tables such as finite-difference offsets).
-class IntTensorView {
- public:
-  IntTensorView() = default;
-  IntTensorView(const py::handle& obj, const char* name);
-
-  const int* data() const { return data_; }
-  int ndim() const { return static_cast<int>(shape_.size()); }
-  int64_t shape(int dim) const { return shape_.at(static_cast<size_t>(dim)); }
-  int64_t size() const;
-
- private:
-  py::array array_;
-  const int* data_ = nullptr;
-  std::vector<int64_t> shape_;
-};
+using TensorView = TypedTensorView<float>;
+using IntTensorView = TypedTensorView<int>;
 
 bool is_tensor_like(const py::handle& obj);
 void check_2d_tensor(const TensorView& tensor, int64_t rows, int64_t cols,

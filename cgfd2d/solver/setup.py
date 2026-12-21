@@ -132,8 +132,20 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
     med_cfg = cfg.medium
     visco_cfg = med_cfg.viscoelastic
     medium_kind = int(med_cfg.kind)
-    visco_kind = int(visco_cfg.kind) if visco_cfg is not None else 0
-    nmaxwell = int(visco_cfg.number_of_maxwell) if visco_cfg is not None else 0
+    if visco_cfg is not None:
+        visco_kind = int(visco_cfg.kind)
+        nmaxwell = int(visco_cfg.number_of_maxwell)
+        qs_freq = float(visco_cfg.Qs_freq)
+        refer_freq = float(visco_cfg.reference_frequency)
+        min_freq = float(visco_cfg.min_frequency)
+        max_freq = float(visco_cfg.max_frequency)
+    else:
+        visco_kind = 0
+        nmaxwell = 0
+        qs_freq = 0.0
+        refer_freq = 0.0
+        min_freq = 0.0
+        max_freq = 0.0
     way = med_cfg.input
     log_detail(
         f"medium: type={med_cfg.type}, kind={medium_kind}, input={way}",
@@ -142,25 +154,17 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
     if visco_cfg is not None:
         log_detail(
             f"viscoelastic: type={visco_cfg.type}, "
-            f"Qs_freq={float(visco_cfg.Qs_freq):g}, "
-            f"nmaxwell={int(visco_cfg.number_of_maxwell)}",
+            f"Qs_freq={qs_freq:g}, nmaxwell={nmaxwell}",
             verbose,
         )
     params = {
         "kind": medium_kind,
         "visco_kind": visco_kind,
         "nmaxwell": nmaxwell,
-        "Qs_freq": float(visco_cfg.Qs_freq) if visco_cfg is not None else 0.0,
-        "refer_freq": (
-            float(visco_cfg.reference_frequency)
-            if visco_cfg is not None else 0.0
-        ),
-        "min_freq": (
-            float(visco_cfg.min_frequency) if visco_cfg is not None else 0.0
-        ),
-        "max_freq": (
-            float(visco_cfg.max_frequency) if visco_cfg is not None else 0.0
-        ),
+        "Qs_freq": qs_freq,
+        "refer_freq": refer_freq,
+        "min_freq": min_freq,
+        "max_freq": max_freq,
         "input": way,
     }
     if way == "code":
