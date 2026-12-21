@@ -15,6 +15,7 @@ plotting = ["matplotlib", "pillow"]
 
 [project.scripts]
 cgfd2d = "cgfd2d.__main__:main"
+cgfd2d-prepare-medium = "cgfd2d.prepare_medium:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "cgfd2d._version.__version__"}
