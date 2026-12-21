@@ -59,6 +59,9 @@ def draw_snap(parfnm: str, output_dir: str, id: int = 1, varnm: str = "Vz",
     fig.patch.set_facecolor("white")
     cbar = None
 
+    # Saved snapshots contain no t=0 wavefield: the NetCDF file starts at
+    # the first post-step frame (t0 + dt). Frame 0 is synthesized as zeros
+    # at t0; frames 1..N read the stored NetCDF frames and their times.
     for nlayer in range(ns, ne + 1, nt):
         v, t = gather_snap(
             parfnm, output_dir, nlayer, varnm, subs, subc, subt, snap_id=id
