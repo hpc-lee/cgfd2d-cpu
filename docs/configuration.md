@@ -177,7 +177,10 @@ to a grid table outside the simulation.
      interface are excluded, and the remaining values are combined with a
      harmonic (`har`) or arithmetic (`ari`) average. Density is always
      arithmetic averaged; elastic bulk/shear or stiffness parameters follow
-     the chosen rule.
+     the chosen rule. For anisotropic media, harmonic averaging of `c13` is
+     numerically unstable when `c13` is near zero or changes sign across an
+     interface (the reciprocal can diverge); such media should use `ari` or
+     `loc` instead of `har`.
 4. **`import` — NetCDF on the computation grid.** The file `media_px0_pz0.nc`
    already has one value per computation-grid point `(nk, ni)`. It is copied
    directly into the C++ medium arrays without interpolation or equivalent
