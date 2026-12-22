@@ -21,9 +21,10 @@ For every point the tool:
 3. writes the converted depth points as ``point_index x z`` lines to the
    ``--converted-out`` file (default ``converted_points.dat``) and also
    prints them to stdout;
-4. writes out-of-grid diagnostics to the ``--log-out`` log file (default
-   ``prepare_physical_coordinates.log``) and prints the same messages to
-   stderr (no separate bad-points data file is written).
+4. writes a complete log to ``--log-out`` (default
+   ``prepare_physical_coordinates.log``) containing both the converted depth
+   points and the out-of-grid diagnostics, and prints out-of-grid messages
+   to stderr (no separate bad-points data file is written).
 
 The point file argument defaults to stdin when omitted or set to ``-``.
 Input comments start with ``#`` and blank lines are ignored.  This tool only
@@ -230,21 +231,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if converted:
             sys.stdout.write("\n".join(converted) + "\n")
         log_lines = []
+        for line in converted:
+            log_lines.append(f"converted depth point: {line}")
+        outside_log_lines = []
         for point_index, line_no, x, z in outside:
-            log_lines.append(
+            msg = (
                 f"outside grid point {point_index} (line {line_no}): "
                 f"({_fmt_f32(x)}, {_fmt_f32(z)})"
             )
+            log_lines.append(msg)
+            outside_log_lines.append(msg)
+        log_lines.append(f"converted depth points: {len(converted)}")
         if outside:
-            log_lines.append(
-                f"outside grid points: {len(outside)}"
-            )
+            log_lines.append(f"outside grid points: {len(outside)}")
         with open(args.log_out, "w", encoding="utf-8") as log_fp:
             for line in log_lines:
                 log_fp.write(line + "\n")
-        # Also print the same log messages to the terminal.
-        for line in log_lines:
+        # Terminal: converted points go to stdout, outside diagnostics to
+        # stderr.
+        for line in outside_log_lines:
             print(line, file=sys.stderr)
+        if outside:
+            print(f"outside grid points: {len(outside)}", file=sys.stderr)
     except Exception as exc:
         print(
             f"cgfd2d-prepare-physical-coordinates: error: {exc}",

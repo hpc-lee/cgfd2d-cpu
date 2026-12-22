@@ -157,12 +157,12 @@ same FP32 surface-row algorithm as the solver, keeps physical points as-is,
 and checks every resulting physical point against the grid domain.  It
 writes the converted depth points to `converted_points.dat` (or
 `--converted-out`) as `point_index x z` lines and also prints them to
-stdout.  Out-of-grid diagnostics are written to the log file
-`prepare_physical_coordinates.log` (or `--log-out`) and printed to stderr;
-each message contains the 1-based point ordinal, source line number, and
-resolved physical `(x, z)` coordinates.  `point_index` counts actual input
-points only, ignoring comments and blank lines.  No separate bad-points
-data file is saved.  Input
+stdout.  The log file `prepare_physical_coordinates.log` (or `--log-out`)
+contains both the converted depth-point records and all out-of-grid
+diagnostics (point ordinal, source line number, and resolved physical
+`(x, z)` coordinates); out-of-grid messages are also printed to stderr.
+`point_index` counts actual input points only, ignoring comments and blank
+lines.  No separate bad-points data file is saved.  Input
 comments start with `#`, blank lines are ignored, and omitting the points
 argument or using `-` reads stdin.  `--grid` accepts either a full
 simulation configuration JSON (using its `grid` section) or a grid-only JSON

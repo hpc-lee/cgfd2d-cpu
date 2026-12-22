@@ -476,12 +476,13 @@ grid top surface row (`depth_to_axis_values`); physical points stay
 unchanged.  Every resulting physical point is checked against the grid
 domain.  Depth-converted physical points go to `--converted-out` (default
 `converted_points.dat`) as `point_index x z` lines and are also printed to
-stdout.  Out-of-grid diagnostics go to `--log-out` (default
-`prepare_physical_coordinates.log`) and are also printed to stderr; each
-message includes the 1-based point ordinal, source line number, and resolved
-physical `(x, z)` coordinates.  `point_index` counts actual input points
-only, ignoring comments and blank lines; no separate bad-points data file is
-written.  The tool handles physical
+stdout.  The log file `--log-out` (default
+`prepare_physical_coordinates.log`) includes both the converted depth-point
+records and the out-of-grid diagnostics; out-of-grid messages are also
+printed to stderr with the 1-based point ordinal, source line number, and
+resolved physical `(x, z)` coordinates.  `point_index` counts actual input
+points only, ignoring comments and blank lines; no separate bad-points data
+file is written.  The tool handles physical
 points only, not grid-index points or source/station JSON files.
 ### Layer media `.md2lay` (converter input only)
 

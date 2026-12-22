@@ -76,7 +76,11 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 self.assertEqual(f32(float(x_tok)), f32(x_in))
                 self.assertEqual(f32(float(z_tok)), f32(z_expected))
             with open(log_path, encoding="utf-8") as f:
-                self.assertEqual(f.read(), "")
+                empty_log = f.read()
+            self.assertIn("converted depth point: 1 3000 -10", empty_log)
+            self.assertIn("converted depth point: 3 4500 -20", empty_log)
+            self.assertIn("converted depth points: 2", empty_log)
+            self.assertNotIn("outside grid point", empty_log)
             with open(converted_path, encoding="utf-8") as f:
                 saved_converted = [
                     line.split() for line in f if line.strip()
@@ -112,6 +116,8 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             # Out-of-grid diagnostics go to the log file and stderr.
             with open(log_path, encoding="utf-8") as f:
                 log_text = f.read()
+            self.assertIn("converted depth point: 1 4000 -5000", log_text)
+            self.assertIn("converted depth points: 1", log_text)
             self.assertIn("outside grid point 1 (line 1): (4000, -5000)",
                           log_text)
             self.assertIn("outside grid point 2 (line 2): (-100, -10)",
