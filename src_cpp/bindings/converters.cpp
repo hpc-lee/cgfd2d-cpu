@@ -31,6 +31,9 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
                              : "loc";
     GridModel gm = media_detail::read_grid_file(
         d["grid_file"].cast<std::string>(), gd.xmin, gd.xmax);
+    // Emitted from the binding layer because this is where Python's warnings
+    // machinery (RuntimeWarning) is available alongside the parsed layer
+    // count from the C++ grid-file reader.
     if ((method == "har" || method == "ari") && gm.NL < 2) {
       std::string msg =
           "medium.equivalent_method '" + method +
