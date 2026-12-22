@@ -134,7 +134,58 @@ PYBIND11_MODULE(_core, m) {
              d["k"] = est.k;
              return d;
            },
-           py::arg("inputs"), py::arg("cfl") = 1.3f);
+           py::arg("inputs"), py::arg("cfl") = 1.3f)
+      .def_property_readonly(
+          "nmaxwell", [](const Medium& md) { return md.nmaxwell; })
+      .def("raw_component",
+           [](const Medium& md, const std::string& name) {
+             std::vector<float> v = md.raw_component(name);
+             return vec_to_tensor(v, {md.nz, md.nx});
+           },
+           py::arg("name"))
+      .def("set_gmb_coeffs",
+           [](Medium& md, const py::dict& data) {
+             std::vector<float> lam =
+                 array_to_vec(data["lambda"], "gmb.lambda");
+             std::vector<float> mu =
+                 array_to_vec(data["mu"], "gmb.mu");
+             const size_t ncell =
+                 static_cast<size_t>(md.nz) * static_cast<size_t>(md.nx);
+             if (lam.size() != ncell || mu.size() != ncell) {
+               throw std::runtime_error("gmb lambda/mu size mismatch");
+             }
+             py::list ylam = data["Ylam"].cast<py::list>();
+             py::list ymu = data["Ymu"].cast<py::list>();
+             if (static_cast<int>(ylam.size()) != md.nmaxwell ||
+                 static_cast<int>(ymu.size()) != md.nmaxwell) {
+               throw std::runtime_error("gmb Ylam/Ymu count mismatch");
+             }
+             std::vector<std::vector<float>> new_ylam(
+                 static_cast<size_t>(md.nmaxwell));
+             std::vector<std::vector<float>> new_ymu(
+                 static_cast<size_t>(md.nmaxwell));
+             for (int n = 0; n < md.nmaxwell; n++) {
+               new_ylam[static_cast<size_t>(n)] = array_to_vec(
+                   ylam[static_cast<size_t>(n)], "gmb.Ylam");
+               new_ymu[static_cast<size_t>(n)] = array_to_vec(
+                   ymu[static_cast<size_t>(n)], "gmb.Ymu");
+               if (new_ylam[static_cast<size_t>(n)].size() != ncell ||
+                   new_ymu[static_cast<size_t>(n)].size() != ncell) {
+                 throw std::runtime_error("gmb Ylam/Ymu size mismatch");
+               }
+             }
+             std::vector<float> wl =
+                 array_to_vec(data["wl"], "gmb.wl");
+             if (static_cast<int>(wl.size()) != md.nmaxwell) {
+               throw std::runtime_error("gmb wl size mismatch");
+             }
+             md.lambda.swap(lam);
+             md.mu.swap(mu);
+             md.Ylam.swap(new_ylam);
+             md.Ymu.swap(new_ymu);
+             md.wl.swap(wl);
+           },
+           py::arg("data"));
 
   m.def("build_medium",
         [](const py::object& inputs, const py::dict& params) {

@@ -29,9 +29,6 @@ struct Medium {
   std::vector<std::vector<float>> Ylam, Ymu; // visco GMB
   std::vector<float> wl;      // visco GMB relaxation frequencies
   float visco_Qs_freq = 0.0f;
-  float visco_GMB_freq = 0.0f;
-  float visco_GMB_fmin = 0.0f;
-  float visco_GMB_fmax = 0.0f;
 
   explicit Medium(const Grid& g, MediumKind kind_ = MediumKind::ElasticIso,
                   ViscoKind visco_kind_ = ViscoKind::None,
@@ -67,10 +64,10 @@ struct Medium {
   std::vector<std::string> component_names() const;
   bool has_component(const std::string& name) const;
   std::vector<float> export_component(const std::string& name) const;
+  std::vector<float> raw_component(const std::string& name) const;
 
   // Fill slowness[] with 1/density[] without modifying the physical density.
   void prepare_for_time_stepping();
-  void cal_gmb_coeffs(float fr, float fmin, float fmax);
   DtEstimate estimate_dtmax(const Grid& g, float CFL) const;
 
  private:

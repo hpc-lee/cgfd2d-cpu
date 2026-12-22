@@ -57,7 +57,6 @@ ext_modules = [
         sources=[
             "src_cpp/core/grid.cpp",
             "src_cpp/medium/medium.cpp",
-            "src_cpp/medium/medium_gmb.cpp",
             "src_cpp/medium/media_geometry.cpp",
             "src_cpp/medium/media_convert.cpp",
             "src_cpp/medium/media_eval.cpp",

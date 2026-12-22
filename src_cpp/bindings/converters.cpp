@@ -99,12 +99,6 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
   } else {
     throw std::runtime_error("Unsupported medium input: " + input);
   }
-  if (kind == MediumKind::ViscoelasticIso &&
-      visco_kind == ViscoKind::GMB) {
-    md.cal_gmb_coeffs(d["refer_freq"].cast<float>(),
-                      d["min_freq"].cast<float>(),
-                      d["max_freq"].cast<float>());
-  }
   md.prepare_for_time_stepping();
   return md;
 }

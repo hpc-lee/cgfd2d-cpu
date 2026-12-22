@@ -173,6 +173,14 @@ std::vector<float> Medium::export_component(const std::string& name) const {
 }
 
 
+std::vector<float> Medium::raw_component(const std::string& name) const {
+  const std::vector<float>* v = component_storage(name);
+  if (v == nullptr) {
+    throw std::runtime_error("unknown medium component: " + name);
+  }
+  return *v;
+}
+
 void Medium::set_component_physical(const Grid& g, const std::string& name,
                                     const float* phys) {
   if (!has_component(name)) {
@@ -337,8 +345,7 @@ void Medium::set_code() {
       set_code_el_aniso();
       break;
     case MediumKind::ViscoelasticIso:
-      set_code_vis_iso(visco_Qs_freq, visco_GMB_freq, visco_GMB_fmin,
-                       visco_GMB_fmax);
+      set_code_vis_iso(visco_Qs_freq, 0.0f, 0.0f, 0.0f);
       break;
   }
 }
