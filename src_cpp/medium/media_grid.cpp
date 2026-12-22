@@ -284,18 +284,13 @@ void Medium::build_grid_medium(const Grid& g, const GridModel& gm,
     throw std::runtime_error("Unknown equivalent_method: " + method);
   }
   media_detail::run_grid_equiv_for(*this, g, gm, mt, equiv_kind);
-  if (kind == MediumKind::ElasticAniso &&
-      (method == "loc" || method == "har" || method == "ari")) {
+  if (kind == MediumKind::ElasticAniso) {
     if (mt == ELASTIC_ISOTROPIC) {
-      for (int k = 0; k < g.nz; k++) {
-        for (int i = 0; i < g.nx; i++) {
-          size_t indx = static_cast<size_t>(i) +
-                        static_cast<size_t>(k) * g.siz_iz;
-          c11[indx] = c13[indx] + 2.0 * c55[indx];
-          c33[indx] = c11[indx];
-          c15[indx] = 0.0f;
-          c35[indx] = 0.0f;
-        }
+      for (size_t indx = 0; indx < g.siz_icmp; indx++) {
+        c11[indx] = c13[indx] + 2.0 * c55[indx];
+        c33[indx] = c11[indx];
+        c15[indx] = 0.0f;
+        c35[indx] = 0.0f;
       }
     } else if (media_detail::is_vti_format(mt)) {
       for (size_t indx = 0; indx < g.siz_icmp; indx++) {
