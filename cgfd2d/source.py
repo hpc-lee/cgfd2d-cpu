@@ -193,6 +193,12 @@ def lag_interp_piecewise_1d(t_arr, z_arr, order: int, t_start: float,
 def build_source_data(grid: Grid, src_cfg, t0: float, dt: float,
                       rk_rhs_time: torch.Tensor,
                       npoint_half_ext: int = 3) -> SourceData:
+    if int(src_cfg.is_coord) == 0 and int(src_cfg.is_depth) == 1:
+        raise ValueError(
+            "coordinate_type 'index' with depth_from_surface=true is no "
+            "longer supported; use absolute grid indices "
+            "(depth_from_surface=false) instead"
+        )
     ni1, ni2 = grid.ni1, grid.ni2
     nk1, nk2 = grid.nk1, grid.nk2
     siz_iz = grid.siz_iz
@@ -418,16 +424,16 @@ def build_source_data(grid: Grid, src_cfg, t0: float, dt: float,
     )
 
 
-def localize_sources(src_cfg, grid=None, global_shape=None):
-    """Locate all sources in global grid indices.
-
-    ``grid`` is required for physical-coordinate input and may be a full
-    grid.  For index input only ``global_shape`` is needed.
-    """
-    if global_shape is None:
-        if grid is None:
-            raise ValueError("global_shape is required without a grid")
-        global_shape = (grid.global_ni, grid.global_nk)
+def localize_sources_index(src_cfg, global_shape):
+    """Locate absolute-index sources arithmetically (no grid needed)."""
+    if int(src_cfg.is_coord) != 0:
+        raise ValueError("localize_sources_index requires index sources")
+    if int(src_cfg.is_depth) == 1:
+        raise ValueError(
+            "coordinate_type 'index' with depth_from_surface=true is no "
+            "longer supported; use absolute grid indices "
+            "(depth_from_surface=false) instead"
+        )
     gn_i, gn_k = int(global_shape[0]), int(global_shape[1])
     ni1 = nk1 = 3
     ni2 = ni1 + gn_i - 1
@@ -438,31 +444,19 @@ def localize_sources(src_cfg, grid=None, global_shape=None):
     sz_inc_all = []
     inside_all = []
     for rec in src_cfg.sources:
-        sx = _t32(rec["x"])
-        sz = _t32(rec["z"])
-        if src_cfg.is_coord == 1:
-            if grid is None:
-                raise ValueError("physical source localization requires grid")
-            if src_cfg.is_depth == 1:
-                sz = _t32(depth_to_axis(grid, float(sx), float(sz)))
-            _, si, sk, sx_inc, sz_inc = coord_to_local_index(
-                grid, float(sx), float(sz)
-            )
-        else:
-            sx = sx + _t32(3)
-            sz = sz + _t32(3)
-            if src_cfg.is_depth == 1:
-                sz = _t32(nk2) - sz + _t32(3)
-            si = int(float(sx + _t32(0.5)))
-            sk = int(float(sz + _t32(0.5)))
-            sx_inc = float(sx - _t32(si))
-            sz_inc = float(sz - _t32(sk))
-        si_all.append(int(si))
-        sk_all.append(int(sk))
-        sx_inc_all.append(float(sx_inc))
-        sz_inc_all.append(float(sz_inc))
-        inside_all.append(1 if (ni1 <= si <= ni2 and nk1 <= sk <= nk2)
-                          else 0)
+        sx = _t32(rec["x"]) + _t32(3)
+        sz = _t32(rec["z"]) + _t32(3)
+        si = int(float(sx + _t32(0.5)))
+        sk = int(float(sz + _t32(0.5)))
+        sx_inc = float(sx - _t32(si))
+        sz_inc = float(sz - _t32(sk))
+        si_all.append(si)
+        sk_all.append(sk)
+        sx_inc_all.append(sx_inc)
+        sz_inc_all.append(sz_inc)
+        inside_all.append(
+            1 if (ni1 <= si <= ni2 and nk1 <= sk <= nk2) else 0
+        )
     return {
         "si": si_all,
         "sk": sk_all,
@@ -470,6 +464,39 @@ def localize_sources(src_cfg, grid=None, global_shape=None):
         "sz_inc": sz_inc_all,
         "inside": inside_all,
     }
+
+
+def localize_sources_local(grid: Grid, src_cfg):
+    """Locate physical-coordinate sources on a local block and claim cells.
+
+    Returns a list of tuples ``(source_index, global_si, global_sk, sx_inc,
+    sz_inc)`` for sources whose containing cell is owned by this block.
+    """
+    if int(src_cfg.is_coord) == 0:
+        raise ValueError("localize_sources_local requires physical sources")
+    if int(src_cfg.is_depth) == 1:
+        raise ValueError(
+            "depth_from_surface must be converted to absolute z before "
+            "local source localization"
+        )
+    gi0 = int(getattr(grid, "gi0", 0))
+    gk0 = int(getattr(grid, "gk0", 0))
+    claims = []
+    for isrc, rec in enumerate(src_cfg.sources):
+        sx = _t32(rec["x"])
+        sz = _t32(rec["z"])
+        inside, si_l, sk_l, di, dk = coord_to_local_index(
+            grid, float(sx), float(sz), local_claim=True
+        )
+        if not inside or si_l == -1000:
+            continue
+        cell_i = si_l - 1 if di < 0.0 else si_l
+        cell_k = sk_l - 1 if dk < 0.0 else sk_l
+        if not (grid.ni1 <= cell_i <= grid.ni2 and
+                grid.nk1 <= cell_k <= grid.nk2):
+            continue
+        claims.append((isrc, si_l + gi0, sk_l + gk0, float(di), float(dk)))
+    return claims
 
 
 def build_local_source_data(grid, global_shape, locs, src_cfg, t0: float,
@@ -481,24 +508,25 @@ def build_local_source_data(grid, global_shape, locs, src_cfg, t0: float,
     footprint point is injected exactly once by the process owning that grid
     point; sources with no footprint point in this block are omitted locally.
     """
+    if int(src_cfg.is_coord) == 0 and int(src_cfg.is_depth) == 1:
+        raise ValueError(
+            "coordinate_type 'index' with depth_from_surface=true is no "
+            "longer supported; use absolute grid indices "
+            "(depth_from_surface=false) instead"
+        )
     gn_i, gn_k = int(global_shape[0]), int(global_shape[1])
     len_ext = 2 * npoint_half_ext + 1
     max_ext = len_ext * len_ext
     in_num_source = src_cfg.in_num_source
     if in_num_source <= 0:
         raise RuntimeError("ERROR: in_num_source <= 0")
-    if isinstance(locs, dict):
-        si_all = locs["si"]
-        sk_all = locs["sk"]
-        sx_inc_all = locs["sx_inc"]
-        sz_inc_all = locs["sz_inc"]
-        inside_all = locs["inside"]
-    else:
-        si_all = [int(s.si) for s in locs]
-        sk_all = [int(s.sk) for s in locs]
-        sx_inc_all = [float(s.sx_inc) for s in locs]
-        sz_inc_all = [float(s.sz_inc) for s in locs]
-        inside_all = [1 if s.inside else 0 for s in locs]
+    if not isinstance(locs, dict):
+        raise TypeError("localized source positions must be a dict")
+    si_all = locs["si"]
+    sk_all = locs["sk"]
+    sx_inc_all = locs["sx_inc"]
+    sz_inc_all = locs["sz_inc"]
+    inside_all = locs["inside"]
     if len(si_all) != in_num_source:
         raise RuntimeError("source localization count mismatch")
     global_num_here = sum(1 for v in inside_all if v == 1)

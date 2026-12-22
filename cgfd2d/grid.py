@@ -499,13 +499,14 @@ def _coord2index_sample(sx: torch.Tensor, sz: torch.Tensor,
     return float(si_curv), float(sk_curv)
 
 
-def depth_to_axis(grid: Grid, sx: float, sz: float) -> float:
+def depth_to_axis_values(xs: torch.Tensor, zs: torch.Tensor,
+                         xmin: float, xmax: float, sx: float,
+                         sz: float) -> float:
+    """Existing depth-to-absolute-z algorithm on one surface coordinate row."""
     sx_t = _f32_t(sx)
     sz_t = _f32_t(sz)
-    if float(sx_t) < grid.xmin or float(sx_t) > grid.xmax:
+    if float(sx_t) < xmin or float(sx_t) > xmax:
         return float(sz_t)
-    xs = grid.x[grid.nk2, grid.ni1:grid.ni2 + 1]
-    zs = grid.z[grid.nk2, grid.ni1:grid.ni2 + 1]
     x0 = xs[:-1]
     x1 = xs[1:]
     mask = (sx_t >= x0) & (sx_t < x1)
@@ -525,8 +526,48 @@ def depth_to_axis(grid: Grid, sx: float, sz: float) -> float:
     return float(ztopo - sz_t)
 
 
+def depth_to_axis(grid: Grid, sx: float, sz: float) -> float:
+    xs = grid.x[grid.nk2, grid.ni1:grid.ni2 + 1]
+    zs = grid.z[grid.nk2, grid.ni1:grid.ni2 + 1]
+    return depth_to_axis_values(
+        xs, zs, float(grid.xmin), float(grid.xmax), sx, sz
+    )
+
+
+def surface_coords(grid_cfg, shape):
+    """Return the top interior row coordinates without building the grid."""
+    ni, nk = int(shape[0]), int(shape[1])
+    if grid_cfg.type == "cartesian":
+        dx, dz = grid_cfg.spacing
+        x0, z0 = grid_cfg.origin
+        dx_t = torch.tensor(dx, dtype=torch.float32)
+        dz_t = torch.tensor(dz, dtype=torch.float32)
+        x_start = torch.tensor(x0, dtype=torch.float32) + (
+            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dx_t
+        )
+        z_start = torch.tensor(z0, dtype=torch.float32) + (
+            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dz_t
+        )
+        idx_i = (
+            torch.arange(ni, dtype=torch.int64) + _NGHOSTS
+        ).to(torch.float32)
+        xs = x_start + idx_i * dx_t
+        row_index = torch.tensor([_NGHOSTS + nk - 1], dtype=torch.int64)
+        z_row = z_start + row_index.to(torch.float32) * dz_t
+        zs = z_row.expand(ni).clone()
+        return xs, zs
+    if grid_cfg.type == "import":
+        from .io import netcdf as io_netcdf
+        xrow, zrow = io_netcdf.read_coord_region(
+            grid_cfg.directory, 0, ni, nk - 1, nk
+        )
+        return (xrow.reshape(-1).contiguous(),
+                zrow.reshape(-1).contiguous())
+    raise ValueError(f"unsupported grid type: {grid_cfg.type}")
+
+
 def coord_to_local_index(
-    grid: Grid, sx: float, sz: float
+    grid: Grid, sx: float, sz: float, local_claim: bool = False
 ) -> Tuple[int, int, int, float, float]:
     sx_t = _f32_t(sx)
     sz_t = _f32_t(sz)
@@ -539,12 +580,19 @@ def coord_to_local_index(
     flat = int(torch.argmin(dist2))
     min_i = flat % grid.nx
     min_k = flat // grid.nx
-    if not _is_inner(grid, min_i, min_k):
+    if not local_claim and not _is_inner(grid, min_i, min_k):
+        return 0, -1000, -1000, 0.0, 0.0
+    if local_claim and not (0 <= min_i < grid.nx and 0 <= min_k < grid.nz):
         return 0, -1000, -1000, 0.0, 0.0
     for kk in range(2):
         for ii in range(2):
             cur_i = min_i - 1 + ii
             cur_k = min_k - 1 + kk
+            if local_claim and (
+                cur_i < 0 or cur_i + 1 >= grid.nx or
+                cur_k < 0 or cur_k + 1 >= grid.nz
+            ):
+                continue
             pxs = []
             pzs = []
             pis = []
@@ -573,30 +621,55 @@ def coord_to_local_index(
     return 1, -1000, -1000, 0.0, 0.0
 
 
-def resolve_stations(grid: Grid, stations) -> Dict[str, object]:
+def resolve_stations(grid: Grid, stations, local_claim: bool = False,
+                     global_shape=None) -> Dict[str, object]:
     located = []
     skipped = []
+    gi0 = int(getattr(grid, "gi0", 0))
+    gk0 = int(getattr(grid, "gk0", 0))
     for st in stations:
         rx = _f32_t(st["x"])
         rz = _f32_t(st["z"])
         is_coord = int(st["is_coord"])
         is_depth = int(st["is_depth"])
+        if is_coord == 0 and is_depth == 1:
+            raise ValueError(
+                "coordinate_type 'index' with depth_from_surface=true is no "
+                "longer supported; use absolute grid indices "
+                "(depth_from_surface=false) instead"
+            )
         rx_inc = _f32_t(0.0)
         rz_inc = _f32_t(0.0)
         if is_coord == 0:
             rx = rx + _f32_t(grid.fdx_nghosts)
             rz = rz + _f32_t(grid.fdz_nghosts)
-            if is_depth == 1:
-                rz = _f32_t(grid.nk2) - rz + _f32_t(grid.fdz_nghosts)
             ix = int(float(rx))
             iz = int(float(rz))
             rx_inc = rx - _f32_t(ix)
             rz_inc = rz - _f32_t(iz)
+            if local_claim:
+                local_ix = ix - gi0
+                local_iz = iz - gk0
+                if not _is_inner(grid, local_ix, local_iz):
+                    skipped.append(st["name"])
+                    continue
+                rx = grid.x[local_iz, local_ix]
+                rz = grid.z[local_iz, local_ix]
+                located.append({
+                    "name": st["name"],
+                    "x": float(rx),
+                    "z": float(rz),
+                    "di": float(rx_inc),
+                    "dk": float(rz_inc),
+                    "i": int(ix),
+                    "k": int(iz),
+                })
+                continue
         else:
             if is_depth == 1:
                 rz = _f32_t(depth_to_axis(grid, float(rx), float(rz)))
             _, ix, iz, rxi, rzi = coord_to_local_index(
-                grid, float(rx), float(rz)
+                grid, float(rx), float(rz), local_claim=local_claim
             )
             rx_inc = _f32_t(rxi)
             rz_inc = _f32_t(rzi)
@@ -612,87 +685,17 @@ def resolve_stations(grid: Grid, stations) -> Dict[str, object]:
         if is_coord == 0:
             rx = grid.x[iz, ix]
             rz = grid.z[iz, ix]
+            out_i, out_k = int(ix), int(iz)
+        else:
+            out_i = int(ix) + (gi0 if local_claim else 0)
+            out_k = int(iz) + (gk0 if local_claim else 0)
         located.append({
             "name": st["name"],
             "x": float(rx),
             "z": float(rz),
             "di": float(rx_inc),
             "dk": float(rz_inc),
-            "i": int(ix),
-            "k": int(iz),
+            "i": out_i,
+            "k": out_k,
         })
     return {"stations": located, "skipped": skipped}
-
-
-def resolve_stations_index(shape, stations) -> Dict[str, object]:
-    """Resolve station grid coordinates using index arithmetic only.
-
-    This path is used by MPI runs with ``coordinate_type == "index"`` so no
-    process needs to build a complete grid.  Station ``x``/``z`` fields are
-    left as placeholders here and filled from the owning process's local
-    coordinates after partition ownership is known.
-    """
-    ni, nk = int(shape[0]), int(shape[1])
-    ni1 = nk1 = _NGHOSTS
-    ni2 = ni1 + ni - 1
-    nk2 = nk1 + nk - 1
-    located = []
-    skipped = []
-    for st in stations:
-        if int(st["is_coord"]) != 0:
-            raise ValueError("resolve_stations_index requires index stations")
-        rx = _f32_t(st["x"])
-        rz = _f32_t(st["z"])
-        rx = rx + _f32_t(_NGHOSTS)
-        rz = rz + _f32_t(_NGHOSTS)
-        if int(st["is_depth"]) == 1:
-            rz = _f32_t(nk2) - rz + _f32_t(_NGHOSTS)
-        ix = int(float(rx))
-        iz = int(float(rz))
-        rx_inc = rx - _f32_t(ix)
-        rz_inc = rz - _f32_t(iz)
-        if not (ni1 <= ix <= ni2 and nk1 <= iz <= nk2):
-            skipped.append(st["name"])
-            continue
-        located.append({
-            "name": st["name"],
-            "x": 0.0,
-            "z": 0.0,
-            "di": float(rx_inc),
-            "dk": float(rz_inc),
-            "i": int(ix),
-            "k": int(iz),
-            "_index_station": True,
-        })
-    return {"stations": located, "skipped": skipped}
-
-
-def coord_at_point(grid_cfg, gi: int, gk: int):
-    """Return the grid coordinate at one physical index without a full grid."""
-    if grid_cfg.type == "cartesian":
-        dx, dz = grid_cfg.spacing
-        x0, z0 = grid_cfg.origin
-        dx_t = torch.tensor(dx, dtype=torch.float32)
-        dz_t = torch.tensor(dz, dtype=torch.float32)
-        x_start = torch.tensor(x0, dtype=torch.float32) + (
-            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dx_t
-        )
-        z_start = torch.tensor(z0, dtype=torch.float32) + (
-            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dz_t
-        )
-        idx_i = torch.tensor([int(gi) + _NGHOSTS],
-                             dtype=torch.int64).to(torch.float32)
-        idx_k = torch.tensor([int(gk) + _NGHOSTS],
-                             dtype=torch.int64).to(torch.float32)
-        x = float((x_start + idx_i * dx_t)[0])
-        z = float((z_start + idx_k * dz_t)[0])
-        return x, z
-    if grid_cfg.type == "import":
-        from .io import netcdf as io_netcdf
-        if gi < 0 or gk < 0:
-            raise ValueError("grid index out of range for coord_at_point")
-        x, z = io_netcdf.read_coord_region(
-            grid_cfg.directory, int(gi), int(gi) + 1, int(gk), int(gk) + 1
-        )
-        return float(x[0, 0]), float(z[0, 0])
-    raise ValueError(f"unsupported grid type: {grid_cfg.type}")
