@@ -460,20 +460,24 @@ arrays. Each sample array must have exactly `stf.nt` values.
 
 `is_coord` and `is_depth` are derived from `coordinate_type` and
 `depth_from_surface`; the simulation requires `is_depth == 0`.  To convert
-depth points, run the standalone script, which accepts only the grid
-description and points with physical `x depth` pairs:
+or validate physical points, run the standalone script, which takes one
+points file plus a flag that says whether its `z` column is depth below the
+grid top surface or already physical:
 
 ```bash
-python3 -m cgfd2d.prepare_physical_coordinates --grid <grid-or-config-json> points.txt -o physical.txt
+python3 -m cgfd2d.prepare_physical_coordinates --grid <grid-or-config-json> \
+  --z-type depth points.txt > physical.txt
 ```
 
-Input defaults to stdin and output to stdout; lines are `x depth` (whitespace
-or comma separated, blank/`#` lines ignored) and output lines are `x z`.
-The script converts using the grid top surface row (`depth_to_axis_values`)
-and rejects any converted physical point outside the grid domain, reporting
-the offending input line(s).  The resulting `x z` values can be written
-directly into absolute-coordinate source/station JSON files.
-
+Input defaults to stdin and output to stdout; lines are `x z` (whitespace
+or comma separated, blank/`#` lines ignored) and output lines are physical
+`x z`.  For `--z-type depth`, the script converts using the grid top surface
+row (`depth_to_axis_values`); for `--z-type physical`, it keeps `z`
+unchanged.  In both cases it rejects any physical point outside the grid
+domain, reporting the offending input line(s).  The resulting `x z` values
+can be written directly into absolute-coordinate source/station JSON files;
+this tool handles physical points only, not grid-index points or
+source/station JSON files.
 ### Layer media `.md2lay` (converter input only)
 
 The simulation no longer parses this format; it is read only by

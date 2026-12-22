@@ -130,35 +130,37 @@ The C++ public interface has these callables/constructors:
   field-name lists so tests can check them against the standalone converter's
   metadata)
 
-## Standalone depth preprocessing
+## Standalone physical-coordinate preprocessing
 
 Simulation station/source files no longer accept
 `depth_from_surface: true`; they must contain absolute physical `z`
 coordinates (with `depth_from_surface: false`) or absolute grid indices.
-To convert depth points ahead of simulation, use the standalone script
-`cgfd2d.prepare_physical_coordinates`.  It takes the grid description and a list of points
-with physical `x depth` pairs, converts each depth to absolute physical `z`,
-and checks that every resulting physical point lies inside the grid domain.
-For example:
+
+The standalone script `cgfd2d.prepare_physical_coordinates` converts or
+validates physical grid points using only the grid description and one
+points file.  Its `--z-type {depth,physical}` flag distinguishes whether the
+input `z` column is depth below the grid top surface or already an absolute
+physical coordinate.  In `depth` mode it converts `z` with the same FP32
+surface-row algorithm as the solver; in both modes it checks that every
+resulting physical point is inside the grid domain and fails with an error
+listing any point outside.  Example:
 
 ```bash
 cat > points.txt <<'EOF'
 3000 10
 4000 100
 EOF
-python3 -m cgfd2d.prepare_physical_coordinates --grid config.json points.txt -o physical.txt
+python3 -m cgfd2d.prepare_physical_coordinates --grid config.json \
+  --z-type depth points.txt > physical.txt
 ```
 
-Each input line is `x depth` (whitespace or comma separated; blank lines and
-`#` comments are ignored); each output line is `x z` with FP32-precision
-`z`.  If the points argument is omitted or `-`, input is read from stdin;
-if `-o` is omitted or `-`, output is written to stdout.  `--grid` accepts
-either a full simulation configuration JSON (using its `grid` section) or
-a grid-only JSON object (with `shape`, `type`, and `origin`/`spacing` or
-`directory`).  If any converted physical point is outside the grid, the
-script fails with an error listing the offending point line(s).  The tool
-handles physical point coordinates only; it does not process grid-index
-points or source/station JSON files.
+Each input line is `x z` (whitespace or comma separated; blank lines and
+`#` comments are ignored), output lines are physical `x z` with FP32 `z`
+written to stdout, and omitting the points argument or using `-` reads
+stdin.  `--grid` accepts either a full simulation configuration JSON (using
+its `grid` section) or a grid-only JSON object (with `shape`, `type`, and
+`origin`/`spacing` or `directory`).  The tool handles physical points only;
+it does not process grid-index points or source/station JSON files.
 
 The Python package does not import NumPy; netCDF4 arrays are converted
 immediately to torch tensors at the I/O boundary.  Grid-media `loc`/`har`/`ari`
