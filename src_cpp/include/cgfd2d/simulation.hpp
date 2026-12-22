@@ -168,8 +168,8 @@ class Simulation {
   Boundary init_boundary(const SimulationParams& params) const;
   void init_wavefield(Boundary&& boundary);
   void init_chunk_storage();
-  void exchange_halo_sync(float* w_level);
-  void exchange_halo_async_begin(float* w_level);
+  void exchange_halo_async_begin();
+  void exchange_halo_async_send(float* w_level);
   void exchange_halo_async_finish(float* w_level);
 
   Grid gd_;
@@ -200,8 +200,8 @@ class Simulation {
   SimulationChunk chunk_;
 #ifdef CGFD2D_HAVE_MPI
   MPI_Comm comm_ = MPI_COMM_NULL;
-  MPI_Request halo_req_[4] = {MPI_REQUEST_NULL, MPI_REQUEST_NULL,
-                              MPI_REQUEST_NULL, MPI_REQUEST_NULL};
+  MPI_Request halo_req_[8];
+  int halo_req_count_ = 0;
 #endif
   std::vector<float> halo_send_[4];
   std::vector<float> halo_recv_[4];
