@@ -90,7 +90,10 @@ float vertical_spacing_near(const SmallVec<float, 16>& elevation, int NI,
 int assign_grid_point(size_t ix, size_t iz, const Point2& A,
                       const GridFieldCache& cache,
                       const std::vector<float>& xvec,
-                      const std::set<int>& layer_indx, float* var) {
+                      const std::vector<int>& layer_rows, float* var) {
+  auto is_layer_row = [&](int row) {
+    return std::binary_search(layer_rows.begin(), layer_rows.end(), row);
+  };
   int NI = cache.NI;
   int NX = cache.NX;
   float MINX = cache.MINX;
@@ -113,7 +116,7 @@ int assign_grid_point(size_t ix, size_t iz, const Point2& A,
   int mi = findLastGreaterEqualIndex(static_cast<float>(A.z),
                                      elevation.data(), NI);
   float vertical_spacing = vertical_spacing_near(elevation, NI, mi);
-  if (layer_indx.count(mi) &&
+  if (is_layer_row(mi) &&
       isEqual(static_cast<float>(A.z), elevation[mi], vertical_spacing)) {
     isPointOnInter = 1;
   }
@@ -141,7 +144,7 @@ int assign_grid_point(size_t ix, size_t iz, const Point2& A,
   } else {
     if (mi > 0 &&
         isEqual(elevation[mi], static_cast<float>(A.z), vertical_spacing) &&
-        layer_indx.count(mi)) {
+        is_layer_row(mi)) {
       mi--;
       dis_r = 1.0 / 2.0;
     }

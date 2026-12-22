@@ -19,7 +19,7 @@ inline float harmonic_float(float inv_sum, int count) {
 struct GridEquivContext {
   GridFieldCache cache;
   std::vector<float> xvec;
-  std::set<int> layer_indx;
+  std::vector<int> layer_rows;
 
   GridEquivContext(const GridModel& gm, int media_type)
       : cache(gm, media_type) {
@@ -30,12 +30,12 @@ struct GridEquivContext {
     int cum = 0;
     for (int i = 0; i < gm.NL - 1; i++) {
       cum += gm.NGz[static_cast<size_t>(i)];
-      layer_indx.insert(cum);
+      layer_rows.push_back(cum);
     }
   }
 
   int assign(size_t i, size_t k, const Point2& P, float* var) const {
-    return assign_grid_point(i, k, P, cache, xvec, layer_indx, var);
+    return assign_grid_point(i, k, P, cache, xvec, layer_rows, var);
   }
 };
 

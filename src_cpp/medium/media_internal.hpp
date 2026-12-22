@@ -4,7 +4,6 @@
 #include <array>
 #include <cfloat>
 #include <cmath>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -109,7 +108,7 @@ int findLastGreaterEqualIndex(float value, const float* x, int n);
 int assign_grid_point(size_t ix, size_t iz, const Point2& A,
                       const GridFieldCache& cache,
                       const std::vector<float>& xvec,
-                      const std::set<int>& layer_indx, float* var);
+                      const std::vector<int>& layer_rows, float* var);
 int LayerNumberAtPoint(const Point2& A, int NL, const std::vector<int>& NGz,
                        const GridModel& gm);
 void MarkLayerNumber(int grid_type, const std::vector<float>& Hx,
