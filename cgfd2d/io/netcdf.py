@@ -180,3 +180,60 @@ def write_media_file(directory: str, components: Dict[str, torch.Tensor],
             variables[name][:] = _to_netcdf_array(
                 torch.as_tensor(data, dtype=torch.float32).reshape(nk, ni)
             )
+
+
+def attach_imported_medium_components(inputs, params: Dict[str, Any]) -> None:
+    """Read imported medium components in Python and attach to build params.
+
+    Under MPI only the local physical region plus the three ghost layers is
+    read from the shared NetCDF file using start/count slicing.  The C++
+    binding passes each slice to Medium::set_component_physical_region.
+    """
+    from .media import medium_component_names
+
+    directory = params["directory"]
+    path = os.path.join(directory, "media_px0_pz0.nc")
+    kind = int(params["kind"])
+    visco_kind = int(params.get("visco_kind", 0))
+    nmaxwell = int(params.get("nmaxwell", 0))
+    names = medium_component_names(kind, visco_kind, nmaxwell)
+    global_ni = int(getattr(inputs, "global_ni", 0)) or int(inputs.ni)
+    global_nk = int(getattr(inputs, "global_nk", 0)) or int(inputs.nk)
+    gi0 = int(getattr(inputs, "gi0", 0))
+    gk0 = int(getattr(inputs, "gk0", 0))
+    fdx = int(getattr(inputs, "fdx_nghosts", 3))
+    fdz = int(getattr(inputs, "fdz_nghosts", 3))
+    gi_first = max(0, gi0 - fdx)
+    gi_end = min(global_ni, gi0 + int(inputs.ni) + fdx)
+    gk_first = max(0, gk0 - fdz)
+    gk_end = min(global_nk, gk0 + int(inputs.nk) + fdz)
+    data_ni = gi_end - gi_first
+    data_nk = gk_end - gk_first
+    if data_ni <= 0 or data_nk <= 0:
+        raise RuntimeError("imported medium local region is empty")
+    try:
+        ds = Dataset(path, "r")
+    except OSError as exc:
+        raise RuntimeError(
+            f"Error: cannot open media file {path}: {exc}"
+        ) from exc
+    components = {}
+    with ds:
+        _read_dataset(ds)
+        for name in names:
+            if name not in ds.variables:
+                raise RuntimeError(
+                    "missing imported medium component: " + name
+                )
+            var = ds.variables[name]
+            if len(var.shape) != 2 or tuple(var.shape) != (
+                global_nk, global_ni
+            ):
+                raise RuntimeError(
+                    "imported medium component shape mismatch: " + name
+                )
+            components[name] = _to_tensor(
+                var[gk_first:gk_end, gi_first:gi_end]
+            ).contiguous()
+    params["components"] = components
+    params["region"] = [gi_first, gk_first, data_ni, data_nk]

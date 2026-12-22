@@ -202,7 +202,9 @@ class TestLocalPreparation(unittest.TestCase):
                 "input": "import", "directory": media_dir,
                 "equivalent_method": "loc",
             }
-            full_export = _core.build_medium(full_inputs, p).export()
+            p_full = dict(p)
+            io_netcdf.attach_imported_medium_components(full_inputs, p_full)
+            full_export = _core.build_medium(full_inputs, p_full).export()
             for rank in range(4):
                 ix, iz = part.coords(rank)
                 gi0, gk0, lni, lnk = part.block(ix, iz)
@@ -215,7 +217,9 @@ class TestLocalPreparation(unittest.TestCase):
                     lgd, xp, zp, tables.fdc_coef, tables.fdc_indx
                 )
                 li = SolverInputs.from_grid_and_fd(lgd, tables)
-                le = _core.build_medium(li, p).export()
+                p_local = dict(p)
+                io_netcdf.attach_imported_medium_components(li, p_local)
+                le = _core.build_medium(li, p_local).export()
                 for name in le:
                     sl = full_export[name][gk0:gk0 + lnk, gi0:gi0 + lni]
                     self.assertTrue(torch.equal(le[name], sl),

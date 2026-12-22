@@ -35,7 +35,10 @@ def build_medium(gd, **overrides):
         "equivalent_method": "loc",
     }
     params.update(overrides)
-    return _core.build_medium(make_inputs(gd), params)
+    inputs = make_inputs(gd)
+    if params.get("input") == "import":
+        io_netcdf.attach_imported_medium_components(inputs, params)
+    return _core.build_medium(inputs, params)
 
 
 class TestGridMedium(unittest.TestCase):

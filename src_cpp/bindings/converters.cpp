@@ -23,8 +23,28 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
   if (input == "code") {
     md.set_code();
   } else if (input == "import") {
-    media_detail::read_import_medium(
-        md, gd, d["directory"].cast<std::string>());
+    if (!d.contains("components") || !d.contains("region")) {
+      throw std::runtime_error(
+          "medium.input 'import' requires Python-read components and region");
+    }
+    py::dict components = d["components"].cast<py::dict>();
+    std::vector<int> region = d["region"].cast<std::vector<int>>();
+    if (region.size() != 4 || region[2] <= 0 || region[3] <= 0) {
+      throw std::runtime_error("invalid imported medium region");
+    }
+    const int gi_first = region[0], gk_first = region[1];
+    const int data_ni = region[2], data_nk = region[3];
+    for (const std::string& name : md.component_names()) {
+      py::str key(name);
+      if (!components.contains(key)) {
+        throw std::runtime_error(
+            "missing imported medium component: " + name);
+      }
+      TensorView view(components[key], name.c_str());
+      check_2d_tensor(view, data_nk, data_ni, name.c_str());
+      md.set_component_physical_region(
+          gd, name, view.data(), data_nk, data_ni, gi_first, gk_first);
+    }
   } else if (input == "grid") {
     std::string method = d.contains("equivalent_method")
                              ? d["equivalent_method"].cast<std::string>()

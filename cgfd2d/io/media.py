@@ -38,3 +38,30 @@ MEDIA_FIELDS = {
     name: columns[1:] for name, columns in GRID_FIELDS.items()
 }
 
+
+
+def medium_component_names(kind: int, visco_kind: int = 0,
+                           nmaxwell: int = 0) -> list:
+    """Return the component variables stored for a medium kind."""
+    kind = int(kind)
+    names = ["rho"]
+    if kind == 1:
+        names.append("kappa")
+    elif kind == 2:
+        names.extend(["lambda", "mu"])
+    elif kind == 3:
+        names.extend(["c11", "c13", "c33", "c55"])
+    elif kind == 4:
+        names.extend(["c11", "c13", "c15", "c33", "c35", "c55"])
+    elif kind == 5:
+        names.extend(["lambda", "mu"])
+        if int(visco_kind) == 2:
+            names.extend(["Qp", "Qs"])
+            for n in range(int(nmaxwell)):
+                names.append(f"Ylam{n + 1}")
+                names.append(f"Ymu{n + 1}")
+        else:
+            names.append("Qs")
+    else:
+        raise ValueError(f"unsupported medium kind: {kind}")
+    return names

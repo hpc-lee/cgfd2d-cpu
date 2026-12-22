@@ -23,7 +23,6 @@ include_dirs = [
     pybind11.get_include(),
 ]
 define_macros = []
-libraries = ["netcdf"]
 
 # Link MPI when the compiler wrapper is available.  Serial runs never
 # initialize MPI; the macro only enables optional MPI entry points.
@@ -73,7 +72,6 @@ ext_modules = [
         ],
         include_dirs=include_dirs,
         language="c++",
-        libraries=libraries,
         define_macros=define_macros,
         extra_compile_args=compile_args,
         extra_link_args=link_args,

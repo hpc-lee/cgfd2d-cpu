@@ -273,6 +273,7 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
     elif way == "import":
         log_info("import discrete medium file ...", verbose)
         params["directory"] = med_cfg.directory
+        io_netcdf.attach_imported_medium_components(inputs, params)
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
         params["grid_file"] = med_cfg.grid_file

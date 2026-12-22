@@ -85,8 +85,6 @@ const std::vector<std::pair<std::string, int>>& media_type_table();
 GridModel read_grid_file(const std::string& path, float xmin, float xmax,
                          float global_xmin = 0.0f,
                          float global_xmax = 0.0f);
-void read_import_medium(Medium& md, const Grid& gd,
-                        const std::string& directory);
 
 struct GridFieldCache {
   int nprop = 0;

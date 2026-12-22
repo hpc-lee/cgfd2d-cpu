@@ -1,7 +1,5 @@
 #include "media_internal.hpp"
 
-#include <netcdf.h>
-
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
@@ -95,19 +93,6 @@ int media_type_code(const std::string& name) {
   }
   return -1;
 }
-
-class NcFileGuard {
- public:
-  explicit NcFileGuard(int ncid) : ncid_(ncid) {}
-  ~NcFileGuard() {
-    if (ncid_ >= 0) nc_close(ncid_);
-  }
-  NcFileGuard(const NcFileGuard&) = delete;
-  NcFileGuard& operator=(const NcFileGuard&) = delete;
-
- private:
-  int ncid_;
-};
 
 } // namespace
 
@@ -249,71 +234,6 @@ GridModel read_grid_file(const std::string& path, float xmin_req,
   gm.CONTEXT_IX0 = ix0_glob;
   gm.CONTEXT_MINX = minx_glob;
   return gm;
-}
-
-void read_import_medium(Medium& md, const Grid& gd,
-                        const std::string& directory) {
-  std::string path = directory + "/media_px0_pz0.nc";
-  int ncid = -1;
-  int status = nc_open(path.c_str(), NC_NOWRITE, &ncid);
-  if (status != NC_NOERR) {
-    throw std::runtime_error("Error: cannot open media file " + path + ": " +
-                             nc_strerror(status));
-  }
-  NcFileGuard guard(ncid);
-  const int global_ni = gd.global_ni > 0 ? gd.global_ni : gd.ni;
-  const int global_nk = gd.global_nk > 0 ? gd.global_nk : gd.nk;
-  int gi_first = std::max(0, gd.gi0 - gd.fdx_nghosts);
-  int gi_end = std::min(global_ni, gd.gi0 + gd.ni + gd.fdx_nghosts);
-  int gk_first = std::max(0, gd.gk0 - gd.fdz_nghosts);
-  int gk_end = std::min(global_nk, gd.gk0 + gd.nk + gd.fdz_nghosts);
-  int data_ni = gi_end - gi_first;
-  int data_nk = gk_end - gk_first;
-  for (const std::string& name : md.component_names()) {
-    int varid = -1;
-    status = nc_inq_varid(ncid, name.c_str(), &varid);
-    if (status != NC_NOERR) {
-      throw std::runtime_error("missing imported medium component: " + name);
-    }
-    int ndims = 0;
-    status = nc_inq_varndims(ncid, varid, &ndims);
-    if (status != NC_NOERR || ndims != 2) {
-      throw std::runtime_error(
-          "imported medium component shape mismatch: " + name);
-    }
-    int dimids[2] = {0, 0};
-    status = nc_inq_vardimid(ncid, varid, dimids);
-    if (status != NC_NOERR) {
-      throw std::runtime_error(
-          "imported medium component shape mismatch: " + name);
-    }
-    size_t dim0 = 0, dim1 = 0;
-    if (nc_inq_dimlen(ncid, dimids[0], &dim0) != NC_NOERR ||
-        nc_inq_dimlen(ncid, dimids[1], &dim1) != NC_NOERR ||
-        dim0 != static_cast<size_t>(global_nk) ||
-        dim1 != static_cast<size_t>(global_ni)) {
-      throw std::runtime_error(
-          "imported medium component shape mismatch: " + name);
-    }
-    if (data_ni <= 0 || data_nk <= 0) {
-      throw std::runtime_error(
-          "imported medium local region is empty: " + name);
-    }
-    std::vector<float> data(static_cast<size_t>(data_nk) *
-                            static_cast<size_t>(data_ni));
-    size_t start[2] = {static_cast<size_t>(gk_first),
-                       static_cast<size_t>(gi_first)};
-    size_t count[2] = {static_cast<size_t>(data_nk),
-                       static_cast<size_t>(data_ni)};
-    status = nc_get_vara_float(ncid, varid, start, count, data.data());
-    if (status != NC_NOERR) {
-      throw std::runtime_error(
-          "cannot read imported medium component " + name + ": " +
-          nc_strerror(status));
-    }
-    md.set_component_physical_region(gd, name, data.data(), data_nk, data_ni,
-                                     gi_first, gk_first);
-  }
 }
 
 } // namespace media_detail
