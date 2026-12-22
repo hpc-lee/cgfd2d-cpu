@@ -14,6 +14,7 @@ from .. import grid as grid_mod
 from .. import source as source_mod
 
 from ..config.models import SimulationConfig
+from ..numeric import f32
 from ..io import source as source_io
 from ..io.station import parse_station_file
 from ..parallel import ParallelContext, local_boundary_dict
@@ -30,8 +31,63 @@ from .setup import prepare_grid, prepare_medium, prepare_metric
 from .time import resolve_time
 
 
+STAGE_FIRST = 0
+STAGE_MIDDLE = 1
+STAGE_FINAL = 2
+
+
+def _stage_kind(istage: int, nstages: int) -> int:
+    if istage == 0:
+        return STAGE_FIRST
+    if istage == nstages - 1:
+        return STAGE_FINAL
+    return STAGE_MIDDLE
+
+
+def run_rk_stage(sim, fd_tables, dt: float, it: int, istage: int) -> None:
+    """Run one RK stage in the required operator/halo order.
+
+    This is the reference helper for custom Python orchestration.  The
+    sequence (halo receive registration, onestage, RK combine/PML, optional
+    final ABLEXP damping, x/z halo send+finish, unpack) is part of the
+    interface contract because it controls overlap and corner-ghost
+    availability for bilinear station interpolation.
+    """
+    nstages = int(fd_tables.num_rk_stages)
+    stage_kind = _stage_kind(istage, nstages)
+    dt32 = f32(float(dt))
+    coef_b = f32(float(dt32) * float(fd_tables.rk_b[istage]))
+    sim.exchange_halo_begin()
+    sim.onestage(it, istage)
+    if stage_kind == STAGE_FIRST:
+        coef_a = f32(float(dt32) * float(fd_tables.rk_a[istage]))
+        sim.rk_combine(coef_a, coef_b, STAGE_FIRST)
+    elif stage_kind == STAGE_MIDDLE:
+        coef_a = f32(float(dt32) * float(fd_tables.rk_a[istage]))
+        sim.rk_combine(coef_a, coef_b, STAGE_MIDDLE)
+    else:
+        sim.rk_combine(0.0, coef_b, STAGE_FINAL)
+        sim.apply_ablexp()
+    sim.exchange_halo_send(stage_kind)
+    sim.exchange_halo_finish(stage_kind)
+
+
+def run_time_step(sim, fd_tables, dt: float, it: int) -> None:
+    """Advance one time step using the Python orchestration loop."""
+    for istage in range(int(fd_tables.num_rk_stages)):
+        run_rk_stage(sim, fd_tables, dt, it, istage)
+    sim.sample_step(it)
+    sim.zero_edge()
+    sim.rotate_levels()
+
+
 def _run_simulation(cfg: SimulationConfig, verbose: int,
-                    parallel: Optional[ParallelContext]) -> Dict[str, Any]:
+                    parallel: Optional[ParallelContext],
+                    mode: str = "stepped") -> Dict[str, Any]:
+    if mode not in ("stepped", "batch"):
+        raise ValueError(
+            "solver orchestration mode must be 'stepped' or 'batch'"
+        )
     torch.set_num_threads(1)
     t_start = time.perf_counter()
     is_root = parallel is None or parallel.rank == 0
@@ -224,7 +280,13 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     try:
         chunk_steps = int(cfg.output.chunk_steps)
         for start in range(0, int(steps), chunk_steps):
-            chunk = sim.run_chunk(min(chunk_steps, int(steps) - start))
+            n = min(chunk_steps, int(steps) - start)
+            if mode == "stepped":
+                for it in range(start, start + n):
+                    run_time_step(sim, fd_tables, float(dt), it)
+                chunk = sim.finish_chunk()
+            else:
+                chunk = sim.run_chunk(n)
             if writers is not None:
                 writers.write(chunk)
     finally:
@@ -259,6 +321,7 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     return result
 
 
-def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
+def run_simulation(cfg: SimulationConfig, verbose: int = 1,
+                   mode: str = "stepped") -> Dict[str, Any]:
     parallel = ParallelContext.create(cfg)
-    return _run_simulation(cfg, verbose, parallel)
+    return _run_simulation(cfg, verbose, parallel, mode)
