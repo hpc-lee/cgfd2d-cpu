@@ -30,6 +30,7 @@ SimulationParams parse_params(const py::dict& d);
 py::dict simulation_metadata_to_dict(const Simulation& sim);
 py::dict simulation_chunk_to_dict(const Simulation& sim,
                                   const SimulationChunk& chunk);
+py::dict media_tables_to_dict();
 
 } // namespace bindings
 } // namespace cgfd2d

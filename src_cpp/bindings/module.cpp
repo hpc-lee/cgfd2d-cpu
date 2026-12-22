@@ -165,4 +165,7 @@ PYBIND11_MODULE(_core, m) {
   m.def("_policy_rates", &policy_rates, py::arg("medium_kind"),
         py::arg("coeffs"), py::arg("packed"),
         py::arg("directional") = false);
+
+  // Test-only metadata table used to check Python/C++ consistency.
+  m.def("_media_tables", &media_tables_to_dict);
 }

@@ -182,12 +182,15 @@ C++ borrows pointers to these buffers through pybind11's array interface
 without copying; all arrays must be CPU, contiguous, float32 (or int32 for
 index tables). The C++ module exposes only `build_medium`, `Medium.export`,
 `Medium.estimate_dtmax`, `Simulation(inputs, medium, params)`,
-`Simulation.run_chunk`, `Simulation.metadata`, and the `_policy_rates`
-consistency test helper. `_policy_rates` exists only for
+`Simulation.run_chunk`, `Simulation.metadata`, and the test-only helpers
+`_policy_rates` and `_media_tables`. `_policy_rates` exists only for
 `tests/test_media_policy_consistency.py`: keeping it in the production
 extension lets the tests call the compiled policy formulas directly instead
-of duplicating them in Python; it is not used by the simulation or CLI and is
-not part of the user-facing simulation interface.
+of duplicating them in Python. `_media_tables` exists only for
+`tests/test_media_io.py`, which checks the C++ media type codes and field
+lists against the metadata used by the standalone converter. Neither helper
+is used by the simulation or CLI or is part of the user-facing simulation
+interface.
 
 Grid media (`.md2grd`) are layered regular tables read directly in C++
 (`media_file.cpp`), as are imported medium NetCDF components. Pointwise

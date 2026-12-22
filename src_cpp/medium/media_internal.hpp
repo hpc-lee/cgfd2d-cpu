@@ -7,6 +7,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cgfd2d/grid.hpp"
@@ -85,6 +86,7 @@ Mesh2 GenerateHalfMesh(int grid_type, size_t ix, size_t iz, size_t indx,
 void MeshSubdivide(const Mesh2& M, Point2* gd);
 
 const char* const* media_field_names(int media_type, int& n);
+const std::vector<std::pair<std::string, int>>& media_type_table();
 GridModel read_grid_file(const std::string& path, float xmin, float xmax);
 void read_import_medium(Medium& md, const Grid& gd,
                         const std::string& directory);

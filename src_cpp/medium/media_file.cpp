@@ -14,6 +14,21 @@
 namespace cgfd2d {
 namespace media_detail {
 
+const std::vector<std::pair<std::string, int>>& media_type_table() {
+  static const std::vector<std::pair<std::string, int>> kTable = {
+      {"one_component", ONE_COMPONENT},
+      {"acoustic_isotropic", ACOUSTIC_ISOTROPIC},
+      {"elastic_isotropic", ELASTIC_ISOTROPIC},
+      {"elastic_vti_prem", ELASTIC_VTI_PREM},
+      {"elastic_vti_thomsen", ELASTIC_VTI_THOMSEN},
+      {"elastic_vti_cij", ELASTIC_VTI_CIJ},
+      {"elastic_tti_thomsen", ELASTIC_TTI_THOMSEN},
+      {"elastic_tti_bond", ELASTIC_TTI_BOND},
+      {"elastic_aniso_cij", ELASTIC_ANISO_CIJ},
+  };
+  return kTable;
+}
+
 namespace {
 
 class TokenReader {
@@ -74,15 +89,9 @@ float parse_float(const std::string& tok, const std::string& path,
 }
 
 int media_type_code(const std::string& name) {
-  if (name == "one_component") return ONE_COMPONENT;
-  if (name == "acoustic_isotropic") return ACOUSTIC_ISOTROPIC;
-  if (name == "elastic_isotropic") return ELASTIC_ISOTROPIC;
-  if (name == "elastic_vti_prem") return ELASTIC_VTI_PREM;
-  if (name == "elastic_vti_thomsen") return ELASTIC_VTI_THOMSEN;
-  if (name == "elastic_vti_cij") return ELASTIC_VTI_CIJ;
-  if (name == "elastic_tti_thomsen") return ELASTIC_TTI_THOMSEN;
-  if (name == "elastic_tti_bond") return ELASTIC_TTI_BOND;
-  if (name == "elastic_aniso_cij") return ELASTIC_ANISO_CIJ;
+  for (const auto& entry : media_type_table()) {
+    if (entry.first == name) return entry.second;
+  }
   return -1;
 }
 

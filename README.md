@@ -85,7 +85,7 @@ Torch tensors cross the pybind11 boundary through pybind11's array/buffer
 interface without copying; C++ verifies float32 CPU contiguous tensors and
 returns torch tensors through the same interface.
 
-The C++ public interface has seven callables/constructors:
+The C++ public interface has eight callables/constructors:
 
 - `build_medium(inputs, params)` and `Medium.export()`
 - `Medium.estimate_dtmax(inputs, cfl)`
@@ -94,6 +94,9 @@ The C++ public interface has seven callables/constructors:
   retained in the compiled extension so tests exercise the same policy code as
   the solver; it is not called by the simulation or CLI and is not a
   user-facing simulation API)
+- `_media_tables()` (test-only helper returning C++ media type codes and
+  field-name lists so tests can check them against the standalone converter's
+  metadata)
 
 The Python package does not import NumPy; netCDF4 arrays are converted
 immediately to torch tensors at the I/O boundary.
@@ -265,7 +268,7 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 65 tests cover configuration validation and unknown-key warnings, CLI
+The 66 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file

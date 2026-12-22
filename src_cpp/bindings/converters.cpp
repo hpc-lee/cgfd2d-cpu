@@ -338,6 +338,22 @@ py::dict simulation_metadata_to_dict(const Simulation& sim) {
   return out;
 }
 
+py::dict media_tables_to_dict() {
+  py::dict out;
+  for (const auto& entry : media_detail::media_type_table()) {
+    int n = 0;
+    const char* const* fields =
+        media_detail::media_field_names(entry.second, n);
+    py::list field_list;
+    for (int i = 0; i < n; i++) field_list.append(fields[i]);
+    py::dict item;
+    item["code"] = entry.second;
+    item["fields"] = field_list;
+    out[py::str(entry.first)] = item;
+  }
+  return out;
+}
+
 py::dict simulation_chunk_to_dict(const Simulation& sim,
                                   const SimulationChunk& chunk) {
   py::dict out;
