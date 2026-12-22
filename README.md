@@ -147,17 +147,20 @@ cat > points.txt <<'EOF'
 4000 -500 0
 EOF
 python3 -m cgfd2d.prepare_physical_coordinates \
-  --grid config.json points.txt --outside-out outside_points.txt
+  --grid config.json points.txt \
+  --converted-out converted_points.dat --outside-out bad_points.dat
 ```
 
 The script converts every depth point to absolute physical `z` using the
 same FP32 surface-row algorithm as the solver, keeps physical points as-is,
 and checks every resulting physical point against the grid domain.  It
-prints the depth-converted physical points as `point_index x z` to stdout
-(1-based point ordinal; comments and blank lines are not counted) and prints
-plus saves all out-of-grid points as `point_index x z` to
-`outside_points.txt` (or the path given by `--outside-out`; out-of-grid
-points are also listed on stderr).  Input
+writes two output files (both with `point_index x z` lines; `point_index` is
+the 1-based point ordinal, ignoring comments and blank lines):
+
+- depth-converted physical points: `converted_points.dat` (or
+  `--converted-out`), also printed to stdout;
+- out-of-grid physical points: `bad_points.dat` (or `--outside-out`), also
+  printed to stderr with their source line numbers.  Input
 comments start with `#`, blank lines are ignored, and omitting the points
 argument or using `-` reads stdin.  `--grid` accepts either a full
 simulation configuration JSON (using its `grid` section) or a grid-only JSON

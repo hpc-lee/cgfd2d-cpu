@@ -18,12 +18,12 @@ For every point the tool:
    points already marked physical keep their z unchanged;
 2. checks the resulting physical ``(x, z)`` coordinate against the grid
    domain (``grid.coord_to_local_index``);
-3. prints the converted depth points as ``point_index x z`` lines to stdout,
-   where ``point_index`` is the 1-based ordinal of the point in the input
-   file (comments and blank lines are not counted);
-4. prints and saves every out-of-grid point as ``point_index x z`` (in
-   resolved physical coordinates) to the ``--outside-out`` file (default
-   ``outside_points.txt``).
+3. writes the converted depth points as ``point_index x z`` lines to the
+   ``--converted-out`` file (default ``converted_points.dat``) and also
+   prints them to stdout;
+4. writes every out-of-grid point as ``point_index x z`` (resolved physical
+   coordinates) to the ``--outside-out`` file (default ``bad_points.dat``)
+   and also prints each one to stderr.
 
 The point file argument defaults to stdin when omitted or set to ``-``.
 Input comments start with ``#`` and blank lines are ignored.  This tool only
@@ -197,10 +197,17 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "--outside-out", default="outside_points.txt",
+        "--converted-out", default="converted_points.dat",
         help=(
-            "file for out-of-grid physical points in 'x z' format "
-            "(default: outside_points.txt)"
+            "file for depth-converted physical points as 'point_index x z' "
+            "(default: converted_points.dat)"
+        ),
+    )
+    parser.add_argument(
+        "--outside-out", default="bad_points.dat",
+        help=(
+            "file for out-of-grid physical points as 'point_index x z' "
+            "(default: bad_points.dat)"
         ),
     )
     return parser
@@ -217,6 +224,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         in_fp, close_in = _open_input(args.points)
         text = in_fp.read()
         converted, outside = prepare_points(args.grid, text)
+        with open(args.converted_out, "w", encoding="utf-8") as conv_fp:
+            for line in converted:
+                conv_fp.write(line + "\n")
         if converted:
             sys.stdout.write("\n".join(converted) + "\n")
         with open(args.outside_out, "w", encoding="utf-8") as out_fp:

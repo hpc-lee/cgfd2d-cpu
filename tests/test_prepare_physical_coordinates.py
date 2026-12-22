@@ -49,6 +49,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             grid_path = self._grid_path(td)
             points_path = os.path.join(td, "points.txt")
             outside_path = os.path.join(td, "outside.txt")
+            converted_path = os.path.join(td, "converted.txt")
             points = [(3000.0, 10.0), (4500.0, 20.0)]
             with open(points_path, "w", encoding="utf-8") as f:
                 f.write("# x z z_type\n")
@@ -59,6 +60,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             with mock.patch("sys.stdout", out):
                 rc = main([
                     "--grid", grid_path, points_path,
+                    "--converted-out", converted_path,
                     "--outside-out", outside_path,
                 ])
             self.assertEqual(rc, 0)
@@ -75,12 +77,18 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 self.assertEqual(f32(float(z_tok)), f32(z_expected))
             with open(outside_path, encoding="utf-8") as f:
                 self.assertEqual(f.read(), "")
+            with open(converted_path, encoding="utf-8") as f:
+                saved_converted = [
+                    line.split() for line in f if line.strip()
+                ]
+            self.assertEqual(saved_converted, lines)
 
     def test_outside_points_are_printed_and_saved(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
             points_path = os.path.join(td, "points.txt")
             outside_path = os.path.join(td, "outside.txt")
+            converted_path = os.path.join(td, "converted.txt")
             with open(points_path, "w", encoding="utf-8") as f:
                 f.write("4000 5000 1\n")
                 f.write("-100 -10 0\n")
@@ -90,6 +98,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                     mock.patch("sys.stderr", err):
                 rc = main([
                     "--grid", grid_path, points_path,
+                    "--converted-out", converted_path,
                     "--outside-out", outside_path,
                 ])
             self.assertEqual(rc, 0)
@@ -112,16 +121,21 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             self.assertEqual(f32(float(saved[1][2])), -10.0)
             self.assertIn("outside grid point 1", err.getvalue())
             self.assertIn("outside grid point 2", err.getvalue())
+            with open(converted_path, encoding="utf-8") as f:
+                saved_converted = [line.split() for line in f if line.strip()]
+            self.assertEqual(saved_converted, lines)
 
     def test_reads_stdin_and_writes_stdout(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
             outside_path = os.path.join(td, "outside.txt")
+            converted_path = os.path.join(td, "converted.txt")
             out = io.StringIO()
             with mock.patch("sys.stdin", io.StringIO("4000 100 1\n")), \
                     mock.patch("sys.stdout", out):
                 rc = main([
                     "--grid", grid_path,
+                    "--converted-out", converted_path,
                     "--outside-out", outside_path,
                 ])
             self.assertEqual(rc, 0)
@@ -138,10 +152,12 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
             outside_path = os.path.join(td, "outside.txt")
+            converted_path = os.path.join(td, "converted.txt")
             with mock.patch("sys.stdin", io.StringIO("3000\n")):
                 self.assertEqual(
                     main([
                         "--grid", grid_path,
+                        "--converted-out", converted_path,
                         "--outside-out", outside_path,
                     ]),
                     1,
