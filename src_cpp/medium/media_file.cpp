@@ -134,28 +134,20 @@ GridModel read_grid_file(const std::string& path, float xmin_req,
   }
   float MINX = parse_float(reader.require(path, "MINX"), path, "MINX");
   float DX = parse_float(reader.require(path, "DX"), path, "DX");
-  if (static_cast<double>(DX) <= 0.0) {
+  if (DX <= 0.0f) {
     throw std::invalid_argument("Error: grid media DX must be > 0!");
   }
 
-  float Xmin32 = xmin_req;
-  float Xmax32 = xmax_req;
-  float diff0 = static_cast<float>(
-      static_cast<double>(Xmin32) - static_cast<double>(MINX));
-  float ratio0 = static_cast<float>(
-      static_cast<double>(diff0) / static_cast<double>(DX));
-  int ix0 = static_cast<int>(static_cast<double>(ratio0));
-  float diff1 = static_cast<float>(
-      static_cast<double>(Xmax32) - static_cast<double>(MINX));
-  float ratio1 = static_cast<float>(
-      static_cast<double>(diff1) / static_cast<double>(DX));
-  int ix1 = static_cast<int>(std::ceil(static_cast<double>(ratio1)));
+  // Direct FP32 arithmetic matches the former Python f32(...) conversions
+  // bit-for-bit for these float operands.
+  float diff0 = xmin_req - MINX;
+  float ratio0 = diff0 / DX;
+  int ix0 = static_cast<int>(ratio0);
+  float diff1 = xmax_req - MINX;
+  float ratio1 = diff1 / DX;
+  int ix1 = static_cast<int>(std::ceil(ratio1));
   int nx = ix1 - ix0 + 1;
-  float ix0f = static_cast<float>(static_cast<double>(ix0));
-  float prod = static_cast<float>(
-      static_cast<double>(ix0f) * static_cast<double>(DX));
-  float minx = static_cast<float>(
-      static_cast<double>(prod) + static_cast<double>(MINX));
+  float minx = static_cast<float>(ix0) * DX + MINX;
   if (ix0 < 0 || ix1 >= NX || nx <= 0) {
     throw std::invalid_argument(
         "Error: The given media range is smaller than the calculation grid "
@@ -193,7 +185,7 @@ GridModel read_grid_file(const std::string& path, float xmin_req,
         float value = parse_float(tok, path, "grid value");
         if (c == 0) curr_elev[static_cast<size_t>(ix)] = value;
         if (ix >= ix0 && ix <= ix1) {
-          size_t ip = static_cast<size_t>(ni - 0) *
+          size_t ip = static_cast<size_t>(ni) *
                           static_cast<size_t>(nx) +
                       static_cast<size_t>(ix - ix0);
           (*ptrs[static_cast<size_t>(c)])[ip] = value;
