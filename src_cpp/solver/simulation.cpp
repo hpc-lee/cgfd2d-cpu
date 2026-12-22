@@ -390,7 +390,7 @@ void Simulation::init_output_gather_maps() {
 
 Boundary Simulation::init_boundary(const SimulationParams& params) const {
   Boundary bdry_holder;
-  bdry_holder.init(gd_, params.boundary, dt_, is_acoustic_ ? 3 : 5);
+  bdry_holder.init(gd_, params.boundary, dt_, is_acoustic_ ? 3 : 5, comm_);
   if (bdry_holder.is_sides_free[1][1] == 1 && !is_acoustic_) {
     bdry_holder.calc_free_matrix(gd_, md_);
   }

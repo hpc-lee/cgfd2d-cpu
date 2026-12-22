@@ -12,13 +12,12 @@ namespace {
 // Boundary initialization coefficients (PML profiles and ABLEXP masks) are
 // computed in double precision before being stored as float, matching the
 // analytic formulas; no per-step arithmetic is performed here.
-void bdry_cal_abl_len_dh(const Grid& gd, int abs_ni1, int abs_ni2,
-                         int abs_nk1, int abs_nk2, int idim, float& avg_L,
-                         float& avg_dh) {
+void bdry_cal_abl_len_sum(const Grid& gd, int abs_ni1, int abs_ni2,
+                          int abs_nk1, int abs_nk2, int idim, double& L,
+                          int& num) {
   const size_t siz_iz = gd.siz_iz;
-  double L = 0.0;
-  int num = 0;
-
+  L = 0.0;
+  num = 0;
   if (idim == 0) {
     for (int k = abs_nk1; k <= abs_nk2; k++) {
       size_t iptr = static_cast<size_t>(abs_ni1) +
@@ -35,8 +34,6 @@ void bdry_cal_abl_len_dh(const Grid& gd, int abs_ni1, int abs_ni2,
         num += 1;
       }
     }
-    avg_dh = static_cast<float>(L / num);
-    avg_L = avg_dh * static_cast<float>(abs_ni2 - abs_ni1);
   } else {
     for (int i = abs_ni1; i <= abs_ni2; i++) {
       size_t iptr = static_cast<size_t>(i) +
@@ -53,7 +50,19 @@ void bdry_cal_abl_len_dh(const Grid& gd, int abs_ni1, int abs_ni2,
         num += 1;
       }
     }
-    avg_dh = static_cast<float>(L / num);
+  }
+}
+
+void bdry_cal_abl_len_dh(const Grid& gd, int abs_ni1, int abs_ni2,
+                         int abs_nk1, int abs_nk2, int idim, float& avg_L,
+                         float& avg_dh) {
+  double L = 0.0;
+  int num = 0;
+  bdry_cal_abl_len_sum(gd, abs_ni1, abs_ni2, abs_nk1, abs_nk2, idim, L, num);
+  avg_dh = static_cast<float>(L / num);
+  if (idim == 0) {
+    avg_L = avg_dh * static_cast<float>(abs_ni2 - abs_ni1);
+  } else {
     avg_L = avg_dh * static_cast<float>(abs_nk2 - abs_nk1);
   }
 }
@@ -149,8 +158,13 @@ void matmul2x2(float A[2][2], float B[2][2], float C[2][2]) {
 
 } // namespace
 
+#ifdef CGFD2D_HAVE_MPI
 void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
-                    int aux_ncmp) {
+                    int aux_ncmp, MPI_Comm comm) {
+#else
+void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
+                    int aux_ncmp, int comm) {
+#endif
   nx = gd.nx;
   nz = gd.nz;
   is_enable_pml = 0;
@@ -166,6 +180,41 @@ void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
       if (is_sides_ablexp[idim][iside] == 1) is_enable_ablexp = 1;
     }
   }
+  bool use_mpi_geom = false;
+#ifdef CGFD2D_HAVE_MPI
+  if (comm != MPI_COMM_NULL && gd.mpi_size > 1) use_mpi_geom = true;
+#else
+  (void)comm;
+#endif
+  auto global_geom = [&](int qni1, int qni2, int qnk1, int qnk2, int idim,
+                         bool active, float& L0, float& dh) {
+    double L = 0.0;
+    int num = 0;
+    if (active && qni2 >= qni1 && qnk2 >= qnk1) {
+      bdry_cal_abl_len_sum(gd, qni1, qni2, qnk1, qnk2, idim, L, num);
+    }
+#ifdef CGFD2D_HAVE_MPI
+    if (use_mpi_geom) {
+      double gL = 0.0;
+      int gnum = 0;
+      MPI_Allreduce(&L, &gL, 1, MPI_DOUBLE, MPI_SUM, comm);
+      MPI_Allreduce(&num, &gnum, 1, MPI_INT, MPI_SUM, comm);
+      L = gL;
+      num = gnum;
+    }
+#endif
+    if (num > 0) {
+      dh = static_cast<float>(L / num);
+      if (idim == 0) {
+        L0 = dh * static_cast<float>(qni2 - qni1);
+      } else {
+        L0 = dh * static_cast<float>(qnk2 - qnk1);
+      }
+    } else {
+      dh = 0.0f;
+      L0 = 0.0f;
+    }
+  };
 
   //--- CFSPML setup ---
   for (int idim = 0; idim < 2; idim++) {
@@ -191,6 +240,20 @@ void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
       }
     }
   }
+  float pml_L0_g[2][2] = {{0.0f, 0.0f}, {0.0f, 0.0f}};
+  float pml_dh_g[2][2] = {{0.0f, 0.0f}, {0.0f, 0.0f}};
+  if (use_mpi_geom) {
+    for (int idim = 0; idim < 2; idim++) {
+      for (int iside = 0; iside < 2; iside++) {
+        PmlSide& ps = pml[idim][iside];
+        bool active = (ps.is_pml == 1);
+        float L0 = 0.0f, dh = 0.0f;
+        global_geom(ps.ni1, ps.ni2, ps.nk1, ps.nk2, idim, active, L0, dh);
+        pml_L0_g[idim][iside] = L0;
+        pml_dh_g[idim][iside] = dh;
+      }
+    }
+  }
 
   for (int idim = 0; idim < 2; idim++) {
     for (int iside = 0; iside < 2; iside++) {
@@ -202,8 +265,13 @@ void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
         ps.D.assign(npoints, 0.0f);
 
         float L0 = 0.0f, dh = 0.0f;
-        bdry_cal_abl_len_dh(gd, ps.ni1, ps.ni2, ps.nk1, ps.nk2, idim, L0,
-                            dh);
+        if (use_mpi_geom) {
+          L0 = pml_L0_g[idim][iside];
+          dh = pml_dh_g[idim][iside];
+        } else {
+          bdry_cal_abl_len_dh(gd, ps.ni1, ps.ni2, ps.nk1, ps.nk2, idim, L0,
+                              dh);
+        }
         float num_lay = static_cast<float>(npoints - 1);
         float Rpp = bdry_pml_cal_R(num_lay);
         float dmax =
@@ -259,96 +327,102 @@ void Boundary::init(const Grid& gd, const BoundaryConfig& cfg, float dt,
   ablexp_Ex.assign(nx, 1.0f);
   ablexp_Ez.assign(nz, 1.0f);
 
-  if (is_enable_ablexp == 1) {
-    const int ni1 = gd.ni1;
-    const int ni2 = gd.ni2;
-    const int nk1 = gd.nk1;
-    const int nk2 = gd.nk2;
-    const int ni = gd.ni;
-    const int nk = gd.nk;
+  const int ni1 = gd.ni1;
+  const int ni2 = gd.ni2;
+  const int nk1 = gd.nk1;
+  const int nk2 = gd.nk2;
+  const int ni = gd.ni;
+  const int nk = gd.nk;
+  // x1
+  {
+    int n = 0;
+    blk[n].ni = cfg.sides[0][0].num_layers;
+    blk[n].ni1 = ni1;
+    blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
+    blk[n].nk = nk;
+    blk[n].nk1 = nk1;
+    blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
+    if (blk[n].ni > 0 && blk[n].nk > 0) blk[n].enable = 1;
+  }
+  // x2
+  {
+    int n = 1;
+    blk[n].ni = cfg.sides[0][1].num_layers;
+    blk[n].ni1 = ni2 - blk[n].ni + 1;
+    blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
+    blk[n].nk = nk;
+    blk[n].nk1 = nk1;
+    blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
+    if (blk[n].ni > 0 && blk[n].nk > 0) blk[n].enable = 1;
+  }
+  const int ni_x = cfg.sides[0][0].num_layers + cfg.sides[0][1].num_layers;
+  // z1
+  {
+    int n = 2;
+    blk[n].ni = ni - ni_x;
+    blk[n].ni1 = ni1 + cfg.sides[0][0].num_layers;
+    blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
+    blk[n].nk = cfg.sides[1][0].num_layers;
+    blk[n].nk1 = nk1;
+    blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
+    if (blk[n].ni > 0 && blk[n].nk > 0) blk[n].enable = 1;
+  }
+  // z2
+  {
+    int n = 3;
+    blk[n].ni = ni - ni_x;
+    blk[n].ni1 = ni1 + cfg.sides[0][0].num_layers;
+    blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
+    blk[n].nk = cfg.sides[1][1].num_layers;
+    blk[n].nk1 = nk2 - blk[n].nk + 1;
+    blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
+    if (blk[n].ni > 0 && blk[n].nk > 0) blk[n].enable = 1;
+  }
+  float abl_dh_g[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+  if (use_mpi_geom) {
+    for (int n = 0; n < 4; n++) {
+      float L0 = 0.0f, dh = 0.0f;
+      int idim = (n < 2) ? 0 : 1;
+      global_geom(blk[n].ni1, blk[n].ni2, blk[n].nk1, blk[n].nk2, idim,
+                  blk[n].enable == 1, L0, dh);
+      abl_dh_g[n] = dh;
+    }
+  }
 
-    // x1
-    {
-      int n = 0;
-      blk[n].ni = cfg.sides[0][0].num_layers;
-      blk[n].ni1 = ni1;
-      blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
-      blk[n].nk = nk;
-      blk[n].nk1 = nk1;
-      blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
-      if (blk[n].ni > 0 && blk[n].nk > 0) {
-        blk[n].enable = 1;
-        float L0, dh;
+  if (is_enable_ablexp == 1) {
+    for (int n = 0; n < 4; n++) {
+      if (blk[n].enable != 1) continue;
+      float L0 = 0.0f, dh = 0.0f;
+      int idim = (n < 2) ? 0 : 1;
+      if (use_mpi_geom) {
+        dh = abl_dh_g[n];
+      } else {
         bdry_cal_abl_len_dh(gd, blk[n].ni1, blk[n].ni2, blk[n].nk1,
-                            blk[n].nk2, 0, L0, dh);
+                            blk[n].nk2, idim, L0, dh);
+      }
+      if (n == 0) {
         for (int i = blk[n].ni1; i <= blk[n].ni2; i++) {
           ablexp_Ex[i] = bdry_ablexp_cal_mask(
               blk[n].ni - (i - blk[n].ni1), cfg.sides[0][0].ref_vel, dt,
               blk[n].ni, dh);
         }
-      }
-    }
-    // x2
-    {
-      int n = 1;
-      blk[n].ni = cfg.sides[0][1].num_layers;
-      blk[n].ni1 = ni2 - blk[n].ni + 1;
-      blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
-      blk[n].nk = nk;
-      blk[n].nk1 = nk1;
-      blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
-      if (blk[n].ni > 0 && blk[n].nk > 0) {
-        blk[n].enable = 1;
-        float L0, dh;
-        bdry_cal_abl_len_dh(gd, blk[n].ni1, blk[n].ni2, blk[n].nk1,
-                            blk[n].nk2, 0, L0, dh);
+      } else if (n == 1) {
         for (int i = blk[n].ni1; i <= blk[n].ni2; i++) {
           ablexp_Ex[i] = bdry_ablexp_cal_mask(
-              i - blk[n].ni1 + 1, cfg.sides[0][1].ref_vel, dt, blk[n].ni, dh);
+              i - blk[n].ni1 + 1, cfg.sides[0][1].ref_vel, dt, blk[n].ni,
+              dh);
         }
-      }
-    }
-
-    const int ni_x = cfg.sides[0][0].num_layers + cfg.sides[0][1].num_layers;
-
-    // z1
-    {
-      int n = 2;
-      blk[n].ni = ni - ni_x;
-      blk[n].ni1 = ni1 + cfg.sides[0][0].num_layers;
-      blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
-      blk[n].nk = cfg.sides[1][0].num_layers;
-      blk[n].nk1 = nk1;
-      blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
-      if (blk[n].ni > 0 && blk[n].nk > 0) {
-        blk[n].enable = 1;
-        float L0, dh;
-        bdry_cal_abl_len_dh(gd, blk[n].ni1, blk[n].ni2, blk[n].nk1,
-                            blk[n].nk2, 1, L0, dh);
+      } else if (n == 2) {
         for (int k = blk[n].nk1; k <= blk[n].nk2; k++) {
           ablexp_Ez[k] = bdry_ablexp_cal_mask(
               blk[n].nk - (k - blk[n].nk1), cfg.sides[1][0].ref_vel, dt,
               blk[n].nk, dh);
         }
-      }
-    }
-    // z2
-    {
-      int n = 3;
-      blk[n].ni = ni - ni_x;
-      blk[n].ni1 = ni1 + cfg.sides[0][0].num_layers;
-      blk[n].ni2 = blk[n].ni1 + blk[n].ni - 1;
-      blk[n].nk = cfg.sides[1][1].num_layers;
-      blk[n].nk1 = nk2 - blk[n].nk + 1;
-      blk[n].nk2 = blk[n].nk1 + blk[n].nk - 1;
-      if (blk[n].ni > 0 && blk[n].nk > 0) {
-        blk[n].enable = 1;
-        float L0, dh;
-        bdry_cal_abl_len_dh(gd, blk[n].ni1, blk[n].ni2, blk[n].nk1,
-                            blk[n].nk2, 1, L0, dh);
+      } else {
         for (int k = blk[n].nk1; k <= blk[n].nk2; k++) {
           ablexp_Ez[k] = bdry_ablexp_cal_mask(
-              k - blk[n].nk1 + 1, cfg.sides[1][1].ref_vel, dt, blk[n].nk, dh);
+              k - blk[n].nk1 + 1, cfg.sides[1][1].ref_vel, dt, blk[n].nk,
+              dh);
         }
       }
     }

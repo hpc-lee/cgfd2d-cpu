@@ -8,6 +8,10 @@
 #include "cgfd2d/grid.hpp"
 #include "cgfd2d/medium.hpp"
 
+#ifdef CGFD2D_HAVE_MPI
+#include <mpi.h>
+#endif
+
 namespace cgfd2d {
 
 struct SideBoundaryConfig {
@@ -73,8 +77,13 @@ struct Boundary {
   std::vector<float> vecVx2Vz;
   std::vector<float> vecA;
 
+#ifdef CGFD2D_HAVE_MPI
   void init(const Grid& gd, const BoundaryConfig& cfg, float dt,
-            int aux_ncmp = NCMP);
+            int aux_ncmp = NCMP, MPI_Comm comm = MPI_COMM_NULL);
+#else
+  void init(const Grid& gd, const BoundaryConfig& cfg, float dt,
+            int aux_ncmp = NCMP, int comm = 0);
+#endif
   void calc_free_matrix(const Grid& gd, const Medium& md);
   void apply_ablexp(float* w_end, int ncmp, size_t siz_icmp);
 };

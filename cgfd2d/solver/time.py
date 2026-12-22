@@ -19,7 +19,7 @@ def _keep_three_digits(dt: float) -> float:
 
 
 def resolve_time(cfg: SimulationConfig, inputs: SolverInputs,
-                 md, verbose: int = 1):
+                 md, verbose: int = 1, parallel=None):
     dt = None if cfg.time.dt is None else f32(cfg.time.dt)
     t0 = f32(cfg.time.start)
     dtmax = None
@@ -27,18 +27,49 @@ def resolve_time(cfg: SimulationConfig, inputs: SolverInputs,
     if cfg.time.check_stability:
         log_info("   estimate time step ...", verbose)
         est = md.estimate_dtmax(inputs, f32(CFL_ESTIMATE))
-        dtmax = f32(est["dtmax"])
-        log_info(
-            "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"
-            % (
-                float(dtmax),
-                f32(est["Vp"]),
-                f32(est["L"]),
-                int(est["i"]),
-                int(est["k"]),
-            ),
-            verbose,
-        )
+        log_est = {
+            "dtmax": float(est["dtmax"]),
+            "Vp": float(est["Vp"]),
+            "L": float(est["L"]),
+            # Convert local array indices to global grid-array indices.
+            "i": int(est["i"]) + int(getattr(inputs, "gi0", 0)),
+            "k": int(est["k"]) + int(getattr(inputs, "gk0", 0)),
+        }
+        if parallel is not None and parallel.size > 1:
+            # Global timestep is the minimum over all process blocks; any
+            # local violation therefore triggers the global stability check.
+            global_min = parallel.allreduce_min(log_est["dtmax"])
+            all_est = parallel.gather_to_root(log_est)
+            dtmax = f32(global_min)
+            if parallel.rank == 0:
+                rep = min(
+                    all_est,
+                    key=lambda e: (e["dtmax"], e["k"], e["i"]),
+                )
+                log_info(
+                    "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"
+                    % (
+                        float(dtmax),
+                        f32(rep["Vp"]),
+                        f32(rep["L"]),
+                        int(rep["i"]),
+                        int(rep["k"]),
+                    ),
+                    verbose,
+                )
+        else:
+            dtmax = f32(est["dtmax"])
+            log_info(
+                "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"
+                % (
+                    float(dtmax),
+                    f32(log_est["Vp"]),
+                    f32(log_est["L"]),
+                    int(log_est["i"]),
+                    int(log_est["k"]),
+                ),
+                verbose,
+            )
         if dtmax <= 0.0:
             raise RuntimeError("ERROR: maximum dt <= 0, stop running")
         if dt is None:

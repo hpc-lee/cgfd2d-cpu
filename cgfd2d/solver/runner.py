@@ -23,7 +23,12 @@ from ..localization import (
 from ..parallel import ParallelContext, local_boundary_dict
 from .inputs import SolverInputs
 from .outputs import OutputWriters, estimate_snapshot_bytes
-from .progress import log_detail, log_diagnostic, log_info
+from .progress import (
+    log_detail,
+    log_diagnostic,
+    log_info,
+    set_log_enabled,
+)
 from .setup import prepare_grid, prepare_medium, prepare_metric
 from .time import resolve_time
 
@@ -33,6 +38,9 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     torch.set_num_threads(1)
     t_start = time.perf_counter()
     is_root = parallel is None or parallel.rank == 0
+    set_log_enabled(is_root)
+    if parallel is not None and not is_root:
+        warnings.simplefilter("ignore")
     ni, nk = cfg.grid.shape
 
     # Stage 1 input: user station and source descriptions.
@@ -60,7 +68,8 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     inputs = SolverInputs.from_grid_and_fd(gd, fd_tables)
     md = prepare_medium(cfg, inputs, verbose=verbose, parallel=parallel)
 
-    dt, t0, steps = resolve_time(cfg, inputs, md, verbose=verbose)
+    dt, t0, steps = resolve_time(cfg, inputs, md, verbose=verbose,
+                                 parallel=parallel)
 
     # Stage 2 consumes only localized source indices/offsets.
     src_data = source_mod.build_local_source_data(
