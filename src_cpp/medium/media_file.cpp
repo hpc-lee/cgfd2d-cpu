@@ -86,9 +86,18 @@ int media_type_code(const std::string& name) {
   return -1;
 }
 
-std::string nc_message(int status) {
-  return std::string(nc_strerror(status));
-}
+class NcFileGuard {
+ public:
+  explicit NcFileGuard(int ncid) : ncid_(ncid) {}
+  ~NcFileGuard() {
+    if (ncid_ >= 0) nc_close(ncid_);
+  }
+  NcFileGuard(const NcFileGuard&) = delete;
+  NcFileGuard& operator=(const NcFileGuard&) = delete;
+
+ private:
+  int ncid_;
+};
 
 } // namespace
 
@@ -156,9 +165,6 @@ GridModel read_grid_file(const std::string& path, float xmin_req,
 
   int nprop = 0;
   const char* const* names = media_field_names(mt, nprop);
-  if (names == nullptr) {
-    throw std::invalid_argument("Error: Unknow media");
-  }
   std::vector<std::string> field_names;
   field_names.emplace_back("elevation");
   for (int p = 0; p < nprop; p++) field_names.emplace_back(names[p]);
@@ -228,51 +234,45 @@ void read_import_medium(Medium& md, const Grid& gd,
   int status = nc_open(path.c_str(), NC_NOWRITE, &ncid);
   if (status != NC_NOERR) {
     throw std::runtime_error("Error: cannot open media file " + path + ": " +
-                             nc_message(status));
+                             nc_strerror(status));
   }
-  try {
-    for (const std::string& name : md.component_names()) {
-      int varid = -1;
-      status = nc_inq_varid(ncid, name.c_str(), &varid);
-      if (status != NC_NOERR) {
-        throw std::runtime_error("missing imported medium component: " +
-                                 name);
-      }
-      int ndims = 0;
-      status = nc_inq_varndims(ncid, varid, &ndims);
-      if (status != NC_NOERR || ndims != 2) {
-        throw std::runtime_error(
-            "imported medium component shape mismatch: " + name);
-      }
-      int dimids[2] = {0, 0};
-      status = nc_inq_vardimid(ncid, varid, dimids);
-      if (status != NC_NOERR) {
-        throw std::runtime_error(
-            "imported medium component shape mismatch: " + name);
-      }
-      size_t dim0 = 0, dim1 = 0;
-      if (nc_inq_dimlen(ncid, dimids[0], &dim0) != NC_NOERR ||
-          nc_inq_dimlen(ncid, dimids[1], &dim1) != NC_NOERR ||
-          dim0 != static_cast<size_t>(gd.nk) ||
-          dim1 != static_cast<size_t>(gd.ni)) {
-        throw std::runtime_error(
-            "imported medium component shape mismatch: " + name);
-      }
-      std::vector<float> data(static_cast<size_t>(gd.nk) *
-                              static_cast<size_t>(gd.ni));
-      status = nc_get_var_float(ncid, varid, data.data());
-      if (status != NC_NOERR) {
-        throw std::runtime_error(
-            "cannot read imported medium component " + name + ": " +
-            nc_message(status));
-      }
-      md.set_component_physical(gd, name, data.data());
+  NcFileGuard guard(ncid);
+  for (const std::string& name : md.component_names()) {
+    int varid = -1;
+    status = nc_inq_varid(ncid, name.c_str(), &varid);
+    if (status != NC_NOERR) {
+      throw std::runtime_error("missing imported medium component: " + name);
     }
-  } catch (...) {
-    nc_close(ncid);
-    throw;
+    int ndims = 0;
+    status = nc_inq_varndims(ncid, varid, &ndims);
+    if (status != NC_NOERR || ndims != 2) {
+      throw std::runtime_error(
+          "imported medium component shape mismatch: " + name);
+    }
+    int dimids[2] = {0, 0};
+    status = nc_inq_vardimid(ncid, varid, dimids);
+    if (status != NC_NOERR) {
+      throw std::runtime_error(
+          "imported medium component shape mismatch: " + name);
+    }
+    size_t dim0 = 0, dim1 = 0;
+    if (nc_inq_dimlen(ncid, dimids[0], &dim0) != NC_NOERR ||
+        nc_inq_dimlen(ncid, dimids[1], &dim1) != NC_NOERR ||
+        dim0 != static_cast<size_t>(gd.nk) ||
+        dim1 != static_cast<size_t>(gd.ni)) {
+      throw std::runtime_error(
+          "imported medium component shape mismatch: " + name);
+    }
+    std::vector<float> data(static_cast<size_t>(gd.nk) *
+                            static_cast<size_t>(gd.ni));
+    status = nc_get_var_float(ncid, varid, data.data());
+    if (status != NC_NOERR) {
+      throw std::runtime_error(
+          "cannot read imported medium component " + name + ": " +
+          nc_strerror(status));
+    }
+    md.set_component_physical(gd, name, data.data());
   }
-  nc_close(ncid);
 }
 
 } // namespace media_detail
