@@ -20,6 +20,7 @@ from .models import (
 from .schema import (
     BOUNDARY_SIDES,
     BOUNDARY_TYPES,
+    EQUIVALENT_METHODS,
     GRID_TYPES,
     MEDIUM_INPUT_METHODS,
     MEDIUM_KINDS,
@@ -385,11 +386,6 @@ def parse_medium(section: Any) -> MediumConfig:
             "convert the .md2lay file to .md2grd with the standalone command "
             "'cgfd2d-prepare-medium layer INPUT OUTPUT' and use input 'grid'"
         )
-    if "equivalent_method" in data:
-        raise ValueError(
-            "medium.equivalent_method has been removed; only local pointwise "
-            "interpolation is supported"
-        )
     if input_method not in MEDIUM_INPUT_METHODS:
         raise ValueError(
             f"medium.input: invalid value {input_method!r}; expected one of "
@@ -408,6 +404,10 @@ def parse_medium(section: Any) -> MediumConfig:
             raise ValueError(
                 "medium.grid_file: only valid for medium.input 'grid'"
             )
+        if "equivalent_method" in data:
+            raise ValueError(
+                "medium.equivalent_method: only valid for medium.input 'grid'"
+            )
     elif input_method == "grid":
         cfg.grid_file = _string(
             _required(data, "grid_file", "medium"), "medium.grid_file"
@@ -416,6 +416,20 @@ def parse_medium(section: Any) -> MediumConfig:
             raise ValueError(
                 "medium.directory: only valid for medium.input 'import'"
             )
+        method = _string(
+            data.get("equivalent_method", "loc"), "medium.equivalent_method"
+        )
+        if method == "tti":
+            raise ValueError(
+                "medium.equivalent_method: 'tti' has been removed; expected "
+                "one of " + ", ".join(EQUIVALENT_METHODS)
+            )
+        if method not in EQUIVALENT_METHODS:
+            raise ValueError(
+                "medium.equivalent_method: invalid value "
+                f"{method!r}; expected one of " + ", ".join(EQUIVALENT_METHODS)
+            )
+        cfg.equivalent_method = method
     else:
         for field in ("directory", "grid_file"):
             if field in data:
@@ -423,6 +437,10 @@ def parse_medium(section: Any) -> MediumConfig:
                     f"medium.{field}: only valid for medium.input "
                     "'import' or 'grid'"
                 )
+        if "equivalent_method" in data:
+            raise ValueError(
+                "medium.equivalent_method: only valid for medium.input 'grid'"
+            )
 
     visco = data.get("viscoelastic")
     if medium_type == "viscoelastic_iso":

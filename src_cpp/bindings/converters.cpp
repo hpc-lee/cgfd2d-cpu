@@ -12,14 +12,17 @@ GridModel parse_grid_model(const py::dict& d) {
   gm.media_type_code = d.contains("media_type_code")
                            ? d["media_type_code"].cast<int>()
                            : -1;
+  gm.NL = d["NL"].cast<int>();
+  gm.NGz = d["NGz"].cast<std::vector<int>>();
   gm.NI = d["NI"].cast<int>();
   gm.NX = d["NX"].cast<int>();
   gm.MINX = d["MINX"].cast<float>();
   gm.DX = d["DX"].cast<float>();
   for (auto item : d) {
     std::string key = py::str(item.first);
-    if (key == "media_type_code" || key == "media_type" || key == "NI" ||
-        key == "NX" || key == "MINX" || key == "DX") {
+    if (key == "media_type_code" || key == "media_type" || key == "NL" ||
+        key == "NGz" || key == "NI" || key == "NX" || key == "MINX" ||
+        key == "DX") {
       continue;
     }
     if (is_tensor_like(item.second)) {
@@ -59,7 +62,10 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
     }
   } else if (input == "grid") {
     GridModel gm = parse_grid_model(d["grid_model"].cast<py::dict>());
-    md.build_grid_medium(gd, gm);
+    std::string method = d.contains("equivalent_method")
+                             ? d["equivalent_method"].cast<std::string>()
+                             : "loc";
+    md.build_grid_medium(gd, gm, method);
   } else if (input == "layer") {
     throw std::runtime_error(
         "layer medium input is no longer supported; convert the .md2lay "

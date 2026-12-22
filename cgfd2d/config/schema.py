@@ -15,6 +15,7 @@ MEDIUM_KINDS = {
     "viscoelastic_iso": 5,
 }
 MEDIUM_INPUT_METHODS = ("code", "import", "grid")
+EQUIVALENT_METHODS = ("loc", "har", "ari")
 VISCO_KINDS = {
     "graves": 1,
     "gmb": 2,
@@ -48,6 +49,7 @@ MEDIUM_KEYS = (
     "input",
     "directory",
     "grid_file",
+    "equivalent_method",
     "viscoelastic",
 )
 VISCOELASTIC_KEYS = (

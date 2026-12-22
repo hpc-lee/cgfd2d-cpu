@@ -52,7 +52,8 @@ struct Medium {
                               const float* phys);
 
   // Grid-medium pointwise interpolation (implemented in media_grid.cpp)
-  void build_grid_medium(const Grid& g, const GridModel& gm);
+  void build_grid_medium(const Grid& g, const GridModel& gm,
+                         const std::string& method);
 
   std::vector<std::string> component_names() const;
   bool has_component(const std::string& name) const;

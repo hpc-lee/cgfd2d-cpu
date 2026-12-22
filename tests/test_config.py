@@ -118,7 +118,7 @@ class TestConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.parse_config(raw)
 
-    def test_removed_layer_and_equivalent_method_rejected(self):
+    def test_layer_rejected_and_equivalent_methods(self):
         raw = _minimal_raw()
         raw["medium"] = {
             "type": "elastic_iso",
@@ -128,16 +128,34 @@ class TestConfig(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             config.parse_config(raw)
         self.assertIn("cgfd2d-prepare-medium", str(ctx.exception))
+        for method in ("loc", "har", "ari"):
+            raw = _minimal_raw()
+            raw["medium"] = {
+                "type": "elastic_iso",
+                "input": "grid",
+                "grid_file": "m.md2grd",
+                "equivalent_method": method,
+            }
+            cfg = config.parse_config(raw)
+            self.assertEqual(cfg.medium.equivalent_method, method)
         raw = _minimal_raw()
         raw["medium"] = {
             "type": "elastic_iso",
             "input": "grid",
             "grid_file": "m.md2grd",
-            "equivalent_method": "har",
+            "equivalent_method": "tti",
         }
         with self.assertRaises(ValueError) as ctx:
             config.parse_config(raw)
-        self.assertIn("equivalent_method", str(ctx.exception))
+        self.assertIn("tti", str(ctx.exception))
+        raw = _minimal_raw()
+        raw["medium"] = {
+            "type": "elastic_iso",
+            "input": "code",
+            "equivalent_method": "har",
+        }
+        with self.assertRaises(ValueError):
+            config.parse_config(raw)
 
     def test_keep_three_digits(self):
         dt = np.float32(0.003064)

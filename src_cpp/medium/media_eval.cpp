@@ -70,14 +70,16 @@ GridFieldCache::GridFieldCache(const GridModel& gm, int media_type) {
   }
 }
 
-void assign_grid_point(size_t ix, size_t iz, const Point2& A,
-                       const GridFieldCache& cache,
-                       const std::vector<float>& xvec, float* var) {
+int assign_grid_point(size_t ix, size_t iz, const Point2& A,
+                      const GridFieldCache& cache,
+                      const std::vector<float>& xvec,
+                      const std::set<int>& layer_indx, float* var) {
   int NI = cache.NI;
   int NX = cache.NX;
   float MINX = cache.MINX;
   float DX = cache.DX;
   float MAXX = MINX + (NX - 1) * DX;
+  int isPointOnInter = 0;
   if (A.x < MINX || A.x > MAXX) {
     throw std::runtime_error(
         "Error: Grid(" + std::to_string(ix) + ", " + std::to_string(iz) +
@@ -93,6 +95,10 @@ void assign_grid_point(size_t ix, size_t iz, const Point2& A,
   }
   int mi = findLastGreaterEqualIndex(static_cast<float>(A.z),
                                      elevation.data(), NI);
+  if (layer_indx.count(mi) &&
+      isEqual(static_cast<float>(A.z), elevation[mi])) {
+    isPointOnInter = 1;
+  }
   float dis_r = 1.0 / 2.0;
   if (mi >= 0 && mi + 1 < NI) {
     if (std::fabs(elevation[mi + 1] - elevation[mi]) > 1e-6) {
@@ -105,7 +111,6 @@ void assign_grid_point(size_t ix, size_t iz, const Point2& A,
         xvec, cache.field[prop] + static_cast<size_t>(row) * NX,
         static_cast<float>(A.x));
   };
-
   if (mi == -1) {
     int mi2 = findLastGreaterEqualIndex(elevation[0], elevation.data(), NI);
     for (int p = 0; p < cache.nprop; p++) {
@@ -116,11 +121,8 @@ void assign_grid_point(size_t ix, size_t iz, const Point2& A,
       var[p] = interp_row(mi, p);
     }
   } else {
-    // Adjacent rows with the same elevation represent a sharp interface.
-    // At that elevation average the two sides, matching the previous loc
-    // behavior without needing explicit layer metadata.
     if (mi > 0 && isEqual(elevation[mi], static_cast<float>(A.z)) &&
-        elevation[mi] == elevation[mi - 1]) {
+        layer_indx.count(mi)) {
       mi--;
       dis_r = 1.0 / 2.0;
     }
@@ -128,6 +130,72 @@ void assign_grid_point(size_t ix, size_t iz, const Point2& A,
       float v0 = interp_row(mi, p);
       float v1 = interp_row(mi + 1, p);
       var[p] = v0 + (v1 - v0) * dis_r;
+    }
+  }
+  return isPointOnInter;
+}
+
+namespace {
+
+int layer_number_at_point_impl(const Point2& A, int NL,
+                               const std::vector<int>& NGz, int NX,
+                               const std::vector<float>& xvec,
+                               const float* elev_arr) {
+  SmallVec<float, 16> elevation;
+  elevation.assign(NL, -FLT_MAX);
+  int ni = 0;
+  for (int nl = 0; nl < NL; nl++) {
+    elevation[nl] = LinearInterpolation(
+        xvec, elev_arr + static_cast<size_t>(ni) * NX,
+        static_cast<float>(A.x));
+    ni += NGz[nl];
+  }
+  int mi = findLastGreaterEqualIndex(static_cast<float>(A.z),
+                                     elevation.data(), NL);
+  if (mi == -1) {
+    mi = findLastGreaterEqualIndex(elevation[0], elevation.data(), NL);
+  }
+  return mi;
+}
+
+} // namespace
+
+int LayerNumberAtPoint(const Point2& A, int NL, const std::vector<int>& NGz,
+                       const GridModel& gm) {
+  int NX = gm.NX;
+  std::vector<float> XVEC(static_cast<size_t>(NX));
+  for (int i = 0; i < NX; i++) XVEC[static_cast<size_t>(i)] = gm.MINX + gm.DX * i;
+  const auto& arr = gm.get("elevation");
+  return layer_number_at_point_impl(A, NL, NGz, NX, XVEC, arr.data());
+}
+
+void MarkLayerNumber(int grid_type, const std::vector<float>& Hx,
+                     const std::vector<float>& Hz, size_t nx, size_t nz,
+                     int NL, const std::vector<int>& NGz, int* MaterNum,
+                     const GridModel& gm) {
+  int NX = gm.NX;
+  std::vector<float> XVEC(static_cast<size_t>(NX));
+  for (int i = 0; i < NX; i++) XVEC[static_cast<size_t>(i)] = gm.MINX + gm.DX * i;
+  const float* elev_arr = gm.get("elevation").data();
+  size_t siz_slice = nx * nz;
+  if (grid_type == GRID_CART) {
+    for (size_t k = 0; k < nz; k++)
+      for (size_t i = 0; i < nx; i++) {
+        size_t indx = i + k * nx;
+        MaterNum[indx] = layer_number_at_point_impl(
+            Point2(Hx[i], Hz[k]), NL, NGz, NX, XVEC, elev_arr);
+      }
+  } else if (grid_type == GRID_VMAP) {
+    for (size_t k = 0; k < nz; k++)
+      for (size_t i = 0; i < nx; i++) {
+        size_t indx = i + k * nx;
+        MaterNum[indx] = layer_number_at_point_impl(
+            Point2(Hx[i], Hz[indx]), NL, NGz, NX, XVEC, elev_arr);
+      }
+  } else if (grid_type == GRID_CURV) {
+    for (size_t i = 0; i < siz_slice; i++) {
+      MaterNum[i] = layer_number_at_point_impl(
+          Point2(Hx[i], Hz[i]), NL, NGz, NX, XVEC, elev_arr);
     }
   }
 }

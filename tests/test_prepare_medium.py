@@ -11,15 +11,19 @@ def read_grid_tokens(path):
     with open(path, "r") as f:
         toks = f.read().split()
     media_type = toks[0]
-    ni = int(toks[1])
-    nx = int(toks[2])
-    minx = float(toks[3])
-    dx = float(toks[4])
+    nl = int(toks[1])
+    ngz = [int(toks[2 + i]) for i in range(nl)]
+    pos = 2 + nl
+    nx = int(toks[pos])
+    minx = float(toks[pos + 1])
+    dx = float(toks[pos + 2])
+    pos += 3
+    ni = sum(ngz)
     ncol = len(pm.GRID_FIELDS[media_type])
     vals = torch.tensor(
-        [float(v) for v in toks[5:]], dtype=torch.float32
+        [float(v) for v in toks[pos:]], dtype=torch.float32
     ).reshape(ni, nx, ncol)
-    return media_type, ni, nx, minx, dx, vals
+    return media_type, nl, ngz, ni, nx, minx, dx, vals
 
 
 class TestPrepareMedium(unittest.TestCase):
@@ -43,8 +47,10 @@ class TestPrepareMedium(unittest.TestCase):
             info = pm.convert_layer_file(
                 inp, out, samples_per_layer=3
             )
-            mt, ni, nx, minx, dx, rows = read_grid_tokens(out)
+            mt, nl, ngz, ni, nx, minx, dx, rows = read_grid_tokens(out)
         self.assertEqual(mt, "elastic_isotropic")
+        self.assertEqual(nl, 2)
+        self.assertEqual(ngz, [3, 3])
         self.assertEqual((ni, nx), (6, 3))
         self.assertAlmostEqual(minx, -100.0, places=5)
         self.assertAlmostEqual(dx, 100.0, places=5)
@@ -89,13 +95,15 @@ class TestPrepareMedium(unittest.TestCase):
                 z0=-300.0, dz=10.0, z_order="ascending",
                 fields=["vp", "rho"], layout="fzx",
             )
-            mt, ni, nx, minx, dx, rows = read_grid_tokens(out)
+            mt, nl, ngz, ni, nx, minx, dx, rows = read_grid_tokens(out)
         self.assertEqual(mt, "acoustic_isotropic")
-        self.assertEqual((ni, nx), (3, 2))
-        self.assertEqual(info["NI"], 3)
-        # top-to-bottom rows: z = -280, -290, -300
+        self.assertEqual(nl, 2)
+        self.assertEqual(ngz, [2, 2])
+        self.assertEqual((ni, nx), (4, 2))
+        self.assertEqual(info["NI"], 4)
+        # pair of rows per interval: -280/-290 then -290/-300
         torch.testing.assert_close(
-            rows[:, 0, 0], torch.tensor([-280.0, -290.0, -300.0])
+            rows[:, 0, 0], torch.tensor([-280.0, -290.0, -290.0, -300.0])
         )
         # channel order becomes rho, vp
         torch.testing.assert_close(
@@ -104,6 +112,7 @@ class TestPrepareMedium(unittest.TestCase):
         torch.testing.assert_close(
             rows[0, :, 2], torch.tensor([3400.0, 3500.0])
         )
+        torch.testing.assert_close(rows[1], rows[2])
 
     def test_unknown_layer_media_type(self):
         content = "bogus_type\n1\n2\n0 0 1 1\n0 1 1 1\n"

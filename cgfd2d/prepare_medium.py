@@ -5,15 +5,17 @@ simulation.  It converts either a layered description (``.md2lay``) or a
 regular Cartesian-grid medium (for example a raw ``.bin`` property table) into
 the regular-grid ``.md2grd`` table read by ``cgfd2d``.
 
-The output file contains no layer structure::
+The output file retains the layered grid-table layout used by ``har``/``ari``::
 
     media_type
-    NI
+    NL
+    NGz[0] ... NGz[NL - 1]
     NX MINX DX
-    elevation prop_1 ... prop_p     # NI * NX rows, ordered by row then column
+    elevation prop_1 ... prop_p     # NI * NX entries, grouped by layer/row
 
 Rows are ordered from top to bottom; values are linearly interpolated between
-adjacent columns and adjacent rows during simulation.
+adjacent columns and adjacent rows during simulation.  Adjacent layers repeat
+the boundary elevation row.
 """
 
 from __future__ import annotations
@@ -197,11 +199,12 @@ def _format_grid_lines(rows: torch.Tensor) -> Iterable[str]:
 
 
 def write_grid_file(path: str, media_type: str, rows: torch.Tensor,
-                    minx: float, dx: float) -> None:
-    """Write a regular-grid media table to ``path``.
+                    ngz: Sequence[int], minx: float, dx: float) -> None:
+    """Write a layered regular-grid media table to ``path``.
 
     ``rows`` has shape ``(NI, NX, 1 + nprop)`` in row-major order, with
-    elevation in the first column and properties following.
+    elevation in the first column and properties following.  ``ngz`` lists
+    the number of rows in each layer and must sum to ``NI``.
     """
     if media_type not in MEDIA_TYPE_CODES:
         raise ValueError(f"Error: unsupported media_type={media_type}")
@@ -216,9 +219,17 @@ def write_grid_file(path: str, media_type: str, rows: torch.Tensor,
     NI, NX, _ = rows.shape
     if NI < 1 or NX < 2:
         raise ValueError("Error: grid requires NI >= 1 and NX >= 2")
+    ngz_list = [int(n) for n in ngz]
+    if not ngz_list or any(n < 1 for n in ngz_list):
+        raise ValueError("Error: grid requires at least one non-empty layer")
+    if sum(ngz_list) != NI:
+        raise ValueError(
+            "Error: layer row counts do not sum to the number of grid rows"
+        )
     lines = [
         media_type,
-        str(NI),
+        str(len(ngz_list)),
+        " ".join(str(n) for n in ngz_list),
         f"{NX} {format(float(minx), '.9g')} {format(float(dx), '.9g')}",
     ]
     lines.extend(_format_grid_lines(rows))
@@ -232,7 +243,7 @@ def _layer_grid_rows(layer_data: Dict[str, Any],
                      vertical_spacing: float,
                      samples_per_layer: Optional[int],
                      bottom_elevation: Optional[float]
-                     ) -> torch.Tensor:
+                     ) -> Tuple[torch.Tensor, List[int]]:
     interfaces = layer_data["interfaces"]
     NI = layer_data["NI"]
     NX = x_grid.numel()
@@ -259,6 +270,7 @@ def _layer_grid_rows(layer_data: Dict[str, Any],
         bottom_last = resampled[NI - 1]["elevation"] - thickness
 
     layer_rows: List[torch.Tensor] = []
+    ngz_list: List[int] = []
     for nl in range(NI):
         top = resampled[nl]["elevation"]
         if nl + 1 < NI:
@@ -300,7 +312,8 @@ def _layer_grid_rows(layer_data: Dict[str, Any],
             [elev.unsqueeze(2)] + props, dim=2
         )
         layer_rows.append(row)
-    return torch.cat(layer_rows, dim=0)
+        ngz_list.append(nvert)
+    return torch.cat(layer_rows, dim=0), ngz_list
 
 
 def convert_layer_file(input_path: str, output_path: str,
@@ -361,14 +374,16 @@ def convert_layer_file(input_path: str, output_path: str,
             + float(xlo)
         )
 
-    rows = _layer_grid_rows(
+    rows, ngz = _layer_grid_rows(
         layer_data, fields, x_grid, vertical_spacing,
         samples_per_layer, bottom_elevation,
     )
     minx = float(x_grid[0].item())
-    write_grid_file(output_path, media_type, rows, minx, dx_value)
+    write_grid_file(output_path, media_type, rows, ngz, minx, dx_value)
     return {
         "media_type": media_type,
+        "NL": len(ngz),
+        "NGz": ngz,
         "NI": int(rows.shape[0]),
         "NX": int(rows.shape[1]),
         "MINX": minx,
@@ -425,15 +440,17 @@ def convert_regular_grid(input_path: str, output_path: str,
     ``x`` (horizontal) and ``f`` (property field), ordered according to
     ``layout`` (for example ``"zxf"`` or ``"fzx"``).  Vertical samples are
     placed at ``z0 + k*dz`` for ascending order or ``z0 - k*dz`` for
-    descending order.  Output rows are ordered from top (largest elevation)
-    to bottom and contain one row per input vertical sample height.
+    descending order.  Each adjacent pair of vertical sample heights is
+    written as one layer with two rows: the upper height and properties, then
+    the lower height and properties.  Adjacent layers repeat the boundary
+    height row.
     """
     if media_type not in MEDIA_TYPE_CODES:
         raise ValueError(f"Error: unsupported media_type={media_type}")
     if nx < 2:
         raise ValueError("Error: nx must be >= 2")
-    if nz < 1:
-        raise ValueError("Error: nz must be >= 1")
+    if nz < 2:
+        raise ValueError("Error: nz must be >= 2")
     if dx <= 0.0 or dz <= 0.0:
         raise ValueError("Error: dx and dz must be > 0")
     if z_order not in ("ascending", "descending"):
@@ -470,12 +487,20 @@ def convert_regular_grid(input_path: str, output_path: str,
             raise ValueError("Error: vertical sample heights must decrease")
     order_idx = [fields.index(name) for name in expected_fields]
     arr = arr[:, :, order_idx]
-    elev = z_coords.reshape(nz, 1, 1).expand(nz, nx, 1)
-    rows = torch.cat([elev, arr], dim=2)
-    write_grid_file(output_path, media_type, rows, float(x0), float(dx))
+    top_elev = z_coords[:-1].reshape(nz - 1, 1, 1).expand(nz - 1, nx, 1)
+    bot_elev = z_coords[1:].reshape(nz - 1, 1, 1).expand(nz - 1, nx, 1)
+    upper = torch.cat([top_elev, arr[:-1]], dim=2)
+    lower = torch.cat([bot_elev, arr[1:]], dim=2)
+    rows = torch.stack([upper, lower], dim=1).reshape(
+        2 * (nz - 1), nx, 1 + nfields
+    )
+    ngz = [2] * (nz - 1)
+    write_grid_file(output_path, media_type, rows, ngz, float(x0), float(dx))
     return {
         "media_type": media_type,
-        "NI": nz,
+        "NL": nz - 1,
+        "NGz": ngz,
+        "NI": 2 * (nz - 1),
         "NX": nx,
         "MINX": float(x0),
         "DX": float(dx),

@@ -1,11 +1,14 @@
+import json
 import os
 import tempfile
 import unittest
+import warnings
 
 import numpy as np
 import torch
 
 from cgfd2d import _core
+from cgfd2d import config, solver
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d.solver.inputs import SolverInputs
@@ -31,6 +34,7 @@ def build_medium(gd, **overrides):
         "min_freq": 0.0,
         "max_freq": 0.0,
         "input": "code",
+        "equivalent_method": "loc",
     }
     params.update(overrides)
     return _core.build_medium(make_inputs(gd), params)
@@ -120,7 +124,7 @@ class TestGridMedium(unittest.TestCase):
             np.testing.assert_array_equal(e1[name], e2[name])
 
     def test_grid_medium_uniform_matches_code(self):
-        lines = ["elastic_isotropic", "1", "101 -30 10"]
+        lines = ["elastic_isotropic", "1", "1", "101 -30 10"]
         for _ in range(101):
             lines.append("0 1500 3000 2000")
         content = "\n".join(lines) + "\n"
@@ -180,6 +184,92 @@ class TestGridMedium(unittest.TestCase):
                         )
                 md = build_medium(gd, **overrides)
                 self.assertEqual(list(md.export().keys()), expected)
+
+    def _write_two_layer_acoustic_grid(self, path):
+        lines = ["acoustic_isotropic", "2", "2 2", "17 -30 10"]
+        rows = [
+            (50.0, 1500.0, 3000.0),
+            (-5.0, 1500.0, 3000.0),
+            (-5.0, 2000.0, 3500.0),
+            (-100.0, 2000.0, 3500.0),
+        ]
+        for elev, rho, vp in rows:
+            for _ in range(17):
+                lines.append(f"{elev} {rho} {vp}")
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+
+    def test_har_ari_acoustic_equivalent_media(self):
+        gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -30.0)
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "m.md2grd")
+            self._write_two_layer_acoustic_grid(path)
+            gm = media_io.parse_grid_file(path, float(gd.xmin),
+                                          float(gd.xmax))
+            loc = build_medium(
+                gd, kind=1, input="grid", grid_model=gm,
+                equivalent_method="loc",
+            ).export()
+            har = build_medium(
+                gd, kind=1, input="grid", grid_model=gm,
+                equivalent_method="har",
+            ).export()
+            ari = build_medium(
+                gd, kind=1, input="grid", grid_model=gm,
+                equivalent_method="ari",
+            ).export()
+        torch.testing.assert_close(har["rho"], ari["rho"])
+        self.assertTrue(bool((har["kappa"] <= ari["kappa"]).all()))
+        self.assertTrue(bool((har["kappa"] < ari["kappa"]).any()))
+        self.assertTrue(bool((ari["kappa"] != loc["kappa"]).any()))
+
+    def test_har_warns_for_single_layer_grid(self):
+        with tempfile.TemporaryDirectory() as td:
+            grid_path = os.path.join(td, "single.md2grd")
+            lines = ["acoustic_isotropic", "1", "1", "17 -30 10"]
+            for _ in range(17):
+                lines.append("0 1500 3000")
+            with open(grid_path, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            src_path = os.path.join(td, "source.json")
+            with open(src_path, "w") as f:
+                json.dump({
+                    "event": "evt_har",
+                    "coordinate_type": "physical",
+                    "depth_from_surface": False,
+                    "mechanism": "moment",
+                    "stf": {"type": "analytic", "length": 0.1},
+                    "sources": [{
+                        "x": 50.0, "z": -10.0, "tstart": 0.0,
+                        "wavelet": {
+                            "type": "ricker", "coefficients": [5.0, 0.08]
+                        },
+                        "moment": {"xx": 1e8, "zz": 1e8, "xz": 0.0},
+                    }],
+                }, f)
+            out_dir = os.path.join(td, "out")
+            raw = {
+                "grid": {"shape": [11, 7], "type": "cartesian",
+                         "origin": [0.0, -30.0], "spacing": [10.0, 10.0]},
+                "metric": {"type": "calculate"},
+                "time": {"dt": 0.002, "steps": 1, "check_stability": False},
+                "boundaries": {s: {"type": "none"} for s in
+                               ("x_left", "x_right", "z_bottom", "z_top")},
+                "medium": {"type": "acoustic_iso", "input": "grid",
+                           "grid_file": grid_path,
+                           "equivalent_method": "har"},
+                "source": {"file": src_path},
+                "snapshots": [],
+                "receiver_lines": [],
+                "output": {"directory": out_dir, "export_grid": False,
+                           "export_metric": False, "export_medium": False},
+            }
+            cfg = config.parse_config(raw)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                solver.run_simulation(cfg)
+        messages = [str(w.message) for w in caught]
+        self.assertTrue(any("no averaging" in m for m in messages))
 
     def test_medium_kind_components(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)

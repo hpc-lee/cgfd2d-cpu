@@ -35,6 +35,8 @@ enum class ViscoKind : int { None = 0, Graves = 1, GMB = 2 };
 
 struct GridModel {
   int media_type_code = -1;
+  int NL = 0;
+  std::vector<int> NGz;
   int NI = 0;
   int NX = 0;
   float MINX = 0.0f;

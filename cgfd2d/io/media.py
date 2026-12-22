@@ -56,11 +56,12 @@ def _check_media_type(media_type: str, path: str) -> None:
 
 
 def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
-    """Parse a regular-grid media file (.md2grd) restricted to [Xmin, Xmax].
+    """Parse a layered regular-grid media file (.md2grd) within [Xmin, Xmax].
 
-    File layout: media type, NI rows, then ``NX MINX DX``, followed by
-    ``NI * NX`` entries of ``elevation prop_1 ... prop_p`` ordered by row
-    (top to bottom) and then by column.
+    File layout: media type, layer count NL, NGz for each layer, then
+    ``NX MINX DX``, followed by ``NI * NX`` entries grouped by layer and row
+    (top to bottom) and then by column.  Adjacent layers repeat the interface
+    elevation row.
     """
     toks = list(iter_media_tokens(path))
     if not toks:
@@ -73,22 +74,44 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
     pos = 1
     if pos >= len(toks):
         raise ValueError(
-            f"Error: The GRID MEDIA FILE is wrong, please give the number "
-            f"of rows! ({path})"
+            f"Error: The GRID MEDIA FILE is wrong, please give a number of "
+            f"layers! ({path})"
         )
     try:
-        NI = int(toks[pos])
+        NL = int(toks[pos])
     except ValueError:
         raise ValueError(
-            f"Error: The GRID MEDIA FILE is wrong, please give the number "
-            f"of rows! ({path})"
+            f"Error: The GRID MEDIA FILE is wrong, please give a number of "
+            f"layers! ({path})"
         )
     pos += 1
-    if NI < 1:
-        raise ValueError("Error: No enough rows (minimum is 1)!")
+    if NL < 1:
+        raise ValueError("Error: No enough layers (minimum is 1)!")
+    NGz = []
+    for i in range(NL):
+        if pos >= len(toks):
+            raise ValueError(
+                f"Error: please give the number of grids in the {i}-th "
+                f"layer! ({path})"
+            )
+        try:
+            n = int(toks[pos])
+        except ValueError:
+            raise ValueError(
+                f"Error: please give the number of grids in the {i}-th "
+                f"layer! ({path})"
+            )
+        if n < 1:
+            raise ValueError(
+                f"Error: each layer must have at least one row ({path})"
+            )
+        NGz.append(n)
+        pos += 1
+    NI = int(sum(NGz))
+
     if pos + 3 > len(toks):
         raise ValueError(
-            f"Error: please check the given media mesh range in {path}!"
+            f"Error: please check the given interfaces mesh in {path}!"
         )
     try:
         NX = int(toks[pos])
@@ -96,7 +119,7 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
         DX = f32(toks[pos + 2])
     except ValueError:
         raise ValueError(
-            f"Error: please check the given media mesh range in {path}!"
+            f"Error: please check the given interfaces mesh in {path}!"
         )
     pos += 3
     if NX < 2:
@@ -128,6 +151,17 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
         [float(tok) for tok in toks[pos:pos + nvalues]],
         dtype=torch.float32,
     ).reshape(NI, NX, ncol)
+    if NL >= 2:
+        ipoint = 0
+        for i in range(NL - 1):
+            ipoint += NGz[i]
+            if not bool(torch.equal(values[ipoint - 1, :, 0],
+                                    values[ipoint, :, 0])):
+                raise ValueError(
+                    f"Error: The last elevations of #{i} layer should "
+                    f"equal to the first elevations of #{i + 1} layer!, "
+                    f"please check {path}!"
+                )
     sub = values[:, ix0:ix1 + 1, :]
     if sub.shape[1] != nx:
         raise ValueError(
@@ -137,6 +171,8 @@ def parse_grid_file(path: str, Xmin: float, Xmax: float) -> Dict[str, Any]:
     result: Dict[str, Any] = {
         "media_type": media_type,
         "media_type_code": MEDIA_TYPE_CODES[media_type],
+        "NL": NL,
+        "NGz": NGz,
         "NI": NI,
         "NX": nx,
         "MINX": float(minx),

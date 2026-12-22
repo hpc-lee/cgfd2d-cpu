@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 from .. import _core
 from .. import grid as grid_mod
 
@@ -148,7 +150,8 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
         max_freq = 0.0
     way = med_cfg.input
     log_detail(
-        f"medium: type={med_cfg.type}, kind={medium_kind}, input={way}",
+        f"medium: type={med_cfg.type}, kind={medium_kind}, input={way}, "
+        f"equivalent_method={med_cfg.equivalent_method}",
         verbose,
     )
     if visco_cfg is not None:
@@ -166,6 +169,7 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
         "min_freq": min_freq,
         "max_freq": max_freq,
         "input": way,
+        "equivalent_method": med_cfg.equivalent_method,
     }
     if way == "code":
         log_info("generate simple medium in code ...", verbose)
@@ -177,9 +181,19 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
         )
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
-        params["grid_model"] = media_io.parse_grid_file(
+        grid_model = media_io.parse_grid_file(
             med_cfg.grid_file, float(inputs.xmin), float(inputs.xmax)
         )
+        if (med_cfg.equivalent_method in ("har", "ari")
+                and int(grid_model["NL"]) < 2):
+            warnings.warn(
+                f"medium.equivalent_method '{med_cfg.equivalent_method}': "
+                f"grid media file has {int(grid_model['NL'])} layer(s) and no "
+                "interface between layers; no averaging will be applied",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        params["grid_model"] = grid_model
     elif way == "layer":
         raise ValueError(
             "medium.input 'layer' is no longer supported by the simulation; "
