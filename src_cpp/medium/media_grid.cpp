@@ -5,6 +5,16 @@ namespace media_detail {
 
 namespace {
 
+inline float mean_float(float sum, int count) {
+  return static_cast<float>(static_cast<double>(sum) /
+                            static_cast<double>(count));
+}
+
+inline float harmonic_float(float inv_sum, int count) {
+  return static_cast<float>(static_cast<double>(count) /
+                            static_cast<double>(inv_sum));
+}
+
 // Shared interpolation context for one grid-media discretization call.
 struct GridEquivContext {
   GridFieldCache cache;
@@ -65,12 +75,11 @@ struct AcousticEquivPolicy {
   template <bool Harmonic>
   inline void store(Medium& md, size_t indx, const float* acc,
                     int num_dis) const {
+    md.density[indx] = mean_float(acc[0], num_dis);
     if constexpr (Harmonic) {
-      md.density[indx] = static_cast<float>(acc[0] / num_dis);
-      md.kappa[indx] = static_cast<float>(1.0 * num_dis / acc[1]);
+      md.kappa[indx] = harmonic_float(acc[1], num_dis);
     } else {
-      md.density[indx] = static_cast<float>(acc[0] / num_dis);
-      md.kappa[indx] = static_cast<float>(acc[1] / num_dis);
+      md.kappa[indx] = mean_float(acc[1], num_dis);
     }
   }
 };
@@ -95,16 +104,14 @@ struct IsoEquivPolicy {
   inline void store(Medium& md, size_t indx, const float* acc,
                     int num_dis) const {
     if constexpr (Harmonic) {
-      float har_mu = static_cast<float>(num_dis * 1.0 / acc[2]);
-      float har_kappa = static_cast<float>(num_dis * 1.0 / acc[1]);
-      float ari_rho = static_cast<float>(acc[0] / num_dis);
+      float har_mu = harmonic_float(acc[2], num_dis);
+      float har_kappa = harmonic_float(acc[1], num_dis);
+      float ari_rho = mean_float(acc[0], num_dis);
       store_iso_results(md, indx, har_kappa - har_mu, har_mu, ari_rho);
     } else {
-      store_iso_results(
-          md, indx,
-          static_cast<float>(acc[1] / (num_dis * 1.0)),
-          static_cast<float>(acc[2] / (num_dis * 1.0)),
-          static_cast<float>(acc[0] / (num_dis * 1.0)));
+      store_iso_results(md, indx, mean_float(acc[1], num_dis),
+                        mean_float(acc[2], num_dis),
+                        mean_float(acc[0], num_dis));
     }
   }
 };
@@ -161,14 +168,12 @@ struct StiffnessEquivPolicy {
                     int num_dis) const {
     for (int i = 0; i < count; i++) {
       if constexpr (Harmonic) {
-        (md.*(members[i]))[indx] =
-            static_cast<float>(1.0 * num_dis / acc[i]);
+        (md.*(members[i]))[indx] = harmonic_float(acc[i], num_dis);
       } else {
-        (md.*(members[i]))[indx] =
-            static_cast<float>(acc[i] / num_dis);
+        (md.*(members[i]))[indx] = mean_float(acc[i], num_dis);
       }
     }
-    md.density[indx] = static_cast<float>(acc[count] / num_dis);
+    md.density[indx] = mean_float(acc[count], num_dis);
   }
 };
 
