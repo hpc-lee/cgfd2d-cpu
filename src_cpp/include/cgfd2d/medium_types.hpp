@@ -39,8 +39,13 @@ struct GridModel {
   std::vector<int> NGz;
   int NI = 0;
   int NX = 0;
+  int COL0 = 0;       // global table column index of the first stored column
   float MINX = 0.0f;
   float DX = 0.0f;
+  // Origin used by the full-grid table context (to reproduce serial FP32
+  // interpolation values when only a local column window is stored).
+  int CONTEXT_IX0 = 0;
+  float CONTEXT_MINX = 0.0f;
   // Fields flattened as (NI, NX), keyed by field name (elevation, rho, vp, ...).
   std::unordered_map<std::string, std::vector<float>> fields;
 

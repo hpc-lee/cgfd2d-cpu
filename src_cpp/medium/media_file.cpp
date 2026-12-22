@@ -2,6 +2,7 @@
 
 #include <netcdf.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
@@ -111,7 +112,8 @@ class NcFileGuard {
 } // namespace
 
 GridModel read_grid_file(const std::string& path, float xmin_req,
-                         float xmax_req) {
+                         float xmax_req, float global_xmin,
+                         float global_xmax) {
   TokenReader reader(path);
   std::string media_type = reader.require(path, "media type");
   int mt = media_type_code(media_type);
@@ -171,6 +173,16 @@ GridModel read_grid_file(const std::string& path, float xmin_req,
         "Error: The given media range is smaller than the calculation grid "
         "range in x-direction!");
   }
+  // The reference full-grid selection starts at ix0_glob.  Keep that origin
+  // so local-window interpolation evaluates the exact same FP32 xvec values
+  // as the serial path.
+  int ix0_glob = ix0;
+  if (global_xmax > global_xmin) {
+    float gdiff0 = global_xmin - MINX;
+    float gr0 = gdiff0 / DX;
+    ix0_glob = static_cast<int>(gr0);
+  }
+  float minx_glob = static_cast<float>(ix0_glob) * DX + MINX;
 
   int nprop = 0;
   const char* const* names = media_field_names(mt, nprop);
@@ -231,8 +243,11 @@ GridModel read_grid_file(const std::string& path, float xmin_req,
 
   gm.NI = NI;
   gm.NX = nx;
+  gm.COL0 = ix0;
   gm.MINX = minx;
   gm.DX = DX;
+  gm.CONTEXT_IX0 = ix0_glob;
+  gm.CONTEXT_MINX = minx_glob;
   return gm;
 }
 
@@ -246,6 +261,14 @@ void read_import_medium(Medium& md, const Grid& gd,
                              nc_strerror(status));
   }
   NcFileGuard guard(ncid);
+  const int global_ni = gd.global_ni > 0 ? gd.global_ni : gd.ni;
+  const int global_nk = gd.global_nk > 0 ? gd.global_nk : gd.nk;
+  int gi_first = std::max(0, gd.gi0 - gd.fdx_nghosts);
+  int gi_end = std::min(global_ni, gd.gi0 + gd.ni + gd.fdx_nghosts);
+  int gk_first = std::max(0, gd.gk0 - gd.fdz_nghosts);
+  int gk_end = std::min(global_nk, gd.gk0 + gd.nk + gd.fdz_nghosts);
+  int data_ni = gi_end - gi_first;
+  int data_nk = gk_end - gk_first;
   for (const std::string& name : md.component_names()) {
     int varid = -1;
     status = nc_inq_varid(ncid, name.c_str(), &varid);
@@ -267,20 +290,29 @@ void read_import_medium(Medium& md, const Grid& gd,
     size_t dim0 = 0, dim1 = 0;
     if (nc_inq_dimlen(ncid, dimids[0], &dim0) != NC_NOERR ||
         nc_inq_dimlen(ncid, dimids[1], &dim1) != NC_NOERR ||
-        dim0 != static_cast<size_t>(gd.nk) ||
-        dim1 != static_cast<size_t>(gd.ni)) {
+        dim0 != static_cast<size_t>(global_nk) ||
+        dim1 != static_cast<size_t>(global_ni)) {
       throw std::runtime_error(
           "imported medium component shape mismatch: " + name);
     }
-    std::vector<float> data(static_cast<size_t>(gd.nk) *
-                            static_cast<size_t>(gd.ni));
-    status = nc_get_var_float(ncid, varid, data.data());
+    if (data_ni <= 0 || data_nk <= 0) {
+      throw std::runtime_error(
+          "imported medium local region is empty: " + name);
+    }
+    std::vector<float> data(static_cast<size_t>(data_nk) *
+                            static_cast<size_t>(data_ni));
+    size_t start[2] = {static_cast<size_t>(gk_first),
+                       static_cast<size_t>(gi_first)};
+    size_t count[2] = {static_cast<size_t>(data_nk),
+                       static_cast<size_t>(data_ni)};
+    status = nc_get_vara_float(ncid, varid, start, count, data.data());
     if (status != NC_NOERR) {
       throw std::runtime_error(
           "cannot read imported medium component " + name + ": " +
           nc_strerror(status));
     }
-    md.set_component_physical(gd, name, data.data());
+    md.set_component_physical_region(gd, name, data.data(), data_nk, data_ni,
+                                     gi_first, gk_first);
   }
 }
 

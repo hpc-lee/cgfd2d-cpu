@@ -96,6 +96,33 @@ def read_metric_file(directory: str):
 
 
 
+def read_coord_region(directory: str, i0: int, i1: int, k0: int, k1: int):
+    """Read a physical (k, i) coordinate window without loading the full grid."""
+    if i1 <= i0 or k1 <= k0:
+        raise ValueError("coordinate read region is empty")
+    path = os.path.join(directory, "coord_px0_pz0.nc")
+    with Dataset(path, "r") as ds:
+        _read_dataset(ds)
+        x = _to_tensor(ds.variables["x"][k0:k1, i0:i1]).contiguous()
+        z = _to_tensor(ds.variables["z"][k0:k1, i0:i1]).contiguous()
+    return x, z
+
+
+def read_metric_region(directory: str, names, i0: int, i1: int,
+                       k0: int, k1: int) -> Dict[str, torch.Tensor]:
+    """Read physical metric windows without loading the full arrays."""
+    if i1 <= i0 or k1 <= k0:
+        raise ValueError("metric read region is empty")
+    path = os.path.join(directory, "metric_px0_pz0.nc")
+    out = {}
+    with Dataset(path, "r") as ds:
+        _read_dataset(ds)
+        for name in names:
+            out[name] = _to_tensor(
+                ds.variables[name][k0:k1, i0:i1]
+            ).contiguous()
+    return out
+
 def _create_2d_variable(ds: Dataset, name: str):
     return ds.createVariable(name, "f4", ("k", "i"))
 

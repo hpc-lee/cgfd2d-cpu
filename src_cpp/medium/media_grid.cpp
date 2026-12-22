@@ -25,8 +25,11 @@ struct GridEquivContext {
       : cache(gm, media_type) {
     int NX = gm.NX;
     xvec.resize(static_cast<size_t>(NX));
-    for (int i = 0; i < NX; i++) xvec[static_cast<size_t>(i)] =
-        gm.MINX + gm.DX * i;
+    for (int i = 0; i < NX; i++) {
+      int gcol = gm.COL0 + i;
+      xvec[static_cast<size_t>(i)] =
+          gm.CONTEXT_MINX + gm.DX * static_cast<float>(gcol - gm.CONTEXT_IX0);
+    }
     int cum = 0;
     for (int i = 0; i < gm.NL - 1; i++) {
       cum += gm.NGz[static_cast<size_t>(i)];

@@ -34,9 +34,30 @@ class SolverInputs:
     zeta_z: torch.Tensor
     fd: Any
     source: Any = None
+    global_ni: int = 0
+    global_nk: int = 0
+    gi0: int = 0
+    gk0: int = 0
+    physical_left: bool = True
+    physical_right: bool = True
+    physical_bottom: bool = True
+    physical_top: bool = True
+    mpi_rank: int = 0
+    mpi_size: int = 1
+    npx: int = 1
+    npz: int = 1
+    neigh_x_low: int = -1
+    neigh_x_high: int = -1
+    neigh_z_low: int = -1
+    neigh_z_high: int = -1
+    global_xmin: float = 0.0
+    global_xmax: float = 0.0
+    global_zmin: float = 0.0
+    global_zmax: float = 0.0
 
     @classmethod
     def from_grid_and_fd(cls, grid, fd_tables) -> "SolverInputs":
+        physical = getattr(grid, "physical", (True, True, True, True))
         return cls(
             ni=grid.ni,
             nk=grid.nk,
@@ -60,4 +81,24 @@ class SolverInputs:
             zeta_x=grid.zeta_x,
             zeta_z=grid.zeta_z,
             fd=fd_tables,
+            global_ni=int(getattr(grid, "global_ni", grid.ni)),
+            global_nk=int(getattr(grid, "global_nk", grid.nk)),
+            gi0=int(getattr(grid, "gi0", 0)),
+            gk0=int(getattr(grid, "gk0", 0)),
+            physical_left=bool(physical[0]),
+            physical_right=bool(physical[1]),
+            physical_bottom=bool(physical[2]),
+            physical_top=bool(physical[3]),
+            mpi_rank=int(getattr(grid, "mpi_rank", 0)),
+            mpi_size=int(getattr(grid, "mpi_size", 1)),
+            npx=int(getattr(grid, "npx", 1)),
+            npz=int(getattr(grid, "npz", 1)),
+            neigh_x_low=int(getattr(grid, "neigh_x_low", -1)),
+            neigh_x_high=int(getattr(grid, "neigh_x_high", -1)),
+            neigh_z_low=int(getattr(grid, "neigh_z_low", -1)),
+            neigh_z_high=int(getattr(grid, "neigh_z_high", -1)),
+            global_xmin=float(getattr(grid, "global_xmin", grid.xmin)),
+            global_xmax=float(getattr(grid, "global_xmax", grid.xmax)),
+            global_zmin=float(getattr(grid, "global_zmin", grid.zmin)),
+            global_zmax=float(getattr(grid, "global_zmax", grid.zmax)),
         )

@@ -186,7 +186,11 @@ int LayerNumberAtPoint(const Point2& A, int NL, const std::vector<int>& NGz,
                        const GridModel& gm) {
   int NX = gm.NX;
   std::vector<float> XVEC(static_cast<size_t>(NX));
-  for (int i = 0; i < NX; i++) XVEC[static_cast<size_t>(i)] = gm.MINX + gm.DX * i;
+  for (int i = 0; i < NX; i++) {
+    int gcol = gm.COL0 + i;
+    XVEC[static_cast<size_t>(i)] =
+        gm.CONTEXT_MINX + gm.DX * static_cast<float>(gcol - gm.CONTEXT_IX0);
+  }
   const auto& arr = gm.get("elevation");
   return layer_number_at_point_impl(A, NL, NGz, NX, XVEC, arr.data());
 }

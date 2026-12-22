@@ -32,6 +32,17 @@ struct Grid {
   float xmin = 0.0f, xmax = 0.0f;
   float zmin = 0.0f, zmax = 0.0f;
 
+  // Domain-decomposition metadata.  Serial grids keep the defaults: the
+  // local block is the whole physical grid and all four sides are physical.
+  int global_ni = 0, global_nk = 0;
+  int gi0 = 0, gk0 = 0;
+  bool physical_left = true, physical_right = true;
+  bool physical_bottom = true, physical_top = true;
+  int mpi_rank = 0, mpi_size = 1;
+  int npx = 1, npz = 1;
+  int neigh_x_low = -1, neigh_x_high = -1;
+  int neigh_z_low = -1, neigh_z_high = -1;
+
   Grid() = default;
 
   // Geometric symmetry for a single component over the full grid.

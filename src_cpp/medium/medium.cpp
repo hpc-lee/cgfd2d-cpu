@@ -185,6 +185,38 @@ void Medium::set_component_physical(const Grid& g, const std::string& name,
   copy_physical_and_symmetrize(g, *storage, phys);
 }
 
+void Medium::set_component_physical_region(const Grid& g,
+                                           const std::string& name,
+                                           const float* data, int data_nk,
+                                           int data_ni, int gi_first,
+                                           int gk_first) {
+  if (!has_component(name)) {
+    throw std::runtime_error("medium component not present: " + name);
+  }
+  std::vector<float>* storage = component_storage(name);
+  if (storage == nullptr) {
+    throw std::runtime_error("medium component not present: " + name);
+  }
+  storage->assign(g.siz_icmp, 0.0f);
+  const int gi_end = gi_first + data_ni;
+  const int gk_end = gk_first + data_nk;
+  for (int k = 0; k < g.nz; k++) {
+    int gk = g.gk0 + (k - g.nk1);
+    if (gk < gk_first || gk >= gk_end) continue;
+    for (int i = 0; i < g.nx; i++) {
+      int gi = g.gi0 + (i - g.ni1);
+      if (gi < gi_first || gi >= gi_end) continue;
+      size_t iptr = static_cast<size_t>(i) +
+                    static_cast<size_t>(k) * g.siz_iz;
+      size_t sidx = static_cast<size_t>(gi - gi_first) +
+                    static_cast<size_t>(gk - gk_first) *
+                        static_cast<size_t>(data_ni);
+      (*storage)[iptr] = data[sidx];
+    }
+  }
+  g.geometric_symmetry(*storage);
+}
+
 void Medium::set_code_ac_iso() {
   for (int k = 0; k < nz; k++) {
     for (int i = 0; i < nx; i++) {

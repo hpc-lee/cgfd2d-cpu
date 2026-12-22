@@ -9,8 +9,9 @@ x and z; solver arrays add ``nghosts`` (3) layers on every side.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
-from typing import Dict, Iterable, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 
 NGHOSTS = 3
@@ -232,3 +233,125 @@ def select_process_grid(ni: int, nk: int, nprocs: int,
             f"with PML layers x={pml_x}, z={pml_z}"
         )
     return best[1]
+
+
+_MPI_ENV_KEYS = (
+    "OMPI_COMM_WORLD_SIZE",
+    "PMI_SIZE",
+    "PMIX_RANK",
+    "MV2_COMM_WORLD_SIZE",
+    "SLURM_NTASKS",
+)
+
+
+def mpi_launched() -> bool:
+    """Return True only when the process was started by an MPI launcher."""
+    return any(key in os.environ for key in _MPI_ENV_KEYS)
+
+
+class ParallelContext:
+    """Runtime MPI context (Cartesian communicator plus local domain)."""
+
+    def __init__(self, comm, partition: Partition, rank: int, size: int,
+                 ix: int, iz: int, block, physical, neighbors):
+        self.comm = comm
+        self.partition = partition
+        self.rank = int(rank)
+        self.size = int(size)
+        self.ix = int(ix)
+        self.iz = int(iz)
+        self.block = tuple(int(v) for v in block)
+        self.physical = tuple(bool(v) for v in physical)
+        self.neighbors = dict(neighbors)
+
+    @property
+    def gi0(self) -> int:
+        return self.block[0]
+
+    @property
+    def gk0(self) -> int:
+        return self.block[1]
+
+    @property
+    def ni(self) -> int:
+        return self.block[2]
+
+    @property
+    def nk(self) -> int:
+        return self.block[3]
+
+    @classmethod
+    def create(cls, cfg) -> Optional["ParallelContext"]:
+        if not mpi_launched():
+            return None
+        from mpi4py import MPI
+
+        world = MPI.COMM_WORLD
+        size = world.Get_size()
+        partition = make_partition(
+            cfg.grid.shape, size, cfg.boundaries,
+        )
+        cart = world.Create_cart(
+            [partition.npx, partition.npz],
+            periods=[False, False],
+            reorder=False,
+        )
+        rank = cart.Get_rank()
+        ix, iz = cart.Get_coords(rank)
+        if partition.rank(ix, iz) != rank:
+            raise RuntimeError("MPI Cartesian rank ordering mismatch")
+        block = partition.block(ix, iz)
+        physical = (
+            ix == 0,
+            ix == partition.npx - 1,
+            iz == 0,
+            iz == partition.npz - 1,
+        )
+        neighbors = partition.neighbors(ix, iz)
+        return cls(cart, partition, rank, size, ix, iz, block, physical,
+                   neighbors)
+
+    def attach_grid(self, gd) -> None:
+        gd.mpi_rank = self.rank
+        gd.mpi_size = self.size
+        gd.npx = self.partition.npx
+        gd.npz = self.partition.npz
+        gd.neigh_x_low = (-1 if self.neighbors["x_low"] is None
+                          else int(self.neighbors["x_low"]))
+        gd.neigh_x_high = (-1 if self.neighbors["x_high"] is None
+                           else int(self.neighbors["x_high"]))
+        gd.neigh_z_low = (-1 if self.neighbors["z_low"] is None
+                          else int(self.neighbors["z_low"]))
+        gd.neigh_z_high = (-1 if self.neighbors["z_high"] is None
+                           else int(self.neighbors["z_high"]))
+
+    def allreduce_min(self, value: float) -> float:
+        from mpi4py import MPI
+
+        return float(self.comm.allreduce(float(value), op=MPI.MIN))
+
+    def allreduce_max(self, value: float) -> float:
+        from mpi4py import MPI
+
+        return float(self.comm.allreduce(float(value), op=MPI.MAX))
+
+    def gather_to_root(self, obj: Any) -> Optional[Any]:
+        return self.comm.gather(obj, root=0)
+
+
+def local_boundary_dict(boundary_cfg, physical) -> Dict[str, Dict[str, Any]]:
+    """Return boundary settings active on this process.
+
+    Sides that are process-grid splits (not global physical boundaries) are
+    disabled on this rank; physical outer sides keep their configured BC.
+    """
+    full = boundary_cfg.to_dict()
+    names = ("x_left", "x_right", "z_bottom", "z_top")
+    disabled = {
+        "pml": 0, "ablexp": 0, "free_surf": 0, "num_layers": 0,
+        "alpha_max": 0.0, "beta_max": 0.0, "ref_vel": 0.0,
+    }
+    out = {}
+    for idx, name in enumerate(names):
+        out[name] = dict(full[name]) if physical[idx] else dict(disabled)
+    return out

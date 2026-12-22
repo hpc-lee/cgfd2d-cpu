@@ -15,6 +15,7 @@ from .. import source as source_mod
 
 from ..config.models import SimulationConfig
 from ..io import source as source_io
+from ..parallel import ParallelContext, local_boundary_dict
 from ..io.station import parse_station_file
 from .outputs import OutputWriters, estimate_snapshot_bytes
 from .inputs import SolverInputs
@@ -26,11 +27,13 @@ from .time import resolve_time
 def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     torch.set_num_threads(1)
     t_start = time.perf_counter()
-    gd = prepare_grid(cfg, verbose=verbose)
+    parallel = ParallelContext.create(cfg)
+    gd = prepare_grid(cfg, verbose=verbose, parallel=parallel)
     fd_tables = fd_mod.build_fd_tables()
-    prepare_metric(cfg, gd, fd_tables=fd_tables, verbose=verbose)
+    prepare_metric(cfg, gd, fd_tables=fd_tables, verbose=verbose,
+                   parallel=parallel)
     inputs = SolverInputs.from_grid_and_fd(gd, fd_tables)
-    md = prepare_medium(cfg, inputs, verbose=verbose)
+    md = prepare_medium(cfg, inputs, verbose=verbose, parallel=parallel)
 
     dt, t0, steps = resolve_time(cfg, inputs, md, verbose=verbose)
 
@@ -106,11 +109,15 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
         f"snapshots={len(cfg.snapshots)}",
         verbose,
     )
+    boundary_params = (
+        local_boundary_dict(cfg.boundaries, parallel.physical)
+        if parallel is not None else cfg.boundaries.to_dict()
+    )
     params = {
         "dt": float(dt),
         "steps": int(steps),
         "t0": float(t0),
-        "boundary": cfg.boundaries.to_dict(),
+        "boundary": boundary_params,
         "stations": station_res["stations"],
         "lines": [line.to_dict() for line in cfg.receiver_lines],
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],
@@ -128,16 +135,19 @@ def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     meta = sim.metadata()
     result = dict(meta)
     result["active_snapshots"] = len(meta["snapshots"])
-    writers = OutputWriters(cfg, meta, src_cfg)
+    is_root = parallel is None or parallel.rank == 0
+    writers = OutputWriters(cfg, meta, src_cfg) if is_root else None
     t_preprocess = time.perf_counter() - t_start
     t_solve = time.perf_counter()
     try:
         chunk_steps = int(cfg.output.chunk_steps)
         for start in range(0, int(steps), chunk_steps):
             chunk = sim.run_chunk(min(chunk_steps, int(steps) - start))
-            writers.write(chunk)
+            if writers is not None:
+                writers.write(chunk)
     finally:
-        writers.close()
+        if writers is not None:
+            writers.close()
     t_solve = time.perf_counter() - t_solve
     result["timings"] = {
         "preprocess": t_preprocess,

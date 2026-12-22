@@ -29,8 +29,15 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
     std::string method = d.contains("equivalent_method")
                              ? d["equivalent_method"].cast<std::string>()
                              : "loc";
+    float global_xmin = d.contains("global_xmin")
+                            ? d["global_xmin"].cast<float>()
+                            : gd.xmin;
+    float global_xmax = d.contains("global_xmax")
+                            ? d["global_xmax"].cast<float>()
+                            : gd.xmax;
     GridModel gm = media_detail::read_grid_file(
-        d["grid_file"].cast<std::string>(), gd.xmin, gd.xmax);
+        d["grid_file"].cast<std::string>(), gd.xmin, gd.xmax,
+        global_xmin, global_xmax);
     // Emitted from the binding layer because this is where Python's warnings
     // machinery (RuntimeWarning) is available alongside the parsed layer
     // count from the C++ grid-file reader.
@@ -81,6 +88,32 @@ Grid read_grid(const py::handle& inputs) {
   g.xmax = py::getattr(inputs, "xmax").cast<float>();
   g.zmin = py::getattr(inputs, "zmin").cast<float>();
   g.zmax = py::getattr(inputs, "zmax").cast<float>();
+  auto get_int_opt = [&](const char* name, int fallback) -> int {
+    return py::hasattr(inputs, name)
+               ? py::getattr(inputs, name).cast<int>()
+               : fallback;
+  };
+  auto get_bool_opt = [&](const char* name, bool fallback) -> bool {
+    return py::hasattr(inputs, name)
+               ? py::getattr(inputs, name).cast<bool>()
+               : fallback;
+  };
+  g.global_ni = get_int_opt("global_ni", g.ni);
+  g.global_nk = get_int_opt("global_nk", g.nk);
+  g.gi0 = get_int_opt("gi0", 0);
+  g.gk0 = get_int_opt("gk0", 0);
+  g.physical_left = get_bool_opt("physical_left", true);
+  g.physical_right = get_bool_opt("physical_right", true);
+  g.physical_bottom = get_bool_opt("physical_bottom", true);
+  g.physical_top = get_bool_opt("physical_top", true);
+  g.mpi_rank = get_int_opt("mpi_rank", 0);
+  g.mpi_size = get_int_opt("mpi_size", 1);
+  g.npx = get_int_opt("npx", 1);
+  g.npz = get_int_opt("npz", 1);
+  g.neigh_x_low = get_int_opt("neigh_x_low", -1);
+  g.neigh_x_high = get_int_opt("neigh_x_high", -1);
+  g.neigh_z_low = get_int_opt("neigh_z_low", -1);
+  g.neigh_z_high = get_int_opt("neigh_z_high", -1);
   auto bind_tensor = [&](const char* name, const float** dst) {
     TensorView tv(py::getattr(inputs, name), name);
     check_2d_tensor(tv, g.nz, g.nx, name);

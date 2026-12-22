@@ -50,6 +50,15 @@ struct Medium {
   // Import helper
   void set_component_physical(const Grid& g, const std::string& name,
                               const float* phys);
+  // Local MPI import helper: data covers global physical indices
+  // [gi_first, gi_first+data_ni) x [gk_first, gk_first+data_nk).  Points
+  // outside the supplied global physical range are zero before physical
+  // outer sides are geometrically symmetrized; split-side ghosts retain the
+  // supplied neighbor values.
+  void set_component_physical_region(const Grid& g, const std::string& name,
+                                     const float* data, int data_nk,
+                                     int data_ni, int gi_first,
+                                     int gk_first);
 
   // Grid-medium pointwise interpolation (implemented in media_grid.cpp)
   void build_grid_medium(const Grid& g, const GridModel& gm,
