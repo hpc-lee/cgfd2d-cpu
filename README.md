@@ -129,6 +129,29 @@ The C++ public interface has these callables/constructors:
   field-name lists so tests can check them against the standalone converter's
   metadata)
 
+## Standalone depth preprocessing
+
+When station or source files use `coordinate_type: "physical"` with
+`depth_from_surface: true`, they can be converted ahead of simulation with
+the standalone script `cgfd2d.prepare_depth`.  It only needs the grid
+description plus the source and station JSON files; no metric, medium, or
+simulation configuration is required.  For example:
+
+```bash
+python3 -m cgfd2d.prepare_depth \
+  --grid config.json --source inputs/source.json \
+  --station inputs/station.json --output-dir prepared
+```
+
+`--grid` accepts either a full simulation configuration JSON (using its
+`grid` section) or a grid-only JSON object (with `shape`, `type`, and
+`origin`/`spacing` or `directory`).  The script writes copies of the input
+files to `--output-dir`, replacing each depth `z` by the absolute physical
+`z` computed from the grid's top surface row and setting
+`depth_from_surface: false`.  The converted files can then be referenced by
+the simulation configuration.  The same conversion is also performed
+automatically inside the solver for backward compatibility.
+
 The Python package does not import NumPy; netCDF4 arrays are converted
 immediately to torch tensors at the I/O boundary.  Grid-media `loc`/`har`/`ari`
 evaluation remains in C++ because it computes values at every grid point;
@@ -429,6 +452,7 @@ cgfd2d/                 Python package
   boundary.py           Python CFSPML/ABLEXP/free-surface coefficient setup
   gmb.py                Python GMB viscoelastic coefficient setup
   prepare_medium.py     standalone torch converter for .md2lay/.bin -> .md2grd
+  prepare_depth.py      standalone depth-from-surface -> absolute-z converter
 src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers
   medium/               media container, pointwise grid evaluation, parameter conversion

@@ -459,7 +459,11 @@ arrays. Each sample array must have exactly `stf.nt` values.
 | `stations` | list | Non-empty list of `{"name", "x", "z"}` station entries. Station names must be unique. |
 
 `is_coord` and `is_depth` are derived from `coordinate_type` and
-`depth_from_surface`.
+`depth_from_surface`.  For standalone offline conversion, run
+`python3 -m cgfd2d.prepare_depth --grid <grid-or-config-json> --source
+<source.json> --station <station.json> --output-dir <dir>`; it only reads
+grid information, writes converted copies with `depth_from_surface: false`,
+and leaves the original files unchanged.
 
 `coordinate_type: "index"` accepts absolute grid indices only; combining it
 with `depth_from_surface: true` is no longer supported and raises an error

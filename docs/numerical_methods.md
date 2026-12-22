@@ -200,6 +200,8 @@ Preparation and localization are local:
   `depth_from_surface: true`, rank 0 converts depth to absolute z using only
   the top surface row and broadcasts the converted coordinates; all ranks
   rebuild the input records as absolute physical coordinates without depth.
+  The same conversion is available offline as `cgfd2d.prepare_depth`, which
+  needs only the grid description and the source/station JSON files.
   Absolute-coordinate points are located with `coord_to_local_index` on each
   local block and claimed only once. Station claiming resolves the containing
   cell's lower-left node by shifting a negative fractional offset and claims
