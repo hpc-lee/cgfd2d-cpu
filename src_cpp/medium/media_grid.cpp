@@ -45,10 +45,14 @@ void fill_local_grid(const GridEquivContext& ctx, Medium& md, const Grid& g,
 
 // ---------------------------------------------------------------------------
 // Compile-time equivalent-medium policies for grid media.
+// Acoustic and isotropic media are dedicated policies because their grid
+// fields are wave speeds and density rather than stiffness components; their
+// constitutive conversion and harmonic/arithmetic combinations therefore
+// differ from the generic stiffness-member policy below.
 // ---------------------------------------------------------------------------
 struct AcousticEquivPolicy {
   template <bool Harmonic>
-  static inline void add(const float* var, float* acc, int) {
+  inline void add(const float* var, float* acc, int) const {
     float vp = var[1], rho = var[0];
     if constexpr (Harmonic) {
       acc[0] += rho;
@@ -59,8 +63,8 @@ struct AcousticEquivPolicy {
     }
   }
   template <bool Harmonic>
-  static inline void store(Medium& md, size_t indx, const float* acc,
-                           int num_dis) {
+  inline void store(Medium& md, size_t indx, const float* acc,
+                    int num_dis) const {
     if constexpr (Harmonic) {
       md.density[indx] = static_cast<float>(acc[0] / num_dis);
       md.kappa[indx] = static_cast<float>(1.0 * num_dis / acc[1]);
@@ -73,7 +77,7 @@ struct AcousticEquivPolicy {
 
 struct IsoEquivPolicy {
   template <bool Harmonic>
-  static inline void add(const float* var, float* acc, int) {
+  inline void add(const float* var, float* acc, int) const {
     float rho = var[0], vp = var[1], vs = var[2];
     float mu = vs * vs * rho;
     float lambda = vp * vp * rho - 2.0 * mu;
@@ -88,8 +92,8 @@ struct IsoEquivPolicy {
     }
   }
   template <bool Harmonic>
-  static inline void store(Medium& md, size_t indx, const float* acc,
-                           int num_dis) {
+  inline void store(Medium& md, size_t indx, const float* acc,
+                    int num_dis) const {
     if constexpr (Harmonic) {
       float har_mu = static_cast<float>(num_dis * 1.0 / acc[2]);
       float har_kappa = static_cast<float>(num_dis * 1.0 / acc[1]);
@@ -105,105 +109,84 @@ struct IsoEquivPolicy {
   }
 };
 
-struct VtiEquivPolicy {
-  template <bool Harmonic>
-  static inline void add(const float* var, float* acc, int media_type) {
-    float c11_p, c33_p, c55_p, c13_p, rho_p;
-    para2vti(var, media_type, c11_p, c33_p, c55_p, c13_p, rho_p);
-    if constexpr (Harmonic) {
-      acc[0] += (1.0 / c11_p);
-      acc[1] += (1.0 / c13_p);
-      acc[2] += (1.0 / c33_p);
-      acc[3] += (1.0 / c55_p);
-      acc[4] += rho_p;
-    } else {
-      acc[0] += c11_p;
-      acc[1] += c13_p;
-      acc[2] += c33_p;
-      acc[3] += c55_p;
-      acc[4] += rho_p;
-    }
-  }
-  template <bool Harmonic>
-  static inline void store(Medium& md, size_t indx, const float* acc,
-                           int num_dis) {
-    if constexpr (Harmonic) {
-      md.c11[indx] = static_cast<float>(1.0 * num_dis / acc[0]);
-      md.c13[indx] = static_cast<float>(1.0 * num_dis / acc[1]);
-      md.c33[indx] = static_cast<float>(1.0 * num_dis / acc[2]);
-      md.c55[indx] = static_cast<float>(1.0 * num_dis / acc[3]);
-      md.density[indx] = static_cast<float>(acc[4] / num_dis);
-    } else {
-      md.c11[indx] = static_cast<float>(acc[0] / num_dis);
-      md.c13[indx] = static_cast<float>(acc[1] / num_dis);
-      md.c33[indx] = static_cast<float>(acc[2] / num_dis);
-      md.c55[indx] = static_cast<float>(acc[3] / num_dis);
-      md.density[indx] = static_cast<float>(acc[4] / num_dis);
-    }
-  }
-};
+// Generic stiffness-component policy: the member list tells the store step
+// which Medium arrays correspond to the accumulated stiffness values; density
+// is always arithmetic averaged.
+using MediumVecPtr = std::vector<float> Medium::*;
+const MediumVecPtr kVtiEquivMembers[] = {
+    &Medium::c11, &Medium::c13, &Medium::c33, &Medium::c55};
+const MediumVecPtr kAnisoEquivMembers[] = {
+    &Medium::c11, &Medium::c13, &Medium::c15,
+    &Medium::c33, &Medium::c35, &Medium::c55};
 
-struct AnisoEquivPolicy {
+struct StiffnessEquivPolicy {
+  const MediumVecPtr* members;
+  int count;
+  bool vti;
+
   template <bool Harmonic>
-  static inline void add(const float* var, float* acc, int media_type) {
-    float c11_p, c13_p, c15_p, c33_p, c35_p, c55_p, rho_p;
-    para2tti(var, media_type, c11_p, c13_p, c15_p, c33_p, c35_p, c55_p,
-             rho_p);
-    if constexpr (Harmonic) {
-      acc[0] += (1.0 / c11_p);
-      acc[1] += (1.0 / c13_p);
-      acc[2] += (1.0 / c15_p);
-      acc[3] += (1.0 / c33_p);
-      acc[4] += (1.0 / c35_p);
-      acc[5] += (1.0 / c55_p);
-      acc[6] += rho_p;
+  inline void add(const float* var, float* acc, int media_type) const {
+    float values[6] = {0};
+    float rho = 0.0f;
+    if (vti) {
+      float c11_p, c33_p, c55_p, c13_p, rho_p;
+      para2vti(var, media_type, c11_p, c33_p, c55_p, c13_p, rho_p);
+      values[0] = c11_p;
+      values[1] = c13_p;
+      values[2] = c33_p;
+      values[3] = c55_p;
+      rho = rho_p;
     } else {
-      acc[0] += c11_p;
-      acc[1] += c13_p;
-      acc[2] += c15_p;
-      acc[3] += c33_p;
-      acc[4] += c35_p;
-      acc[5] += c55_p;
-      acc[6] += rho_p;
+      float c11_p, c13_p, c15_p, c33_p, c35_p, c55_p, rho_p;
+      para2tti(var, media_type, c11_p, c13_p, c15_p, c33_p, c35_p, c55_p,
+               rho_p);
+      values[0] = c11_p;
+      values[1] = c13_p;
+      values[2] = c15_p;
+      values[3] = c33_p;
+      values[4] = c35_p;
+      values[5] = c55_p;
+      rho = rho_p;
     }
+    if constexpr (Harmonic) {
+      for (int i = 0; i < count; i++) acc[i] += (1.0 / values[i]);
+    } else {
+      for (int i = 0; i < count; i++) acc[i] += values[i];
+    }
+    acc[count] += rho;
   }
+
   template <bool Harmonic>
-  static inline void store(Medium& md, size_t indx, const float* acc,
-                           int num_dis) {
-    if constexpr (Harmonic) {
-      md.c11[indx] = static_cast<float>((1.0 * num_dis) / acc[0]);
-      md.c13[indx] = static_cast<float>((1.0 * num_dis) / acc[1]);
-      md.c15[indx] = static_cast<float>((1.0 * num_dis) / acc[2]);
-      md.c33[indx] = static_cast<float>((1.0 * num_dis) / acc[3]);
-      md.c35[indx] = static_cast<float>((1.0 * num_dis) / acc[4]);
-      md.c55[indx] = static_cast<float>((1.0 * num_dis) / acc[5]);
-      md.density[indx] = static_cast<float>(acc[6] / num_dis);
-    } else {
-      md.c11[indx] = static_cast<float>(acc[0] / num_dis);
-      md.c13[indx] = static_cast<float>(acc[1] / num_dis);
-      md.c15[indx] = static_cast<float>(acc[2] / num_dis);
-      md.c33[indx] = static_cast<float>(acc[3] / num_dis);
-      md.c35[indx] = static_cast<float>(acc[4] / num_dis);
-      md.c55[indx] = static_cast<float>(acc[5] / num_dis);
-      md.density[indx] = static_cast<float>(acc[6] / num_dis);
+  inline void store(Medium& md, size_t indx, const float* acc,
+                    int num_dis) const {
+    for (int i = 0; i < count; i++) {
+      if constexpr (Harmonic) {
+        (md.*(members[i]))[indx] =
+            static_cast<float>(1.0 * num_dis / acc[i]);
+      } else {
+        (md.*(members[i]))[indx] =
+            static_cast<float>(acc[i] / num_dis);
+      }
     }
+    md.density[indx] = static_cast<float>(acc[count] / num_dis);
   }
 };
 
 template <typename Policy, bool Harmonic>
 void run_grid_equiv(Medium& md, const Grid& g, const GridModel& gm,
-                    int media_type, GridEquivContext& ctx) {
+                    int media_type, GridEquivContext& ctx,
+                    const Policy& policy) {
   float acc[7] = {0.0f};
   run_grid_submesh(
       g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
       [&](size_t i, size_t k, const Point2& P) {
         float var[MAX_MEDIA_PROPS] = {0};
         int on = ctx.assign(i, k, P, var);
-        if (on == 0) Policy::template add<Harmonic>(var, acc, media_type);
+        if (on == 0) policy.template add<Harmonic>(var, acc, media_type);
         return on;
       },
       [&](size_t, size_t, size_t indx, int num_dis) {
-        Policy::template store<Harmonic>(md, indx, acc, num_dis);
+        policy.template store<Harmonic>(md, indx, acc, num_dis);
         for (float& value : acc) value = 0.0f;
       });
 }
@@ -214,24 +197,29 @@ void dispatch_grid_equiv(Medium& md, const Grid& g, const GridModel& gm,
   switch (md.kind) {
     case MediumKind::AcousticIso:
       run_grid_equiv<AcousticEquivPolicy, Harmonic>(
-          md, g, gm, media_type, ctx);
+          md, g, gm, media_type, ctx, AcousticEquivPolicy{});
       break;
     case MediumKind::ElasticIso:
-      run_grid_equiv<IsoEquivPolicy, Harmonic>(md, g, gm, media_type, ctx);
+      run_grid_equiv<IsoEquivPolicy, Harmonic>(
+          md, g, gm, media_type, ctx, IsoEquivPolicy{});
       break;
     case MediumKind::ElasticVti:
-      run_grid_equiv<VtiEquivPolicy, Harmonic>(md, g, gm, media_type, ctx);
+      run_grid_equiv<StiffnessEquivPolicy, Harmonic>(
+          md, g, gm, media_type, ctx,
+          StiffnessEquivPolicy{kVtiEquivMembers, 4, true});
       break;
     case MediumKind::ElasticAniso:
       if (media_type == ELASTIC_ISOTROPIC) {
         run_grid_equiv<IsoEquivPolicy, Harmonic>(
-            md, g, gm, media_type, ctx);
+            md, g, gm, media_type, ctx, IsoEquivPolicy{});
       } else if (is_vti_format(media_type)) {
-        run_grid_equiv<VtiEquivPolicy, Harmonic>(
-            md, g, gm, media_type, ctx);
+        run_grid_equiv<StiffnessEquivPolicy, Harmonic>(
+            md, g, gm, media_type, ctx,
+            StiffnessEquivPolicy{kVtiEquivMembers, 4, true});
       } else {
-        run_grid_equiv<AnisoEquivPolicy, Harmonic>(
-            md, g, gm, media_type, ctx);
+        run_grid_equiv<StiffnessEquivPolicy, Harmonic>(
+            md, g, gm, media_type, ctx,
+            StiffnessEquivPolicy{kAnisoEquivMembers, 6, false});
       }
       break;
     default:
