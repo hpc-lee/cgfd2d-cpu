@@ -9,6 +9,7 @@ import torch
 from cgfd2d import _core
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
+from cgfd2d import locate as locate_mod
 from cgfd2d import source as source_mod
 from cgfd2d.numeric import f32
 from cgfd2d.config.models import (
@@ -70,7 +71,7 @@ def _make_simulation(steps=2, chunk_steps=2, outputs=False,
     lines = []
     snapshots = []
     if outputs:
-        stations = grid_mod.resolve_stations(gd, [{
+        stations = locate_mod.resolve_stations(gd, [{
             "name": "s1", "is_coord": 1,
             "x": 110.0, "z": -70.0,
         }])["stations"]

@@ -86,7 +86,8 @@ implemented in C++.  The split is:
 | Component | Language | Location | Why |
 |---|---|---|---|
 | Configuration, CLI, progress, output writers/post-processing | Python | `cgfd2d/config`, `__main__.py`, `solver/outputs.py`, `post/` | Control/I/O logic, low cost |
-| Grid/metric generation and import, FD tables, source wavelets/injection, station/source localization | Python (torch FP32) | `grid.py`, `fd.py`, `source.py` | One-time setup and flexible orchestration |
+| Grid/metric generation and import, coordinate export | Python (torch FP32) | `grid.py` | One-time setup and flexible orchestration |
+| Station/source coordinate localization, depth conversion, FD tables, source wavelets/injection | Python (torch FP32) | `locate.py`, `fd.py`, `source.py` | One-time setup and flexible orchestration |
 | Standalone point preprocessing and physical-domain check | Python | `prepare_physical_coordinates.py` | Offline tool for mixed depth/physical points; simulation JSON has no depth field |
 | Source/station JSON, `.md2grd` text reading and format validation | Python | `io/source.py`, `io/station.py`, `io/media.py` | One-time file parsing; no runtime cost |
 | Imported medium NetCDF reading (MPI local slice + ghost symmetry) | Python (`netCDF4`, torch) | `io/netcdf.py` | One-time I/O; serial installs need no system NetCDF C library |
@@ -481,7 +482,8 @@ cgfd2d/                 Python package
   solver/               solver orchestration, setup, SolverInputs, outputs
   post/                 gather/plot helpers
   numeric.py            shared float32 conversion helper
-  grid.py               torch grid generation, metric calculation, localization
+  grid.py               torch grid generation, metric calculation, coordinate export
+  locate.py             torch coordinate/station localization and depth conversion
   fd.py                 torch finite-difference operator tables
   source.py             torch source wavelets and injection arrays
   parallel.py           MPI domain partition, process grid, runtime context

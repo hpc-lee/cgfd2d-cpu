@@ -9,6 +9,7 @@ import unittest
 import torch
 
 from cgfd2d import grid as grid_mod
+from cgfd2d import locate as locate_mod
 from cgfd2d import source as source_mod
 from cgfd2d.config.models import (
     BoundaryConfig,
@@ -80,7 +81,7 @@ class TestLocalClaiming(unittest.TestCase):
             {"name": "outside", "is_coord": 1,
              "x": 10000.0, "z": 0.0},
         ]
-        expected = grid_mod.resolve_stations(full, stations)
+        expected = locate_mod.resolve_stations(full, stations)
         boundaries = _boundaries()
         part = make_partition((ni, nk), 4, boundaries,
                               process_grid=(2, 2))
@@ -93,7 +94,7 @@ class TestLocalClaiming(unittest.TestCase):
             lgd, _ = grid_mod.generate_local_grid(
                 grid_cfg, gi0, lni, gk0, lnk, physical, (ni, nk)
             )
-            res = grid_mod.resolve_stations(
+            res = locate_mod.resolve_stations(
                 lgd, stations, local_claim=True, global_shape=(ni, nk)
             )
             for entry in res["stations"]:
@@ -132,7 +133,7 @@ class TestLocalClaiming(unittest.TestCase):
                  "x": float(full2.x[5, 20]),
                  "z": float(full2.z[5, 20])},
             ]
-            expected = grid_mod.resolve_stations(full2, stations)
+            expected = locate_mod.resolve_stations(full2, stations)
             part = make_partition((ni, nk), 4, _boundaries(),
                                   process_grid=(2, 2))
             claims = {}
@@ -144,7 +145,7 @@ class TestLocalClaiming(unittest.TestCase):
                 lgd, _ = grid_mod.generate_local_grid(
                     icfg, gi0, lni, gk0, lnk, physical, (ni, nk)
                 )
-                res = grid_mod.resolve_stations(
+                res = locate_mod.resolve_stations(
                     lgd, stations, local_claim=True, global_shape=(ni, nk)
                 )
                 for entry in res["stations"]:
@@ -166,7 +167,7 @@ class TestLocalClaiming(unittest.TestCase):
             [5.0, 25.0, 30.0, 100.0], [3.0, 12.0, 10.0, 1.0],
             is_coord=0,
         )
-        expected = grid_mod.resolve_stations(full, stations)
+        expected = locate_mod.resolve_stations(full, stations)
         part = make_partition((ni, nk), 4, _boundaries(),
                               process_grid=(2, 2))
         claims = {}
@@ -178,7 +179,7 @@ class TestLocalClaiming(unittest.TestCase):
             lgd, _ = grid_mod.generate_local_grid(
                 grid_cfg, gi0, lni, gk0, lnk, physical, (ni, nk)
             )
-            res = grid_mod.resolve_stations(
+            res = locate_mod.resolve_stations(
                 lgd, stations, local_claim=True, global_shape=(ni, nk)
             )
             for entry in res["stations"]:
@@ -207,7 +208,7 @@ class TestLocalClaiming(unittest.TestCase):
             "name": "far", "is_coord": 1,
             "x": 7009.5, "z": -90.5,
         }]
-        expected = grid_mod.resolve_stations(full, stations)
+        expected = locate_mod.resolve_stations(full, stations)
         self.assertEqual(len(expected["stations"]), 1)
         part = make_partition(
             (ni, nk), 4, boundaries=None, process_grid=(4, 1)
@@ -220,7 +221,7 @@ class TestLocalClaiming(unittest.TestCase):
             lgd, _ = grid_mod.generate_local_grid(
                 grid_cfg, gi0, lni, gk0, lnk, physical, (ni, nk)
             )
-            res = grid_mod.resolve_stations(
+            res = locate_mod.resolve_stations(
                 lgd, stations, local_claim=True, global_shape=(ni, nk)
             )
             for entry in res["stations"]:
@@ -242,7 +243,7 @@ class TestLocalClaiming(unittest.TestCase):
         src = _source_cfg(1, points)
         expected = {}
         for idx, rec in enumerate(src.sources):
-            inside, si, sk, sxi, ski = grid_mod.coord_to_local_index(
+            inside, si, sk, sxi, ski = locate_mod.coord_to_local_index(
                 full, rec["x"], rec["z"]
             )
             if inside and 3 <= si <= 3 + ni - 1 and 3 <= sk <= 3 + nk - 1:

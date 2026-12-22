@@ -9,6 +9,7 @@ import torch
 
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
+from cgfd2d import locate as locate_mod
 from cgfd2d import source as source_mod
 from cgfd2d.config.models import SourceConfig
 
@@ -83,7 +84,7 @@ class TestGridPreprocessing(unittest.TestCase):
 
     def test_coordinate_localization_and_stations(self):
         gd = grid_mod.generate_cartesian(21, 11, 10.0, 10.0, 0.0, -100.0)
-        inside, i, k, di, dk = grid_mod.coord_to_local_index(gd, 50.0, -50.0)
+        inside, i, k, di, dk = locate_mod.coord_to_local_index(gd, 50.0, -50.0)
         self.assertEqual(inside, 1)
         self.assertEqual((i, k), (8, 8))
         self.assertAlmostEqual(di, 0.0, places=5)
@@ -94,7 +95,7 @@ class TestGridPreprocessing(unittest.TestCase):
             {"name": "out", "is_coord": 1,
              "x": 10000.0, "z": 0.0},
         ]
-        res = grid_mod.resolve_stations(gd, stations)
+        res = locate_mod.resolve_stations(gd, stations)
         self.assertEqual(len(res["stations"]), 1)
         self.assertEqual(res["skipped"], ["out"])
         self.assertEqual(res["stations"][0]["name"], "s1")

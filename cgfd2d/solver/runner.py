@@ -8,8 +8,8 @@ import warnings
 
 from .. import _core
 from .. import fd as fd_mod
-from .. import grid as grid_mod
 from .. import source as source_mod
+from ..locate import resolve_stations
 
 from ..config.models import SimulationConfig
 from ..numeric import f32
@@ -173,7 +173,7 @@ def _log_source_localization(cfg: SimulationConfig, src_cfg,
 
 def _claim_stations(gd, stations, ni: int, nk: int, parallel):
     """Resolve station locations and merge unique claims across ranks."""
-    local_st = grid_mod.resolve_stations(
+    local_st = resolve_stations(
         gd, stations, local_claim=True, global_shape=(ni, nk)
     )
     station_parts = (

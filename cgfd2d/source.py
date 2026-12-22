@@ -8,7 +8,8 @@ from typing import Any, Dict, List
 
 import torch
 
-from .grid import Grid, coord_to_local_index
+from .grid import Grid
+from .locate import coord_to_local_index
 from .numeric import f32
 
 PI_D = 3.14159265358979323846264338327950288419716939937510
