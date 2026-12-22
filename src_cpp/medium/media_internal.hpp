@@ -84,6 +84,11 @@ Mesh2 GenerateHalfMesh(int grid_type, size_t ix, size_t iz, size_t indx,
                        const std::vector<float>& Hz);
 void MeshSubdivide(const Mesh2& M, Point2* gd);
 
+const char* const* media_field_names(int media_type, int& n);
+GridModel read_grid_file(const std::string& path, float xmin, float xmax);
+void read_import_medium(Medium& md, const Grid& gd,
+                        const std::string& directory);
+
 struct GridFieldCache {
   int nprop = 0;
   int NI = 0;

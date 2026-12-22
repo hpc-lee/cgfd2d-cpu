@@ -1,35 +1,12 @@
 #include "converters.hpp"
 
+#include "../medium/media_internal.hpp"
+
 namespace cgfd2d {
 namespace bindings {
 
 std::vector<float> array_to_vec(const py::handle& obj, const char* name) {
   return tensor_to_vec(obj, name);
-}
-
-GridModel parse_grid_model(const py::dict& d) {
-  GridModel gm;
-  gm.media_type_code = d.contains("media_type_code")
-                           ? d["media_type_code"].cast<int>()
-                           : -1;
-  gm.NL = d["NL"].cast<int>();
-  gm.NGz = d["NGz"].cast<std::vector<int>>();
-  gm.NI = d["NI"].cast<int>();
-  gm.NX = d["NX"].cast<int>();
-  gm.MINX = d["MINX"].cast<float>();
-  gm.DX = d["DX"].cast<float>();
-  for (auto item : d) {
-    std::string key = py::str(item.first);
-    if (key == "media_type_code" || key == "media_type" || key == "NL" ||
-        key == "NGz" || key == "NI" || key == "NX" || key == "MINX" ||
-        key == "DX") {
-      continue;
-    }
-    if (is_tensor_like(item.second)) {
-      gm.fields[key] = array_to_vec(item.second, key.c_str());
-    }
-  }
-  return gm;
 }
 
 Medium build_medium_py(const Grid& gd, const py::dict& d) {
@@ -46,25 +23,24 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
   if (input == "code") {
     md.set_code();
   } else if (input == "import") {
-    const py::dict comps = d["components"].cast<py::dict>();
-    for (const std::string& name : md.component_names()) {
-      if (!comps.contains(py::str(name))) {
-        throw std::runtime_error("missing imported medium component: " +
-                                 name);
-      }
-      TensorView view(comps[py::str(name)], name.c_str());
-      if (view.ndim() != 2 || view.shape(0) != gd.nk ||
-          view.shape(1) != gd.ni) {
-        throw std::runtime_error(
-            "imported medium component shape mismatch: " + name);
-      }
-      md.set_component_physical(gd, name, view.data());
-    }
+    media_detail::read_import_medium(
+        md, gd, d["directory"].cast<std::string>());
   } else if (input == "grid") {
-    GridModel gm = parse_grid_model(d["grid_model"].cast<py::dict>());
     std::string method = d.contains("equivalent_method")
                              ? d["equivalent_method"].cast<std::string>()
                              : "loc";
+    GridModel gm = media_detail::read_grid_file(
+        d["grid_file"].cast<std::string>(), gd.xmin, gd.xmax);
+    if ((method == "har" || method == "ari") && gm.NL < 2) {
+      std::string msg =
+          "medium.equivalent_method '" + method +
+          "': grid media file has " + std::to_string(gm.NL) +
+          " layer(s) and no interface between layers; no averaging will be "
+          "applied";
+      if (PyErr_WarnEx(PyExc_RuntimeWarning, msg.c_str(), 1) != 0) {
+        throw py::error_already_set();
+      }
+    }
     md.build_grid_medium(gd, gm, method);
   } else if (input == "layer") {
     throw std::runtime_error(

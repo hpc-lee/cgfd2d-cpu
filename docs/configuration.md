@@ -103,7 +103,10 @@ Input-specific fields:
 - `input: "import"` requires `directory` containing `media_px0_pz0.nc`.
 - `input: "grid"` requires `grid_file` (a `.md2grd` layered regular-grid media table) and accepts optional `equivalent_method` (default `"loc"`).
 
-The simulation accepts only these three input modes. A layered `.md2lay`
+The simulation accepts only these three input modes. The C++ extension reads
+the `.md2grd` table or imported `media_px0_pz0.nc` components directly and
+performs all grid interpolation and `loc`/`har`/`ari` averaging; Python only
+reads the configuration and calls `build_medium`. A layered `.md2lay`
 file is used only as an input to the standalone conversion script before a
 run; see [Medium input methods](#medium-input-methods). Setting
 `medium.input` to `"layer"` (or supplying `layer_file`) is rejected with a
@@ -151,7 +154,8 @@ to a grid table outside the simulation.
    `x` grid and vertically within each layer, and writes a `.md2grd` table.
    Each `.md2lay` layer becomes one `.md2grd` layer whose first and last rows
    lie exactly on the adjacent interfaces. The simulation itself never reads
-   `.md2lay` files and performs no layer lookup.
+   `.md2lay` files and performs no layer lookup; this conversion is the only
+   medium processing performed in Python and runs outside the simulation.
 3. **`grid` (`.md2grd`) — layered regular-grid table.** The file stores a
    media type, layer count `NL`, the row count `NGz[i]` of each layer, the
    horizontal header `NX MINX DX`, and then `NI * NX` entries grouped by

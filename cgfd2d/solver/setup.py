@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-import warnings
-
 from .. import _core
 from .. import grid as grid_mod
 
 from ..config.models import SimulationConfig
-from ..config.schema import MEDIUM_KINDS, VISCO_KINDS
 from .inputs import SolverInputs
-from ..io import media as media_io
 from ..io import netcdf as io_netcdf
 from .progress import log_detail, log_diagnostic, log_info
 
@@ -100,33 +96,6 @@ def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
         log_info("do not export metric", verbose)
 
 
-_MEDIUM_BASE_COMPONENTS = {
-    MEDIUM_KINDS["acoustic_iso"]: ("rho", "kappa"),
-    MEDIUM_KINDS["elastic_iso"]: ("rho", "lambda", "mu"),
-    MEDIUM_KINDS["elastic_vti"]: ("rho", "c11", "c13", "c33", "c55"),
-    MEDIUM_KINDS["elastic_aniso"]: (
-        "rho", "c11", "c13", "c15", "c33", "c35", "c55"
-    ),
-    MEDIUM_KINDS["viscoelastic_iso"]: ("rho", "lambda", "mu"),
-}
-
-
-def medium_component_names(kind: int, visco_kind: int,
-                           nmaxwell: int):
-    try:
-        names = list(_MEDIUM_BASE_COMPONENTS[kind])
-    except KeyError:
-        raise ValueError(f"Unsupported medium kind: {kind}") from None
-    if kind == MEDIUM_KINDS["viscoelastic_iso"]:
-        if visco_kind == VISCO_KINDS["gmb"]:
-            names += ["Qp", "Qs"]
-            for n in range(nmaxwell):
-                names += [f"Ylam{n + 1}", f"Ymu{n + 1}"]
-        else:
-            names.append("Qs")
-    return names
-
-
 def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
                    verbose: int = 1) -> _core.Medium:
     ni, nk = cfg.grid.shape
@@ -175,25 +144,10 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
         log_info("generate simple medium in code ...", verbose)
     elif way == "import":
         log_info("import discrete medium file ...", verbose)
-        names = medium_component_names(medium_kind, visco_kind, nmaxwell)
-        params["components"] = io_netcdf.read_media_components(
-            med_cfg.directory, names
-        )
+        params["directory"] = med_cfg.directory
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
-        grid_model = media_io.parse_grid_file(
-            med_cfg.grid_file, float(inputs.xmin), float(inputs.xmax)
-        )
-        if (med_cfg.equivalent_method in ("har", "ari")
-                and int(grid_model["NL"]) < 2):
-            warnings.warn(
-                f"medium.equivalent_method '{med_cfg.equivalent_method}': "
-                f"grid media file has {int(grid_model['NL'])} layer(s) and no "
-                "interface between layers; no averaging will be applied",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-        params["grid_model"] = grid_model
+        params["grid_file"] = med_cfg.grid_file
     elif way == "layer":
         raise ValueError(
             "medium.input 'layer' is no longer supported by the simulation; "

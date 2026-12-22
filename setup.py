@@ -28,6 +28,7 @@ ext_modules = [
             "src_cpp/medium/media_geometry.cpp",
             "src_cpp/medium/media_convert.cpp",
             "src_cpp/medium/media_eval.cpp",
+            "src_cpp/medium/media_file.cpp",
             "src_cpp/medium/media_grid.cpp",
             "src_cpp/boundary/boundary.cpp",
             "src_cpp/solver/kernels.cpp",
@@ -41,6 +42,7 @@ ext_modules = [
             pybind11.get_include(),
         ],
         language="c++",
+        libraries=["netcdf"],
         extra_compile_args=compile_args,
         extra_link_args=link_args,
     )

@@ -3,8 +3,6 @@
 namespace cgfd2d {
 namespace media_detail {
 
-namespace {
-
 const char* const* media_field_names(int media_type, int& n) {
   static const char* const k_one[] = {"var"};
   static const char* const k_acoustic[] = {"rho", "vp"};
@@ -52,8 +50,6 @@ const char* const* media_field_names(int media_type, int& n) {
       return nullptr;
   }
 }
-
-} // namespace
 
 GridFieldCache::GridFieldCache(const GridModel& gm, int media_type) {
   const char* const* names = media_field_names(media_type, nprop);

@@ -95,14 +95,6 @@ def read_metric_file(directory: str):
     return out
 
 
-def read_media_components(directory: str, names):
-    path = os.path.join(directory, "media_px0_pz0.nc")
-    out = {}
-    with Dataset(path, "r") as ds:
-        for name in names:
-            out[name] = _read_variable(ds, name)
-    return out
-
 
 def _create_2d_variable(ds: Dataset, name: str):
     return ds.createVariable(name, "f4", ("k", "i"))

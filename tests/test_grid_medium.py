@@ -12,10 +12,8 @@ from cgfd2d import config, solver
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d.solver.inputs import SolverInputs
-from cgfd2d.io import media as media_io
+from cgfd2d.io import netcdf as io_netcdf
 from cgfd2d import prepare_medium as prepare_mod
-from cgfd2d.config.schema import MEDIUM_KINDS, VISCO_KINDS
-from cgfd2d.solver.setup import medium_component_names
 
 
 def make_inputs(gd):
@@ -115,9 +113,7 @@ class TestGridMedium(unittest.TestCase):
             with open(layer_path, "w") as f:
                 f.write(content)
             prepare_mod.convert_layer_file(layer_path, grid_path)
-            gm = media_io.parse_grid_file(grid_path, float(gd.xmin),
-                                          float(gd.xmax))
-            md = build_medium(gd, input="grid", grid_model=gm)
+            md = build_medium(gd, input="grid", grid_file=grid_path)
         md_code = build_medium(gd)
         e1, e2 = md.export(), md_code.export()
         for name in ("rho", "lambda", "mu"):
@@ -133,9 +129,7 @@ class TestGridMedium(unittest.TestCase):
             path = os.path.join(td, "m.md2grd")
             with open(path, "w") as f:
                 f.write(content)
-            gm = media_io.parse_grid_file(path, float(gd.xmin),
-                                          float(gd.xmax))
-            md = build_medium(gd, input="grid", grid_model=gm)
+            md = build_medium(gd, input="grid", grid_file=path)
         md_code = build_medium(gd)
         e1, e2 = md.export(), md_code.export()
         for name in ("rho", "lambda", "mu"):
@@ -146,44 +140,15 @@ class TestGridMedium(unittest.TestCase):
         rho = np.full((7, 11), 1800.0, dtype=np.float32)
         lam = np.full((7, 11), 2.0e9, dtype=np.float32)
         mu = np.full((7, 11), 7.0e9, dtype=np.float32)
-        md = build_medium(
-            gd, input="import",
-            components={"rho": rho, "lambda": lam, "mu": mu},
-        )
+        with tempfile.TemporaryDirectory() as td:
+            io_netcdf.write_media_file(
+                td, {"rho": rho, "lambda": lam, "mu": mu}, 11, 7
+            )
+            md = build_medium(gd, input="import", directory=td)
         exported = md.export()
         np.testing.assert_array_equal(exported["rho"], rho)
         np.testing.assert_array_equal(exported["lambda"], lam)
         np.testing.assert_array_equal(exported["mu"], mu)
-
-    def test_medium_component_names_match_cpp_export_table(self):
-        gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
-        cases = [
-            ("acoustic_iso", 0, 0),
-            ("elastic_iso", 0, 0),
-            ("elastic_vti", 0, 0),
-            ("elastic_aniso", 0, 0),
-            ("viscoelastic_iso", VISCO_KINDS["graves"], 0),
-            ("viscoelastic_iso", VISCO_KINDS["gmb"], 1),
-            ("viscoelastic_iso", VISCO_KINDS["gmb"], 2),
-            ("viscoelastic_iso", VISCO_KINDS["gmb"], 4),
-        ]
-        for type_name, visco_kind, nmaxwell in cases:
-            with self.subTest(type=type_name, visco_kind=visco_kind,
-                              nmaxwell=nmaxwell):
-                kind = MEDIUM_KINDS[type_name]
-                expected = medium_component_names(
-                    kind, visco_kind, nmaxwell
-                )
-                overrides = {"kind": kind, "visco_kind": visco_kind,
-                             "nmaxwell": nmaxwell}
-                if type_name == "viscoelastic_iso":
-                    overrides["Qs_freq"] = 1.0
-                    if visco_kind == VISCO_KINDS["gmb"]:
-                        overrides.update(
-                            refer_freq=5.0, min_freq=1.0, max_freq=15.0
-                        )
-                md = build_medium(gd, **overrides)
-                self.assertEqual(list(md.export().keys()), expected)
 
     def _write_two_layer_acoustic_grid(self, path):
         lines = ["acoustic_isotropic", "2", "2 2", "17 -30 10"]
@@ -204,18 +169,16 @@ class TestGridMedium(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             path = os.path.join(td, "m.md2grd")
             self._write_two_layer_acoustic_grid(path)
-            gm = media_io.parse_grid_file(path, float(gd.xmin),
-                                          float(gd.xmax))
             loc = build_medium(
-                gd, kind=1, input="grid", grid_model=gm,
+                gd, kind=1, input="grid", grid_file=path,
                 equivalent_method="loc",
             ).export()
             har = build_medium(
-                gd, kind=1, input="grid", grid_model=gm,
+                gd, kind=1, input="grid", grid_file=path,
                 equivalent_method="har",
             ).export()
             ari = build_medium(
-                gd, kind=1, input="grid", grid_model=gm,
+                gd, kind=1, input="grid", grid_file=path,
                 equivalent_method="ari",
             ).export()
         torch.testing.assert_close(har["rho"], ari["rho"])

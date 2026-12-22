@@ -46,8 +46,10 @@ through runnable examples under `example/`.
 ## Requirements and installation
 
 - Python >= 3.8
-- `torch`, `netCDF4`, `pybind11`; `matplotlib` and `Pillow` for
-  example and post-processing plotting
+- `torch`, `netCDF4`, `pybind11`, and the NetCDF C development library
+  (`libnetcdf-dev` on Debian/Ubuntu, headers plus `-lnetcdf`) for the C++
+  medium file readers; `matplotlib` and `Pillow` for example and
+  post-processing plotting
 - `numpy` only for the unit tests (declared as the optional `test`
   dependency in `pyproject.toml`; not imported by the package)
 - A C++17 compiler (extension compiled with `-std=c++17 -O3`)
@@ -71,10 +73,14 @@ tables, source wavelets/injection arrays, and station/source localization are
 implemented in Python using FP32 PyTorch tensors (`cgfd2d/grid.py`,
 `cgfd2d/fd.py`, `cgfd2d/source.py`). They are assembled into one
 `SolverInputs` object (`cgfd2d/solver/inputs.py`) and handed to C++ once.
-Medium preparation (`cgfd2d/prepare_medium.py`) is a separate standalone
-torch tool that converts `.md2lay` layer descriptions or raw regular
-Cartesian-grid `.bin` arrays into `.md2grd` tables; it is not called by the
-simulation.
+All medium handling is implemented in C++: reading grid-media tables and
+imported medium NetCDF components, `loc` pointwise interpolation, and
+`har`/`ari` cell-subdivision averaging. Python only reads configuration,
+calls `build_medium`, and provides the separate standalone torch tool
+`cgfd2d/prepare_medium.py` for converting `.md2lay` layer descriptions or
+raw regular Cartesian-grid `.bin` arrays into `.md2grd` tables; the converter
+is not part of simulation startup and Python performs no medium interpolation
+during a run.
 Torch tensors cross the pybind11 boundary through pybind11's array/buffer
 interface without copying; C++ verifies float32 CPU contiguous tensors and
 returns torch tensors through the same interface.
@@ -259,7 +265,7 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 66 tests cover configuration validation and unknown-key warnings, CLI
+The 65 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
