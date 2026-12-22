@@ -314,6 +314,52 @@ SimulationParams parse_params(const py::dict& d) {
     c.ref_vel = sd["ref_vel"].cast<float>();
   }
 
+  if (!d.contains("boundary_data")) {
+    throw std::runtime_error(
+        "Simulation requires boundary_data computed in Python");
+  }
+  py::dict bdata = d["boundary_data"].cast<py::dict>();
+  py::list pml_rows = bdata["pml"].cast<py::list>();
+  for (int idim = 0; idim < 2; idim++) {
+    py::list row = pml_rows[idim].cast<py::list>();
+    for (int iside = 0; iside < 2; iside++) {
+      py::dict pd = row[iside].cast<py::dict>();
+      PmlData& pml = p.boundary_data.pml[idim][iside];
+      pml.is_pml = pd["is_pml"].cast<int>();
+      pml.num_layers = pd["num_layers"].cast<int>();
+      pml.ni1 = pd["ni1"].cast<int>();
+      pml.ni2 = pd["ni2"].cast<int>();
+      pml.nk1 = pd["nk1"].cast<int>();
+      pml.nk2 = pd["nk2"].cast<int>();
+      pml.A = array_to_vec(pd["A"], "boundary.pml.A");
+      pml.B = array_to_vec(pd["B"], "boundary.pml.B");
+      pml.D = array_to_vec(pd["D"], "boundary.pml.D");
+    }
+  }
+  py::list blk_list = bdata["blk"].cast<py::list>();
+  if (blk_list.size() != 4) {
+    throw std::runtime_error("boundary_data.blk must have 4 entries");
+  }
+  for (int n = 0; n < 4; n++) {
+    py::dict bd = blk_list[n].cast<py::dict>();
+    AblexpBlock& blk = p.boundary_data.blk[n];
+    blk.enable = bd["enable"].cast<int>();
+    blk.ni = bd["ni"].cast<int>();
+    blk.ni1 = bd["ni1"].cast<int>();
+    blk.ni2 = bd["ni2"].cast<int>();
+    blk.nk = bd["nk"].cast<int>();
+    blk.nk1 = bd["nk1"].cast<int>();
+    blk.nk2 = bd["nk2"].cast<int>();
+  }
+  p.boundary_data.ablexp_Ex =
+      array_to_vec(bdata["ablexp_Ex"], "boundary.ablexp_Ex");
+  p.boundary_data.ablexp_Ez =
+      array_to_vec(bdata["ablexp_Ez"], "boundary.ablexp_Ez");
+  p.boundary_data.vecVx2Vz =
+      array_to_vec(bdata["vecVx2Vz"], "boundary.vecVx2Vz");
+  p.boundary_data.vecA =
+      array_to_vec(bdata["vecA"], "boundary.vecA");
+
   py::list stations = d["stations"].cast<py::list>();
   p.stations.resize(stations.size());
   for (size_t i = 0; i < stations.size(); i++) {

@@ -17,6 +17,7 @@ from cgfd2d.config.models import (
     SourceConfig,
 )
 from cgfd2d.solver.inputs import SolverInputs
+from cgfd2d.boundary import prepare_boundary
 
 
 def _make_simulation(steps=2, chunk_steps=2, outputs=False,
@@ -77,9 +78,14 @@ def _make_simulation(steps=2, chunk_steps=2, outputs=False,
             "time_start": 1, "time_incre": 2,
             "save_velocity": 1, "save_stress": 1, "save_strain": 1,
         }]
+    boundary_params = boundaries.to_dict()
+    boundary_data = prepare_boundary(
+        boundary_params, inputs, md, 0.001, parallel=None
+    )
     params = {
         "dt": 0.001, "steps": steps, "t0": 0.0,
-        "boundary": boundaries.to_dict(),
+        "boundary": boundary_params,
+        "boundary_data": boundary_data,
         "stations": stations, "lines": lines, "snapshots": snapshots,
         "chunk_steps": chunk_steps,
     }

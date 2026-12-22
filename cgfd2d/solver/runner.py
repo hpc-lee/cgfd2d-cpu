@@ -18,6 +18,7 @@ from ..numeric import f32
 from ..io import source as source_io
 from ..io.station import parse_station_file
 from ..parallel import ParallelContext, local_boundary_dict
+from ..boundary import prepare_boundary
 from .depth import convert_depth_inputs, validate_depth_inputs
 from .inputs import SolverInputs
 from .outputs import OutputWriters, estimate_snapshot_bytes
@@ -249,11 +250,15 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
         local_boundary_dict(cfg.boundaries, parallel.physical)
         if parallel is not None else cfg.boundaries.to_dict()
     )
+    boundary_data = prepare_boundary(
+        boundary_params, inputs, md, float(dt), parallel=parallel
+    )
     params = {
         "dt": float(dt),
         "steps": int(steps),
         "t0": float(t0),
         "boundary": boundary_params,
+        "boundary_data": boundary_data,
         "stations": station_res["stations"],
         "lines": [line.to_dict() for line in cfg.receiver_lines],
         "snapshots": [snap.to_dict() for snap in cfg.snapshots],

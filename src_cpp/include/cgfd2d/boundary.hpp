@@ -59,6 +59,22 @@ struct AblexpBlock {
   int nk1 = 0, nk2 = -1, nk = 0;
 };
 
+struct PmlData {
+  int is_pml = 0;
+  int num_layers = 0;
+  int ni1 = 0, ni2 = 0, nk1 = 0, nk2 = 0;
+  std::vector<float> A, B, D;
+};
+
+struct BoundaryData {
+  PmlData pml[2][2];
+  AblexpBlock blk[4];
+  std::vector<float> ablexp_Ex;
+  std::vector<float> ablexp_Ez;
+  std::vector<float> vecVx2Vz;
+  std::vector<float> vecA;
+};
+
 struct Boundary {
   int nx = 0, nz = 0;
 
@@ -77,14 +93,8 @@ struct Boundary {
   std::vector<float> vecVx2Vz;
   std::vector<float> vecA;
 
-#ifdef CGFD2D_HAVE_MPI
-  void init(const Grid& gd, const BoundaryConfig& cfg, float dt,
-            int aux_ncmp = NCMP, MPI_Comm comm = MPI_COMM_NULL);
-#else
-  void init(const Grid& gd, const BoundaryConfig& cfg, float dt,
-            int aux_ncmp = NCMP, int comm = 0);
-#endif
-  void calc_free_matrix(const Grid& gd, const Medium& md);
+  void load(const Grid& gd, const BoundaryConfig& cfg,
+            const BoundaryData& data, int aux_ncmp = NCMP);
   void apply_ablexp(float* w_end, int ncmp, size_t siz_icmp);
 };
 

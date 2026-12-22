@@ -54,6 +54,7 @@ struct SimulationParams {
   int steps = 0;
   float t0 = 0.0f;
   BoundaryConfig boundary;
+  BoundaryData boundary_data;
   std::vector<StationLocation> stations;
   std::vector<LineInput> lines;
   std::vector<SnapshotInput> snapshots;
