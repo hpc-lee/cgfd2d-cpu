@@ -186,10 +186,24 @@ PYBIND11_MODULE(_core, m) {
            [](const Simulation& s) {
              return simulation_metadata_to_dict(s);
            })
+      .def("exchange_halo_begin", &Simulation::exchange_halo_begin)
       .def("onestage", &Simulation::onestage,
            py::arg("it"), py::arg("istage"))
       .def("rk_combine", &Simulation::rk_combine,
            py::arg("coef_a"), py::arg("coef_b"), py::arg("stage_kind"))
+      .def("exchange_halo_send", &Simulation::exchange_halo_send,
+           py::arg("stage_kind"))
+      .def("exchange_halo_finish", &Simulation::exchange_halo_finish,
+           py::arg("stage_kind"))
+      .def("apply_ablexp", &Simulation::apply_ablexp)
+      .def("zero_edge", &Simulation::zero_edge)
+      .def("rotate_levels", &Simulation::rotate_levels)
+      .def("sample_step", &Simulation::sample_step, py::arg("it"))
+      .def("finish_chunk",
+           [](Simulation& s) {
+             const SimulationChunk& chunk = s.finish_chunk();
+             return simulation_chunk_to_dict(s, chunk);
+           })
       .def("_debug_wavefield",
            [](const Simulation& s, int level) {
              std::vector<float> v = s.debug_wavefield(level);

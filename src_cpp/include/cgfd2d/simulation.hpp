@@ -156,8 +156,17 @@ class Simulation {
 
   // Time-stepping operators (no internal time/step loop).  Wavefields are
   // owned by Simulation; Python passes only integers/coefficients.
+  // stage_kind: 0=first RK stage, 1=middle RK stage, 2=final RK stage.
+  void exchange_halo_begin();
   void onestage(int it, int istage);
   void rk_combine(float coef_a, float coef_b, int stage_kind);
+  void exchange_halo_send(int stage_kind);
+  void exchange_halo_finish(int stage_kind);
+  void apply_ablexp();
+  void zero_edge();
+  void rotate_levels();
+  void sample_step(int it);
+  const SimulationChunk& finish_chunk();
 
   const SimulationChunk& run_chunk(int max_steps);
   // Test-only copy of one level (0=pre, 1=tmp, 2=rhs, 3=end).
@@ -175,6 +184,7 @@ class Simulation {
   Boundary init_boundary(const SimulationParams& params) const;
   void init_wavefield(Boundary&& boundary);
   void init_chunk_storage();
+  void open_chunk(int start);
   void exchange_halo_async_begin();
   void exchange_halo_async_send(float* w_level);
   void exchange_halo_async_finish(float* w_level);
@@ -202,6 +212,9 @@ class Simulation {
   std::unique_ptr<detail::RunContext> ctx_;
   int step_cursor_ = 0;
   int chunk_steps_ = 10;
+  bool chunk_open_ = false;
+  int chunk_start_ = 0;
+  int chunk_len_ = 0;
   size_t siz_icmp_ = 0;
   size_t siz_ilevel_ = 0;
   SimulationChunk chunk_;

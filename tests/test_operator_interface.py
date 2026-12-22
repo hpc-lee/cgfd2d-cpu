@@ -10,6 +10,7 @@ from cgfd2d import _core
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d import source as source_mod
+from cgfd2d.numeric import f32
 from cgfd2d.config.models import (
     BoundaryConfig,
     BoundarySideConfig,
@@ -119,6 +120,76 @@ class TestOperatorInterface(unittest.TestCase):
                 end = sim._debug_wavefield(3)
                 self.assertTrue(torch.equal(tmp, tmp_before))
                 self.assertTrue(torch.equal(end, end_before + coef_b * rhs))
+
+    def test_python_stepped_matches_batch_and_rotate_levels(self):
+        steps, chunk_steps = 7, 3
+        sim_batch, fd, _ = _make_simulation(
+            steps=steps, chunk_steps=chunk_steps, outputs=True
+        )
+        sim_step, _, _ = _make_simulation(
+            steps=steps, chunk_steps=chunk_steps, outputs=True
+        )
+        dt = f32(0.001)
+        nstages = fd.num_rk_stages
+
+        def compare(a, b, path="root"):
+            if isinstance(a, torch.Tensor):
+                self.assertTrue(
+                    torch.equal(a, b), f"tensor mismatch at {path}"
+                )
+            elif isinstance(a, dict):
+                self.assertEqual(set(a), set(b), path)
+                for key in a:
+                    compare(a[key], b[key], f"{path}.{key}")
+            elif isinstance(a, (list, tuple)):
+                self.assertEqual(len(a), len(b), path)
+                for i, (x, y) in enumerate(zip(a, b)):
+                    compare(x, y, f"{path}[{i}]")
+            else:
+                self.assertEqual(a, b, path)
+
+        start = 0
+        while start < steps:
+            n = min(chunk_steps, steps - start)
+            # Batch path
+            batch_chunk = sim_batch.run_chunk(n)
+            # Python orchestration path
+            for it in range(start, start + n):
+                for istage in range(nstages):
+                    sim_step.exchange_halo_begin()
+                    sim_step.onestage(it, istage)
+                    kind = 0 if istage == 0 else (
+                        2 if istage == nstages - 1 else 1
+                    )
+                    coef_b = f32(float(fd.rk_b[istage]) * dt)
+                    if kind == 0:
+                        coef_a = f32(float(fd.rk_a[istage]) * dt)
+                        sim_step.rk_combine(coef_a, coef_b, 0)
+                    elif kind == 1:
+                        coef_a = f32(float(fd.rk_a[istage]) * dt)
+                        sim_step.rk_combine(coef_a, coef_b, 1)
+                    else:
+                        sim_step.rk_combine(0.0, coef_b, 2)
+                        sim_step.apply_ablexp()
+                    sim_step.exchange_halo_send(kind)
+                    sim_step.exchange_halo_finish(kind)
+                sim_step.sample_step(it)
+                sim_step.zero_edge()
+                sim_step.rotate_levels()
+            step_chunk = sim_step.finish_chunk()
+            compare(batch_chunk, step_chunk)
+            start += n
+
+    def test_rotate_levels_swaps_pre_and_end(self):
+        sim, fd, _ = _make_simulation()
+        sim.onestage(0, 0)
+        sim.rk_combine(0.5 * 0.001, 1.0 * 0.001, 0)
+        pre = sim._debug_wavefield(0)
+        end = sim._debug_wavefield(3)
+        self.assertFalse(torch.equal(pre, end))
+        sim.rotate_levels()
+        self.assertTrue(torch.equal(sim._debug_wavefield(0), end))
+        self.assertTrue(torch.equal(sim._debug_wavefield(3), pre))
 
     def test_operator_index_validation(self):
         sim, _, _ = _make_simulation()

@@ -905,6 +905,7 @@ void Simulation::onestage(int it, int istage) {
 
 void Simulation::rk_combine(float coef_a, float coef_b, int stage_kind) {
   float* w_pre = w_pre_;
+  float* w_tmp = w_tmp_;
   float* w_rhs = w_rhs_;
   float* w_end = w_end_;
   detail::RunContext& ctx = *ctx_;
@@ -969,34 +970,73 @@ std::vector<float> Simulation::debug_wavefield(int level) const {
   return std::vector<float>(p, p + siz_ilevel_);
 }
 
-const SimulationChunk& Simulation::run_chunk(int max_steps) {
-  SimulationChunk& chunk = chunk_;
-  const int start = step_cursor_;
-  int n = 0;
-  if (max_steps > 0 && start < steps_) {
-    n = std::min(max_steps, steps_ - start);
+void Simulation::exchange_halo_begin() {
+  exchange_halo_async_begin();
+}
+
+void Simulation::exchange_halo_send(int stage_kind) {
+  if (stage_kind < 0 || stage_kind > 2) {
+    throw std::runtime_error("exchange_halo_send invalid stage_kind");
   }
-  if (n > chunk_steps_) {
-    throw std::runtime_error("run_chunk exceeds preallocated chunk_steps");
+  float* w_level = (stage_kind == 2) ? w_end_ : w_tmp_;
+  exchange_halo_async_send(w_level);
+}
+
+void Simulation::exchange_halo_finish(int stage_kind) {
+  if (stage_kind < 0 || stage_kind > 2) {
+    throw std::runtime_error("exchange_halo_finish invalid stage_kind");
   }
-  chunk.start_step = start;
-  chunk.nsteps = n;
-  chunk.receiver_count = static_cast<int>(owned_receiver_indices_.size());
-  chunk.times.resize(static_cast<size_t>(n));
-  chunk.receivers.resize(
-      owned_receiver_indices_.size() * static_cast<size_t>(ncmp_) *
-      static_cast<size_t>(n));
+  float* w_level = (stage_kind == 2) ? w_end_ : w_tmp_;
+  exchange_halo_async_finish(w_level);
+}
+
+void Simulation::apply_ablexp() {
+  if (ctx_->bdry.is_enable_ablexp == 1) {
+    ctx_->bdry.apply_ablexp(w_end_, ncmp_, siz_icmp_);
+  }
+}
+
+void Simulation::zero_edge() {
+  ctx_->zero_edge(w_rhs_);
+}
+
+void Simulation::rotate_levels() {
+  float* tmp = w_pre_;
+  w_pre_ = w_end_;
+  w_end_ = tmp;
+  if (ctx_->bdry.is_enable_pml == 1) {
+    for (int idim = 0; idim < 2; idim++) {
+      for (int iside = 0; iside < 2; iside++) {
+        if (ctx_->bdry.is_sides_pml[idim][iside] == 1) {
+          PmlSide& ps = ctx_->bdry.pml[idim][iside];
+          int t = ps.pre_lvl;
+          ps.pre_lvl = ps.end_lvl;
+          ps.end_lvl = t;
+        }
+      }
+    }
+  }
+}
+
+void Simulation::open_chunk(int start) {
+  if (chunk_open_) return;
+  chunk_open_ = true;
+  chunk_start_ = start;
+  chunk_len_ = 0;
+  const size_t cap = static_cast<size_t>(chunk_steps_);
+  chunk_.start_step = start;
+  chunk_.nsteps = 0;
+  chunk_.receiver_count = static_cast<int>(owned_receiver_indices_.size());
+  chunk_.times.clear();
+  chunk_.times.reserve(cap);
+  chunk_.receivers.resize(
+      owned_receiver_indices_.size() * static_cast<size_t>(ncmp_) * cap);
   for (size_t l = 0; l < lines_.size(); l++) {
     size_t local_nr = local_line_samples_[l].size();
-    chunk.line_nr[l] = static_cast<int>(local_nr);
-    chunk.lines[l].resize(
-        local_nr * static_cast<size_t>(ncmp_) * static_cast<size_t>(n));
+    chunk_.line_nr[l] = static_cast<int>(local_nr);
+    chunk_.lines[l].resize(local_nr * static_cast<size_t>(ncmp_) * cap);
   }
-  for (size_t sn = 0; sn < snapshots_.size(); sn++) {
-    SnapshotChunk& sc = local_snap_chunks_[sn];
-    sc.index = static_cast<int>(sn);
-    sc.ni = local_snap_blocks_[sn].lni;
-    sc.nk = local_snap_blocks_[sn].lnk;
+  auto clear_snapshot = [](SnapshotChunk& sc) {
     sc.times.clear();
     sc.Vx.clear();
     sc.Vz.clear();
@@ -1007,209 +1047,275 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
     sc.Exx.clear();
     sc.Ezz.clear();
     sc.Exz.clear();
-    chunk.snapshots[sn].times.clear();
-    chunk.snapshots[sn].Vx.clear();
-    chunk.snapshots[sn].Vz.clear();
-    chunk.snapshots[sn].Txx.clear();
-    chunk.snapshots[sn].Tzz.clear();
-    chunk.snapshots[sn].Txz.clear();
-    chunk.snapshots[sn].Tii.clear();
-    chunk.snapshots[sn].Exx.clear();
-    chunk.snapshots[sn].Ezz.clear();
-    chunk.snapshots[sn].Exz.clear();
+  };
+  for (size_t sn = 0; sn < snapshots_.size(); sn++) {
+    SnapshotChunk& sc = local_snap_chunks_[sn];
+    sc.index = static_cast<int>(sn);
+    sc.ni = local_snap_blocks_[sn].lni;
+    sc.nk = local_snap_blocks_[sn].lnk;
+    clear_snapshot(sc);
+    clear_snapshot(chunk_.snapshots[sn]);
   }
-  if (n == 0) {
-    return chunk;
-  }
+}
 
-  float* w_pre = w_pre_;
-  float* w_tmp = w_tmp_;
-  float* w_rhs = w_rhs_;
-  float* w_end = w_end_;
+void Simulation::sample_step(int it) {
+  if (it < 0 || it >= steps_) {
+    throw std::runtime_error("sample_step step index out of range");
+  }
+  if (it != step_cursor_) {
+    throw std::runtime_error("sample_step called out of sequence");
+  }
+  if (!chunk_open_) open_chunk(it);
+  if (it != chunk_start_ + chunk_len_) {
+    throw std::runtime_error("sample_step chunk sequence mismatch");
+  }
+  if (chunk_len_ >= chunk_steps_) {
+    throw std::runtime_error("sample_step exceeds preallocated chunk_steps");
+  }
+  const int local = chunk_len_;
+  const size_t cap = static_cast<size_t>(chunk_steps_);
+  float t_cur = it * dt_ + t0_;
+  float t_end = t_cur + dt_;
+  chunk_.times.push_back(t_end);
   detail::RunContext& ctx = *ctx_;
+  float* w_end = w_end_;
   const int ncmp = ncmp_;
-  const int steps = steps_;
-  const float dt = dt_;
-  const float t0 = t0_;
   const size_t siz_icmp = siz_icmp_;
 
-  for (int local = 0; local < n; local++) {
-    const int it = start + local;
-    float t_cur = it * dt + t0;
-    float t_end = t_cur + dt;
-    chunk.times[local] = t_end;
-
-    for (int istage = 0; istage < fd_.num_rk_stages; istage++) {
-      // Register nonblocking halo receives first so they can progress while
-      // the stage computes and updates the wavefield.
-      exchange_halo_async_begin();
-      onestage(it, istage);
-
-      if (istage == 0) {
-        float coef_a = fd_.rk_a[istage] * dt;
-        float coef_b = fd_.rk_b[istage] * dt;
-        rk_combine(coef_a, coef_b, 0);
-        exchange_halo_async_send(w_tmp_);
-        exchange_halo_async_finish(w_tmp_);
-      } else if (istage < fd_.num_rk_stages - 1) {
-        float coef_a = fd_.rk_a[istage] * dt;
-        float coef_b = fd_.rk_b[istage] * dt;
-        rk_combine(coef_a, coef_b, 1);
-        exchange_halo_async_send(w_tmp_);
-        exchange_halo_async_finish(w_tmp_);
-      } else {
-        float coef_b = fd_.rk_b[istage] * dt;
-        rk_combine(0.0f, coef_b, 2);
-        // Boundary damping must be applied before publishing final ghosts.
-        if (ctx.bdry.is_enable_ablexp == 1) {
-          ctx.bdry.apply_ablexp(w_end_, ncmp, siz_icmp);
-        }
-        exchange_halo_async_send(w_end_);
-        exchange_halo_async_finish(w_end_);
-      }
+  // Receiver sampling (locally owned stations only).
+  for (size_t ir = 0; ir < owned_receiver_indices_.size(); ir++) {
+    const ReceiverInfo& r =
+        receivers_[static_cast<size_t>(owned_receiver_indices_[ir])];
+    float Lx2 = r.di;
+    float Lx1 = 1.0f - Lx2;
+    float Lz2 = r.dk;
+    float Lz1 = 1.0f - Lz2;
+    for (int icmp = 0; icmp < ncmp; icmp++) {
+      size_t out_idx = (ir * ncmp + icmp) * cap + local;
+      size_t iptr_cmp = static_cast<size_t>(icmp) * siz_icmp;
+      chunk_.receivers[out_idx] =
+          w_end[iptr_cmp + r.indx1d[0]] * Lx1 * Lz1 +
+          w_end[iptr_cmp + r.indx1d[1]] * Lx2 * Lz1 +
+          w_end[iptr_cmp + r.indx1d[2]] * Lx1 * Lz2 +
+          w_end[iptr_cmp + r.indx1d[3]] * Lx2 * Lz2;
     }
+  }
 
-    // Receiver sampling (locally owned stations only).
-    for (size_t ir = 0; ir < owned_receiver_indices_.size(); ir++) {
-      const ReceiverInfo& r =
-          receivers_[static_cast<size_t>(owned_receiver_indices_[ir])];
-      float Lx2 = r.di;
-      float Lx1 = 1.0f - Lx2;
-      float Lz2 = r.dk;
-      float Lz1 = 1.0f - Lz2;
+  // Line sampling (locally owned line points only).
+  for (size_t ln = 0; ln < lines_.size(); ln++) {
+    const auto& samples = local_line_samples_[ln];
+    std::vector<float>& dst = chunk_.lines[ln];
+    for (size_t ir = 0; ir < samples.size(); ir++) {
+      int iptr = samples[ir].iptr;
       for (int icmp = 0; icmp < ncmp; icmp++) {
-        size_t out_idx =
-            (ir * ncmp + icmp) * n + local;
-        size_t iptr_cmp = static_cast<size_t>(icmp) * siz_icmp;
-        chunk.receivers[out_idx] =
-            w_end[iptr_cmp + r.indx1d[0]] * Lx1 * Lz1 +
-            w_end[iptr_cmp + r.indx1d[1]] * Lx2 * Lz1 +
-            w_end[iptr_cmp + r.indx1d[2]] * Lx1 * Lz2 +
-            w_end[iptr_cmp + r.indx1d[3]] * Lx2 * Lz2;
+        size_t out_idx = (ir * ncmp + icmp) * cap + local;
+        dst[out_idx] =
+            w_end[static_cast<size_t>(icmp) * siz_icmp + iptr];
       }
     }
+  }
 
-    // Line sampling (locally owned line points only).
-    for (size_t ln = 0; ln < lines_.size(); ln++) {
-      const auto& samples = local_line_samples_[ln];
-      std::vector<float>& dst = chunk.lines[ln];
-      for (size_t ir = 0; ir < samples.size(); ir++) {
-        int iptr = samples[ir].iptr;
-        for (int icmp = 0; icmp < ncmp; icmp++) {
-          size_t out_idx = (ir * ncmp + icmp) * n + local;
-          dst[out_idx] =
-              w_end[static_cast<size_t>(icmp) * siz_icmp + iptr];
+  // Snapshots (local intersection block only).
+  for (size_t sn = 0; sn < snapshots_.size(); sn++) {
+    const SnapshotInfo& snap = snapshots_[sn];
+    const LocalSnapBlock& lb = local_snap_blocks_[sn];
+    int snap_it1 = snap.it1;
+    int snap_dit = snap.dit;
+    int snap_it_mod = (it - snap_it1) % snap_dit;
+    int snap_it_num = (it - snap_it1) / snap_dit;
+    int snap_steps = (steps_ - snap_it1) / snap_dit;
+    if (it >= snap_it1 && snap_it_num <= snap_steps &&
+        snap_it_mod == 0) {
+      SnapshotChunk& sc = local_snap_chunks_[sn];
+      sc.times.push_back(t_end);
+      if (!lb.active || lb.lni <= 0 || lb.lnk <= 0) continue;
+      size_t frame_elems =
+          static_cast<size_t>(lb.lni) * static_cast<size_t>(lb.lnk);
+      auto pack_frame = [&](const float* comp, std::vector<float>& out) {
+        size_t old = out.size();
+        out.resize(old + frame_elems);
+        float* dst = out.data() + old;
+        size_t idx = 0;
+        for (int n3 = 0; n3 < lb.lnk; n3++) {
+          int k = lb.k1 + n3 * lb.dk;
+          for (int n1 = 0; n1 < lb.lni; n1++) {
+            int i = lb.i1 + n1 * lb.di;
+            size_t iptr = static_cast<size_t>(i) +
+                          static_cast<size_t>(k) * gd_.siz_iz;
+            dst[idx++] = comp[iptr];
+          }
+        }
+      };
+      const detail::WavefieldView view = ctx.wavefield(w_end);
+      if (snap.out_vel == 1) {
+        pack_frame(view.vx, sc.Vx);
+        pack_frame(view.vz, sc.Vz);
+      }
+      if (snap.out_stress == 1) {
+        if (is_acoustic_) {
+          pack_frame(view.p, sc.Tii);
+        } else {
+          pack_frame(view.txx, sc.Txx);
+          pack_frame(view.tzz, sc.Tzz);
+          pack_frame(view.txz, sc.Txz);
         }
       }
-    }
-
-    // Snapshots (local intersection block only).
-    for (size_t sn = 0; sn < snapshots_.size(); sn++) {
-      const SnapshotInfo& snap = snapshots_[sn];
-      const LocalSnapBlock& lb = local_snap_blocks_[sn];
-      int snap_it1 = snap.it1;
-      int snap_dit = snap.dit;
-      int snap_it_mod = (it - snap_it1) % snap_dit;
-      int snap_it_num = (it - snap_it1) / snap_dit;
-      int snap_steps = (steps - snap_it1) / snap_dit;
-      if (it >= snap_it1 && snap_it_num <= snap_steps &&
-          snap_it_mod == 0) {
-        SnapshotChunk& sc = local_snap_chunks_[sn];
-        sc.times.push_back(t_end);
-        if (!lb.active || lb.lni <= 0 || lb.lnk <= 0) continue;
-        size_t frame_elems =
-            static_cast<size_t>(lb.lni) * static_cast<size_t>(lb.lnk);
-        auto pack_frame = [&](const float* comp, std::vector<float>& out) {
-          size_t old = out.size();
-          out.resize(old + frame_elems);
-          float* dst = out.data() + old;
-          size_t idx = 0;
-          for (int n3 = 0; n3 < lb.lnk; n3++) {
-            int k = lb.k1 + n3 * lb.dk;
-            for (int n1 = 0; n1 < lb.lni; n1++) {
-              int i = lb.i1 + n1 * lb.di;
-              size_t iptr = static_cast<size_t>(i) +
-                            static_cast<size_t>(k) * gd_.siz_iz;
-              dst[idx++] = comp[iptr];
-            }
-          }
-        };
-        const detail::WavefieldView view = ctx.wavefield(w_end);
-        if (snap.out_vel == 1) {
-          pack_frame(view.vx, sc.Vx);
-          pack_frame(view.vz, sc.Vz);
-        }
-        if (snap.out_stress == 1) {
-          if (is_acoustic_) {
-            pack_frame(view.p, sc.Tii);
-          } else {
-            pack_frame(view.txx, sc.Txx);
-            pack_frame(view.tzz, sc.Tzz);
-            pack_frame(view.txz, sc.Txz);
-          }
-        }
-        if (snap.out_strain == 1 && !is_acoustic_) {
-          size_t old = sc.Exx.size();
-          sc.Exx.resize(old + frame_elems);
-          sc.Ezz.resize(old + frame_elems);
-          sc.Exz.resize(old + frame_elems);
-          float* dst_exx = sc.Exx.data() + old;
-          float* dst_ezz = sc.Ezz.data() + old;
-          float* dst_exz = sc.Exz.data() + old;
-          size_t idx = 0;
-          for (int n3 = 0; n3 < lb.lnk; n3++) {
-            int k = lb.k1 + n3 * lb.dk;
-            for (int n1 = 0; n1 < lb.lni; n1++) {
-              int i = lb.i1 + n1 * lb.di;
-              size_t iptr = static_cast<size_t>(i) +
-                            static_cast<size_t>(k) * gd_.siz_iz;
-              float lam_l = ctx.lam[iptr];
-              float mu_l = ctx.mu[iptr];
-              float E1 = (lam_l + mu_l) /
-                         (mu_l * (3.0f * lam_l + 2.0f * mu_l));
-              float E2 = -lam_l /
-                         (2.0f * mu_l * (3.0f * lam_l + 2.0f * mu_l));
-              float E3 = 1.0f / mu_l;
-              float E0 = E2 * (view.txx[iptr] + view.tzz[iptr]);
-              dst_exx[idx] = E0 - (E2 - E1) * view.txx[iptr];
-              dst_ezz[idx] = E0 - (E2 - E1) * view.tzz[iptr];
-              dst_exz[idx] = 0.5f * E3 * view.txz[iptr];
-              idx++;
-            }
-          }
-        }
-      }
-    }
-
-    ctx.zero_edge(w_rhs);
-
-    float* tmp_swap = w_pre;
-    w_pre = w_end;
-    w_end = tmp_swap;
-    // Keep operator-visible member pointers in sync across steps.
-    w_pre_ = w_pre;
-    w_end_ = w_end;
-
-    if (ctx.bdry.is_enable_pml == 1) {
-      for (int idim = 0; idim < 2; idim++) {
-        for (int iside = 0; iside < 2; iside++) {
-          if (ctx.bdry.is_sides_pml[idim][iside] == 1) {
-            PmlSide& ps = ctx.bdry.pml[idim][iside];
-            int t = ps.pre_lvl;
-            ps.pre_lvl = ps.end_lvl;
-            ps.end_lvl = t;
+      if (snap.out_strain == 1 && !is_acoustic_) {
+        size_t old = sc.Exx.size();
+        sc.Exx.resize(old + frame_elems);
+        sc.Ezz.resize(old + frame_elems);
+        sc.Exz.resize(old + frame_elems);
+        float* dst_exx = sc.Exx.data() + old;
+        float* dst_ezz = sc.Ezz.data() + old;
+        float* dst_exz = sc.Exz.data() + old;
+        size_t idx = 0;
+        for (int n3 = 0; n3 < lb.lnk; n3++) {
+          int k = lb.k1 + n3 * lb.dk;
+          for (int n1 = 0; n1 < lb.lni; n1++) {
+            int i = lb.i1 + n1 * lb.di;
+            size_t iptr = static_cast<size_t>(i) +
+                          static_cast<size_t>(k) * gd_.siz_iz;
+            float lam_l = ctx.lam[iptr];
+            float mu_l = ctx.mu[iptr];
+            float E1 = (lam_l + mu_l) /
+                       (mu_l * (3.0f * lam_l + 2.0f * mu_l));
+            float E2 = -lam_l /
+                       (2.0f * mu_l * (3.0f * lam_l + 2.0f * mu_l));
+            float E3 = 1.0f / mu_l;
+            float E0 = E2 * (view.txx[iptr] + view.tzz[iptr]);
+            dst_exx[idx] = E0 - (E2 - E1) * view.txx[iptr];
+            dst_ezz[idx] = E0 - (E2 - E1) * view.tzz[iptr];
+            dst_exz[idx] = 0.5f * E3 * view.txz[iptr];
+            idx++;
           }
         }
       }
     }
   }
 
-  w_pre_ = w_pre;
-  w_rhs_ = w_rhs;
-  w_end_ = w_end;
-  step_cursor_ = start + n;
+  chunk_len_++;
+  step_cursor_ = it + 1;
+}
+
+const SimulationChunk& Simulation::finish_chunk() {
+  auto clear_snapshot = [](SnapshotChunk& sc) {
+    sc.times.clear();
+    sc.Vx.clear();
+    sc.Vz.clear();
+    sc.Txx.clear();
+    sc.Tzz.clear();
+    sc.Txz.clear();
+    sc.Tii.clear();
+    sc.Exx.clear();
+    sc.Ezz.clear();
+    sc.Exz.clear();
+  };
+  if (!chunk_open_) {
+    chunk_.start_step = step_cursor_;
+    chunk_.nsteps = 0;
+    chunk_.receiver_count = static_cast<int>(owned_receiver_indices_.size());
+    chunk_.times.clear();
+    chunk_.receivers.clear();
+    for (size_t l = 0; l < lines_.size(); l++) {
+      chunk_.line_nr[l] =
+          static_cast<int>(local_line_samples_[l].size());
+      chunk_.lines[l].clear();
+    }
+    for (size_t sn = 0; sn < snapshots_.size(); sn++) {
+      SnapshotChunk& sc = local_snap_chunks_[sn];
+      sc.index = static_cast<int>(sn);
+      sc.ni = local_snap_blocks_[sn].lni;
+      sc.nk = local_snap_blocks_[sn].lnk;
+      clear_snapshot(sc);
+      clear_snapshot(chunk_.snapshots[sn]);
+    }
+    return chunk_;
+  }
+  const int n = chunk_len_;
+  const size_t cap = static_cast<size_t>(chunk_steps_);
+  chunk_.start_step = chunk_start_;
+  chunk_.nsteps = n;
+  chunk_.receiver_count = static_cast<int>(owned_receiver_indices_.size());
+  if (n != chunk_steps_) {
+    const size_t recv_slots =
+        owned_receiver_indices_.size() * static_cast<size_t>(ncmp_);
+    std::vector<float> recv_compact(
+        recv_slots * static_cast<size_t>(n));
+    for (size_t slot = 0; slot < recv_slots; slot++) {
+      if (n > 0) {
+        std::memcpy(
+            recv_compact.data() + slot * static_cast<size_t>(n),
+            chunk_.receivers.data() + slot * cap,
+            static_cast<size_t>(n) * sizeof(float));
+      }
+    }
+    chunk_.receivers.swap(recv_compact);
+    for (size_t l = 0; l < lines_.size(); l++) {
+      const size_t ln_slots =
+          local_line_samples_[l].size() * static_cast<size_t>(ncmp_);
+      std::vector<float> line_compact(
+          ln_slots * static_cast<size_t>(n));
+      for (size_t slot = 0; slot < ln_slots; slot++) {
+        if (n > 0) {
+          std::memcpy(
+              line_compact.data() + slot * static_cast<size_t>(n),
+              chunk_.lines[l].data() + slot * cap,
+              static_cast<size_t>(n) * sizeof(float));
+        }
+      }
+      chunk_.lines[l].swap(line_compact);
+    }
+  }
   gather_chunk_outputs();
-  return chunk;
+  chunk_open_ = false;
+  chunk_len_ = 0;
+  return chunk_;
+}
+
+const SimulationChunk& Simulation::run_chunk(int max_steps) {
+  if (chunk_open_) {
+    throw std::runtime_error("run_chunk called while a chunk is open");
+  }
+  const int start = step_cursor_;
+  int n = 0;
+  if (max_steps > 0 && start < steps_) {
+    n = std::min(max_steps, steps_ - start);
+  }
+  if (n > chunk_steps_) {
+    throw std::runtime_error("run_chunk exceeds preallocated chunk_steps");
+  }
+  if (n == 0) {
+    return finish_chunk();
+  }
+  for (int local = 0; local < n; local++) {
+    const int it = start + local;
+    for (int istage = 0; istage < fd_.num_rk_stages; istage++) {
+      exchange_halo_begin();
+      onestage(it, istage);
+      const int stage_kind =
+          (istage == 0) ? 0
+                        : ((istage == fd_.num_rk_stages - 1) ? 2 : 1);
+      if (stage_kind == 0) {
+        float coef_a = fd_.rk_a[istage] * dt_;
+        float coef_b = fd_.rk_b[istage] * dt_;
+        rk_combine(coef_a, coef_b, 0);
+      } else if (stage_kind == 1) {
+        float coef_a = fd_.rk_a[istage] * dt_;
+        float coef_b = fd_.rk_b[istage] * dt_;
+        rk_combine(coef_a, coef_b, 1);
+      } else {
+        float coef_b = fd_.rk_b[istage] * dt_;
+        rk_combine(0.0f, coef_b, 2);
+        apply_ablexp();
+      }
+      exchange_halo_send(stage_kind);
+      exchange_halo_finish(stage_kind);
+    }
+    sample_step(it);
+    zero_edge();
+    rotate_levels();
+  }
+  return finish_chunk();
 }
 
 } // namespace cgfd2d
