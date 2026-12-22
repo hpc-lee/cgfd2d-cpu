@@ -18,6 +18,11 @@ from cgfd2d.config.models import (
 )
 from cgfd2d.solver.inputs import SolverInputs
 from cgfd2d.boundary import prepare_boundary
+from cgfd2d.solver.contract import (
+    validate_chunk,
+    validate_halo_plan,
+    validate_metadata,
+)
 from cgfd2d.solver.runner import run_time_step
 
 
@@ -141,6 +146,16 @@ class TestOperatorInterface(unittest.TestCase):
             chunk = sim.finish_chunk()
             self.assertEqual(chunk["start_step"], start)
             self.assertEqual(chunk["nsteps"], n)
+
+    def test_interface_contract_metadata_chunk_and_halo_plan(self):
+        sim, fd, _ = _make_simulation(steps=2, chunk_steps=2, outputs=True)
+        meta = sim.metadata()
+        validate_metadata(meta)
+        validate_halo_plan(sim.halo_plan())
+        dt = f32(0.001)
+        for it in range(2):
+            run_time_step(sim, fd, dt, it)
+        validate_chunk(sim.finish_chunk(), meta)
 
     def test_rotate_levels_swaps_pre_and_end(self):
         sim, fd, _ = _make_simulation()

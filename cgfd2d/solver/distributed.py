@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional
 
 import torch
 
+from .contract import SNAPSHOT_META_FIELD_KEYS, snapshot_fields, validate_halo_plan
+
 
 class HaloExchange:
     """Nonblocking x-then-z halo exchange around a C++ Simulation."""
@@ -34,6 +36,7 @@ class HaloExchange:
         if parallel is None or parallel.size <= 1:
             return
         plan = sim.halo_plan()
+        validate_halo_plan(plan)
         if not bool(plan["active"]):
             return
         from mpi4py import MPI
@@ -162,18 +165,7 @@ def complete_parallel_metadata(meta: Dict[str, Any], parallel) -> Dict[str, Any]
 
 
 def _snapshot_fields(info: Dict[str, Any]) -> List[str]:
-    fields: List[str] = []
-    if int(info.get("out_vel", 0)) == 1:
-        fields.extend(("Vx", "Vz"))
-    if int(info.get("out_stress", 0)) == 1:
-        if int(info.get("is_acoustic", 0)) == 1:
-            fields.append("Tii")
-        else:
-            fields.extend(("Txx", "Tzz", "Txz"))
-    if (int(info.get("out_strain", 0)) == 1 and
-            int(info.get("is_acoustic", 0)) == 0):
-        fields.extend(("Exx", "Ezz", "Exz"))
-    return fields
+    return list(snapshot_fields(info))
 
 
 def gather_chunk_outputs(local_chunk: Dict[str, Any], parallel,
@@ -190,13 +182,9 @@ def gather_chunk_outputs(local_chunk: Dict[str, Any], parallel,
 
     comm = parallel.comm
     is_root = parallel.rank == 0
-    snap_meta_keys = (
-        "index", "name", "times", "local_active",
-        "local_i0", "local_k0", "local_ni", "local_nk",
-    )
     header = dict(local_chunk)
     header["snapshots"] = [
-        {key: snap[key] for key in snap_meta_keys if key in snap}
+        {key: snap[key] for key in SNAPSHOT_META_FIELD_KEYS if key in snap}
         for snap in local_chunk.get("snapshots", [])
     ]
     headers = comm.gather(header, root=0)

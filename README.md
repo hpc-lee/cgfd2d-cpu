@@ -429,14 +429,15 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 97 tests cover configuration validation and unknown-key warnings, CLI
+The 98 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
 parsers and the standalone media converter, source/station I/O, station/line
 NetCDF output, media policy consistency, end-to-end solver runs, MPI
 partition/local-preparation/localization tests, operator interface and
-operator-order/chunk tests, Python boundary/GMB coefficient tests, a
+operator-order/chunk and Python/C++ interface-contract tests, Python
+boundary/GMB coefficient tests, a
 6-process MPI corner-cell station regression test on the 801x401 grid
 (skipped when `mpirun`/mpi4py are unavailable), compiled-extension freshness
 checking, and plotting/gather helpers. Tests use

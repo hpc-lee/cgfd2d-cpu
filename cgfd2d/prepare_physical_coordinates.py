@@ -41,7 +41,6 @@ from typing import Any, List, Optional, Sequence, TextIO, Tuple
 
 from . import grid as grid_mod
 from .config.sections import parse_grid
-from .io import netcdf as io_netcdf
 from .numeric import f32
 
 
@@ -68,22 +67,6 @@ def load_grid_config(path: str):
         raise ValueError(f"{path}: expected a JSON object")
     section = raw["grid"] if isinstance(raw.get("grid"), dict) else raw
     return parse_grid(section)
-
-
-def _build_grid(grid_cfg) -> grid_mod.Grid:
-    # Build the full grid for surface interpolation and domain containment.
-    ni, nk = grid_cfg.shape
-    if grid_cfg.type == "cartesian":
-        dx, dz = grid_cfg.spacing
-        x0, z0 = grid_cfg.origin
-        return grid_mod.generate_cartesian(ni, nk, dx, dz, x0, z0)
-    x, z = io_netcdf.read_coord_file(grid_cfg.directory)
-    if x.shape != (nk, ni) or z.shape != (nk, ni):
-        raise ValueError(
-            f"Imported coord shape {tuple(x.shape)}/{tuple(z.shape)} does not "
-            f"match grid (nk, ni)=({nk}, {ni})"
-        )
-    return grid_mod.import_coords(ni, nk, x, z)
 
 
 def _surface_row(grid: grid_mod.Grid) -> Tuple[Any, Any, float, float]:
@@ -120,7 +103,7 @@ def prepare_points(
     physical points that lie outside the grid.
     """
     grid_cfg = load_grid_config(grid_path)
-    grid = _build_grid(grid_cfg)
+    grid = grid_mod.build_grid(grid_cfg)
     xs, zs, xmin, xmax = _surface_row(grid)
     converted: List[str] = []
     outside: List[Tuple[int, int, float, float]] = []

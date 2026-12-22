@@ -17,6 +17,7 @@ from ..io import source as source_io
 from ..io.station import parse_station_file
 from ..parallel import ParallelContext, local_boundary_dict
 from ..boundary import prepare_boundary
+from .contract import validate_metadata
 from .distributed import (
     HaloExchange,
     complete_parallel_metadata,
@@ -328,7 +329,9 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     )
     log_info("start solver ...", verbose)
     sim = _core.Simulation(inputs, md, params)
-    meta = complete_parallel_metadata(sim.metadata(), parallel)
+    meta = sim.metadata()
+    validate_metadata(meta)
+    meta = complete_parallel_metadata(meta, parallel)
     result = dict(meta)
     result["active_snapshots"] = len(meta["snapshots"])
     writers = OutputWriters(cfg, meta, src_cfg) if is_root else None

@@ -97,18 +97,9 @@ def prepare_grid(cfg: SimulationConfig, verbose: int = 1,
     grid_cfg = cfg.grid
     if grid_cfg.type == "cartesian":
         log_info("generate cartesian grid in code ...", verbose)
-        dx, dz = grid_cfg.spacing
-        x0, z0 = grid_cfg.origin
-        gd = grid_mod.generate_cartesian(ni, nk, dx, dz, x0, z0)
     else:
         log_info("import grid vars ...", verbose)
-        x, z = io_netcdf.read_coord_file(grid_cfg.directory)
-        if x.shape != (nk, ni) or z.shape != (nk, ni):
-            raise ValueError(
-                f"Imported coord shape {tuple(x.shape)}/{tuple(z.shape)} "
-                f"does not match grid (nk, ni)=({nk}, {ni})"
-            )
-        gd = grid_mod.import_coords(ni, nk, x, z)
+    gd = grid_mod.build_grid(grid_cfg)
     log_detail(
         f"grid: type={grid_cfg.type}, shape=({ni},{nk}), "
         f"total_shape=({gd.nx},{gd.nz}), bounds="

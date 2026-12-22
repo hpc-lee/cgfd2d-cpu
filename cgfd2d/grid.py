@@ -162,6 +162,25 @@ def import_coords(ni: int, nk: int, x_phys: torch.Tensor,
     return Grid(ni, nk, x, z)
 
 
+
+def build_grid(grid_cfg) -> Grid:
+    """Build a full grid (cartesian formula or imported coordinate file)."""
+    ni, nk = grid_cfg.shape
+    if grid_cfg.type == "cartesian":
+        dx, dz = grid_cfg.spacing
+        x0, z0 = grid_cfg.origin
+        return generate_cartesian(ni, nk, dx, dz, x0, z0)
+    if grid_cfg.type == "import":
+        from .io import netcdf as io_netcdf
+        x, z = io_netcdf.read_coord_file(grid_cfg.directory)
+        if x.shape != (nk, ni) or z.shape != (nk, ni):
+            raise ValueError(
+                f"Imported coord shape {tuple(x.shape)}/{tuple(z.shape)} "
+                f"does not match grid (nk, ni)=({nk}, {ni})"
+            )
+        return import_coords(ni, nk, x, z)
+    raise ValueError(f"unsupported grid type: {grid_cfg.type}")
+
 def import_metric(grid: Grid, metric: Dict[str, torch.Tensor]) -> None:
     names = ("jac", "xi_x", "xi_z", "zeta_x", "zeta_z")
     for name in names:
