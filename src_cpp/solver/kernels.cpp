@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
+#include <type_traits>
 
 #include "media_policy.hpp"
 
@@ -313,226 +314,150 @@ void cfspml_kernel(RunContext& ctx, float* __restrict__ w_cur,
   const float* zt_x = ctx.zt_x;
   const float* zt_z = ctx.zt_z;
 
-  for (int idim = 0; idim < 2; idim++) {
-    for (int iside = 0; iside < 2; iside++) {
-      if (ctx.bdry.is_sides_pml[idim][iside] == 0) continue;
-      PmlSide& ps = ctx.bdry.pml[idim][iside];
-      int abs_ni1 = ps.ni1, abs_ni2 = ps.ni2;
-      int abs_nk1 = ps.nk1, abs_nk2 = ps.nk2;
-      const float* ptr_coef_A = ps.A.data();
-      const float* ptr_coef_B = ps.B.data();
-      const float* ptr_coef_D = ps.D.data();
-      int cur_lvl = (istage == 0) ? ps.pre_lvl : 1;
-      const int rhs_lvl = 2;
-      float* abs_vars_cur = ps.aux_level(cur_lvl);
-      float* abs_vars_rhs = ps.aux_level(rhs_lvl);
-      float* pml_Vx = abs_vars_cur + ps.aux_pos[0];
-      float* pml_Vz = abs_vars_cur + ps.aux_pos[1];
-      float* pml_S0 = abs_vars_cur + ps.aux_pos[2];
-      float* pml_hVx = abs_vars_rhs + ps.aux_pos[0];
-      float* pml_hVz = abs_vars_rhs + ps.aux_pos[1];
-      float* pml_hS0 = abs_vars_rhs + ps.aux_pos[2];
-      float* pml_S1 = nullptr;
-      float* pml_S2 = nullptr;
-      float* pml_hS1 = nullptr;
-      float* pml_hS2 = nullptr;
-      if constexpr (!Policy::kIsAcoustic) {
-        pml_S1 = abs_vars_cur + ps.aux_pos[3];
-        pml_S2 = abs_vars_cur + ps.aux_pos[4];
-        pml_hS1 = abs_vars_rhs + ps.aux_pos[3];
-        pml_hS2 = abs_vars_rhs + ps.aux_pos[4];
+  auto process_side = [&](auto along_x_tag, PmlSide& ps) {
+    constexpr bool AlongX = decltype(along_x_tag)::value;
+    const int dir_len = AlongX ? fdx_len : fdz_len;
+    const int* dir_shift = AlongX ? lfdx_shift : lfdz_shift;
+    const float* dir_coef = AlongX ? lfdx_coef : lfdz_coef;
+    int abs_ni1 = ps.ni1, abs_ni2 = ps.ni2;
+    int abs_nk1 = ps.nk1, abs_nk2 = ps.nk2;
+    const float* ptr_coef_A = ps.A.data();
+    const float* ptr_coef_B = ps.B.data();
+    const float* ptr_coef_D = ps.D.data();
+    int cur_lvl = (istage == 0) ? ps.pre_lvl : 1;
+    const int rhs_lvl = 2;
+    float* abs_vars_cur = ps.aux_level(cur_lvl);
+    float* abs_vars_rhs = ps.aux_level(rhs_lvl);
+    float* pml_Vx = abs_vars_cur + ps.aux_pos[0];
+    float* pml_Vz = abs_vars_cur + ps.aux_pos[1];
+    float* pml_S0 = abs_vars_cur + ps.aux_pos[2];
+    float* pml_hVx = abs_vars_rhs + ps.aux_pos[0];
+    float* pml_hVz = abs_vars_rhs + ps.aux_pos[1];
+    float* pml_hS0 = abs_vars_rhs + ps.aux_pos[2];
+    float* pml_S1 = nullptr;
+    float* pml_S2 = nullptr;
+    float* pml_hS1 = nullptr;
+    float* pml_hS2 = nullptr;
+    if constexpr (!Policy::kIsAcoustic) {
+      pml_S1 = abs_vars_cur + ps.aux_pos[3];
+      pml_S2 = abs_vars_cur + ps.aux_pos[4];
+      pml_hS1 = abs_vars_rhs + ps.aux_pos[3];
+      pml_hS2 = abs_vars_rhs + ps.aux_pos[4];
+    }
+
+    long iptr_a = 0;
+    const bool has_free_top = ctx.bdry.is_sides_free[1][1] == 1;
+    const long row_len = static_cast<long>(abs_ni2 - abs_ni1 + 1);
+    for (int k = abs_nk1; k <= abs_nk2; k++) {
+      const int abs_k = k - abs_nk1;
+      float row_D = 0.0f, row_A = 0.0f, row_B = 0.0f;
+      if constexpr (!AlongX) {
+        row_D = ptr_coef_D[abs_k];
+        row_A = ptr_coef_A[abs_k];
+        row_B = ptr_coef_B[abs_k];
       }
-
-      if (idim == 0) {
-        long iptr_a = 0;
-        if constexpr (Policy::kIsAcoustic) {
-          for (int k = abs_nk1; k <= abs_nk2; k++) {
-            size_t iptr = static_cast<size_t>(k) * siz_iz +
-                          static_cast<size_t>(abs_ni1);
-            for (int i = abs_ni1; i <= abs_ni2; i++, iptr++, iptr_a++) {
-              int abs_i = i - abs_ni1;
-              float coef_D = ptr_coef_D[abs_i];
-              float coef_A = ptr_coef_A[abs_i];
-              float coef_B = ptr_coef_B[abs_i];
-              float coef_B_minus_1 = coef_B - 1.0f;
-              float m1 = xi_x[iptr];
-              float m2 = xi_z[iptr];
-              float DxVx = fd_shift(Vx, static_cast<long>(iptr), fdx_len,
-                                    lfdx_shift, lfdx_coef);
-              float DxVz = fd_shift(Vz, static_cast<long>(iptr), fdx_len,
-                                    lfdx_shift, lfdx_coef);
-              float DxP = fd_shift(P, static_cast<long>(iptr), fdx_len,
-                                   lfdx_shift, lfdx_coef);
-              float hVx_rhs = 0.0f, hVz_rhs = 0.0f, hP_rhs = 0.0f;
-              Policy::acoustic_directional(mat, iptr, m1, m2, DxVx, DxVz,
-                                           DxP, hVx_rhs, hVz_rhs, hP_rhs);
-              hVx[iptr] += coef_B_minus_1 * hVx_rhs - coef_B * pml_Vx[iptr_a];
-              hVz[iptr] += coef_B_minus_1 * hVz_rhs - coef_B * pml_Vz[iptr_a];
-              hP[iptr] += coef_B_minus_1 * hP_rhs - coef_B * pml_S0[iptr_a];
-              pml_hVx[iptr_a] = coef_D * hVx_rhs - coef_A * pml_Vx[iptr_a];
-              pml_hVz[iptr_a] = coef_D * hVz_rhs - coef_A * pml_Vz[iptr_a];
-              pml_hS0[iptr_a] = coef_D * hP_rhs - coef_A * pml_S0[iptr_a];
-            }
-          }
-        } else {
-          const bool has_free_top = ctx.bdry.is_sides_free[1][1] == 1;
-          const long row_len = static_cast<long>(abs_ni2 - abs_ni1 + 1);
-          for (int k = abs_nk1; k <= abs_nk2; k++) {
-            size_t row = static_cast<size_t>(k) * siz_iz +
-                         static_cast<size_t>(abs_ni1);
-            size_t iptr = row;
-            for (int i = abs_ni1; i <= abs_ni2; i++, iptr++, iptr_a++) {
-              int abs_i = i - abs_ni1;
-              float coef_D = ptr_coef_D[abs_i];
-              float coef_A = ptr_coef_A[abs_i];
-              float coef_B = ptr_coef_B[abs_i];
-              float coef_B_minus_1 = coef_B - 1.0f;
-              float m1 = xi_x[iptr];
-              float m2 = xi_z[iptr];
-              float slw_l = slw[iptr];
-              float DxVx = fd_shift(Vx, static_cast<long>(iptr), fdx_len,
-                                    lfdx_shift, lfdx_coef);
-              float DxVz = fd_shift(Vz, static_cast<long>(iptr), fdx_len,
-                                    lfdx_shift, lfdx_coef);
-              float DxTxx = fd_shift(Txx, static_cast<long>(iptr), fdx_len,
-                                     lfdx_shift, lfdx_coef);
-              float DxTzz = fd_shift(Tzz, static_cast<long>(iptr), fdx_len,
-                                     lfdx_shift, lfdx_coef);
-              float DxTxz = fd_shift(Txz, static_cast<long>(iptr), fdx_len,
-                                     lfdx_shift, lfdx_coef);
-              float hVx_rhs = slw_l * (m1 * DxTxx + m2 * DxTxz);
-              float hVz_rhs = slw_l * (m1 * DxTxz + m2 * DxTzz);
-              float hTxx_rhs = 0.0f, hTzz_rhs = 0.0f, hTxz_rhs = 0.0f;
-              Policy::directional_stress_rates(
-                  mat, iptr, m1, m2, DxVx, DxVz, hTxx_rhs, hTzz_rhs,
-                  hTxz_rhs);
-
-              hVx[iptr] += coef_B_minus_1 * hVx_rhs - coef_B * pml_Vx[iptr_a];
-              hVz[iptr] += coef_B_minus_1 * hVz_rhs - coef_B * pml_Vz[iptr_a];
-              hTxx[iptr] +=
-                  coef_B_minus_1 * hTxx_rhs - coef_B * pml_S0[iptr_a];
-              hTzz[iptr] +=
-                  coef_B_minus_1 * hTzz_rhs - coef_B * pml_S1[iptr_a];
-              hTxz[iptr] +=
-                  coef_B_minus_1 * hTxz_rhs - coef_B * pml_S2[iptr_a];
-              pml_hVx[iptr_a] = coef_D * hVx_rhs - coef_A * pml_Vx[iptr_a];
-              pml_hVz[iptr_a] = coef_D * hVz_rhs - coef_A * pml_Vz[iptr_a];
-              pml_hS0[iptr_a] = coef_D * hTxx_rhs - coef_A * pml_S0[iptr_a];
-              pml_hS1[iptr_a] = coef_D * hTzz_rhs - coef_A * pml_S1[iptr_a];
-              pml_hS2[iptr_a] = coef_D * hTxz_rhs - coef_A * pml_S2[iptr_a];
-            }
-
-            if (has_free_top && k == g.nk2) {
-              long iptr_a_free = iptr_a - row_len;
-              size_t iptr_free = row;
-              for (int i = abs_ni1; i <= abs_ni2;
-                   i++, iptr_free++, iptr_a_free++) {
-                int abs_i = i - abs_ni1;
-                float coef_D = ptr_coef_D[abs_i];
-                float coef_B = ptr_coef_B[abs_i];
-                float DxVx = fd_shift(Vx, static_cast<long>(iptr_free),
-                                      fdx_len, lfdx_shift, lfdx_coef);
-                float DxVz = fd_shift(Vz, static_cast<long>(iptr_free),
-                                      fdx_len, lfdx_shift, lfdx_coef);
-                size_t ij = static_cast<size_t>(i) * 4;
-                float Dx_DzVx = vecVx2Vz[ij + 2 * 0 + 0] * DxVx +
-                                vecVx2Vz[ij + 2 * 0 + 1] * DxVz;
-                float Dx_DzVz = vecVx2Vz[ij + 2 * 1 + 0] * DxVx +
-                                vecVx2Vz[ij + 2 * 1 + 1] * DxVz;
-                float ztx = zt_x[iptr_free];
-                float ztz = zt_z[iptr_free];
-                float cTxx = 0.0f, cTzz = 0.0f, cTxz = 0.0f;
-                Policy::directional_stress_rates(
-                    mat, iptr_free, ztx, ztz, Dx_DzVx, Dx_DzVz, cTxx, cTzz,
-                    cTxz);
-                hTxx[iptr_free] += (coef_B - 1.0f) * cTxx;
-                hTzz[iptr_free] += (coef_B - 1.0f) * cTzz;
-                hTxz[iptr_free] += (coef_B - 1.0f) * cTxz;
-                pml_hS0[iptr_a_free] += coef_D * cTxx;
-                pml_hS1[iptr_a_free] += coef_D * cTzz;
-                pml_hS2[iptr_a_free] += coef_D * cTxz;
-              }
-            }
-          }
+      size_t row = static_cast<size_t>(k) * siz_iz +
+                   static_cast<size_t>(abs_ni1);
+      size_t iptr = row;
+      for (int i = abs_ni1; i <= abs_ni2; i++, iptr++, iptr_a++) {
+        const int abs_i = i - abs_ni1;
+        float coef_D = row_D, coef_A = row_A, coef_B = row_B;
+        if constexpr (AlongX) {
+          coef_D = ptr_coef_D[abs_i];
+          coef_A = ptr_coef_A[abs_i];
+          coef_B = ptr_coef_B[abs_i];
         }
-      } else {
-        long iptr_a = 0;
+        float coef_B_minus_1 = coef_B - 1.0f;
+        float m1 = AlongX ? xi_x[iptr] : zt_x[iptr];
+        float m2 = AlongX ? xi_z[iptr] : zt_z[iptr];
+        float D1Vx = fd_shift(Vx, static_cast<long>(iptr), dir_len,
+                              dir_shift, dir_coef);
+        float D1Vz = fd_shift(Vz, static_cast<long>(iptr), dir_len,
+                              dir_shift, dir_coef);
+        float hVx_rhs = 0.0f, hVz_rhs = 0.0f;
         if constexpr (Policy::kIsAcoustic) {
-          for (int k = abs_nk1; k <= abs_nk2; k++) {
-            int abs_k = k - abs_nk1;
-            float coef_D = ptr_coef_D[abs_k];
-            float coef_A = ptr_coef_A[abs_k];
-            float coef_B = ptr_coef_B[abs_k];
-            float coef_B_minus_1 = coef_B - 1.0f;
-            size_t iptr = static_cast<size_t>(k) * siz_iz +
-                          static_cast<size_t>(abs_ni1);
-            for (int i = abs_ni1; i <= abs_ni2; i++, iptr++, iptr_a++) {
-              float m1 = zt_x[iptr];
-              float m2 = zt_z[iptr];
-              float DzVx = fd_shift(Vx, static_cast<long>(iptr), fdz_len,
-                                    lfdz_shift, lfdz_coef);
-              float DzVz = fd_shift(Vz, static_cast<long>(iptr), fdz_len,
-                                    lfdz_shift, lfdz_coef);
-              float DzP = fd_shift(P, static_cast<long>(iptr), fdz_len,
-                                   lfdz_shift, lfdz_coef);
-              float hVx_rhs = 0.0f, hVz_rhs = 0.0f, hP_rhs = 0.0f;
-              Policy::acoustic_directional(mat, iptr, m1, m2, DzVx, DzVz,
-                                           DzP, hVx_rhs, hVz_rhs, hP_rhs);
-              hVx[iptr] += coef_B_minus_1 * hVx_rhs - coef_B * pml_Vx[iptr_a];
-              hVz[iptr] += coef_B_minus_1 * hVz_rhs - coef_B * pml_Vz[iptr_a];
-              hP[iptr] += coef_B_minus_1 * hP_rhs - coef_B * pml_S0[iptr_a];
-              pml_hVx[iptr_a] = coef_D * hVx_rhs - coef_A * pml_Vx[iptr_a];
-              pml_hVz[iptr_a] = coef_D * hVz_rhs - coef_A * pml_Vz[iptr_a];
-              pml_hS0[iptr_a] = coef_D * hP_rhs - coef_A * pml_S0[iptr_a];
-            }
-          }
+          float D1P = fd_shift(P, static_cast<long>(iptr), dir_len,
+                               dir_shift, dir_coef);
+          float hP_rhs = 0.0f;
+          Policy::acoustic_directional(mat, iptr, m1, m2, D1Vx, D1Vz, D1P,
+                                       hVx_rhs, hVz_rhs, hP_rhs);
+          hVx[iptr] += coef_B_minus_1 * hVx_rhs - coef_B * pml_Vx[iptr_a];
+          hVz[iptr] += coef_B_minus_1 * hVz_rhs - coef_B * pml_Vz[iptr_a];
+          hP[iptr] += coef_B_minus_1 * hP_rhs - coef_B * pml_S0[iptr_a];
+          pml_hVx[iptr_a] = coef_D * hVx_rhs - coef_A * pml_Vx[iptr_a];
+          pml_hVz[iptr_a] = coef_D * hVz_rhs - coef_A * pml_Vz[iptr_a];
+          pml_hS0[iptr_a] = coef_D * hP_rhs - coef_A * pml_S0[iptr_a];
         } else {
-          for (int k = abs_nk1; k <= abs_nk2; k++) {
-            int abs_k = k - abs_nk1;
-            float coef_D = ptr_coef_D[abs_k];
-            float coef_A = ptr_coef_A[abs_k];
-            float coef_B = ptr_coef_B[abs_k];
-            float coef_B_minus_1 = coef_B - 1.0f;
-            size_t iptr = static_cast<size_t>(k) * siz_iz +
-                          static_cast<size_t>(abs_ni1);
-            for (int i = abs_ni1; i <= abs_ni2; i++, iptr++, iptr_a++) {
-              float m1 = zt_x[iptr];
-              float m2 = zt_z[iptr];
-              float slw_l = slw[iptr];
-              float DzVx = fd_shift(Vx, static_cast<long>(iptr), fdz_len,
-                                    lfdz_shift, lfdz_coef);
-              float DzVz = fd_shift(Vz, static_cast<long>(iptr), fdz_len,
-                                    lfdz_shift, lfdz_coef);
-              float DzTxx = fd_shift(Txx, static_cast<long>(iptr), fdz_len,
-                                     lfdz_shift, lfdz_coef);
-              float DzTzz = fd_shift(Tzz, static_cast<long>(iptr), fdz_len,
-                                     lfdz_shift, lfdz_coef);
-              float DzTxz = fd_shift(Txz, static_cast<long>(iptr), fdz_len,
-                                     lfdz_shift, lfdz_coef);
-              float hVx_rhs = slw_l * (m1 * DzTxx + m2 * DzTxz);
-              float hVz_rhs = slw_l * (m1 * DzTxz + m2 * DzTzz);
-              float hTxx_rhs = 0.0f, hTzz_rhs = 0.0f, hTxz_rhs = 0.0f;
-              Policy::directional_stress_rates(
-                  mat, iptr, m1, m2, DzVx, DzVz, hTxx_rhs, hTzz_rhs,
-                  hTxz_rhs);
-              hVx[iptr] += coef_B_minus_1 * hVx_rhs - coef_B * pml_Vx[iptr_a];
-              hVz[iptr] += coef_B_minus_1 * hVz_rhs - coef_B * pml_Vz[iptr_a];
-              hTxx[iptr] +=
-                  coef_B_minus_1 * hTxx_rhs - coef_B * pml_S0[iptr_a];
-              hTzz[iptr] +=
-                  coef_B_minus_1 * hTzz_rhs - coef_B * pml_S1[iptr_a];
-              hTxz[iptr] +=
-                  coef_B_minus_1 * hTxz_rhs - coef_B * pml_S2[iptr_a];
-              pml_hVx[iptr_a] = coef_D * hVx_rhs - coef_A * pml_Vx[iptr_a];
-              pml_hVz[iptr_a] = coef_D * hVz_rhs - coef_A * pml_Vz[iptr_a];
-              pml_hS0[iptr_a] = coef_D * hTxx_rhs - coef_A * pml_S0[iptr_a];
-              pml_hS1[iptr_a] = coef_D * hTzz_rhs - coef_A * pml_S1[iptr_a];
-              pml_hS2[iptr_a] = coef_D * hTxz_rhs - coef_A * pml_S2[iptr_a];
-            }
+          float slw_l = slw[iptr];
+          float D1Txx = fd_shift(Txx, static_cast<long>(iptr), dir_len,
+                                 dir_shift, dir_coef);
+          float D1Tzz = fd_shift(Tzz, static_cast<long>(iptr), dir_len,
+                                 dir_shift, dir_coef);
+          float D1Txz = fd_shift(Txz, static_cast<long>(iptr), dir_len,
+                                 dir_shift, dir_coef);
+          hVx_rhs = slw_l * (m1 * D1Txx + m2 * D1Txz);
+          hVz_rhs = slw_l * (m1 * D1Txz + m2 * D1Tzz);
+          float hTxx_rhs = 0.0f, hTzz_rhs = 0.0f, hTxz_rhs = 0.0f;
+          Policy::directional_stress_rates(
+              mat, iptr, m1, m2, D1Vx, D1Vz, hTxx_rhs, hTzz_rhs, hTxz_rhs);
+          hVx[iptr] += coef_B_minus_1 * hVx_rhs - coef_B * pml_Vx[iptr_a];
+          hVz[iptr] += coef_B_minus_1 * hVz_rhs - coef_B * pml_Vz[iptr_a];
+          hTxx[iptr] +=
+              coef_B_minus_1 * hTxx_rhs - coef_B * pml_S0[iptr_a];
+          hTzz[iptr] +=
+              coef_B_minus_1 * hTzz_rhs - coef_B * pml_S1[iptr_a];
+          hTxz[iptr] +=
+              coef_B_minus_1 * hTxz_rhs - coef_B * pml_S2[iptr_a];
+          pml_hVx[iptr_a] = coef_D * hVx_rhs - coef_A * pml_Vx[iptr_a];
+          pml_hVz[iptr_a] = coef_D * hVz_rhs - coef_A * pml_Vz[iptr_a];
+          pml_hS0[iptr_a] = coef_D * hTxx_rhs - coef_A * pml_S0[iptr_a];
+          pml_hS1[iptr_a] = coef_D * hTzz_rhs - coef_A * pml_S1[iptr_a];
+          pml_hS2[iptr_a] = coef_D * hTxz_rhs - coef_A * pml_S2[iptr_a];
+        }
+      }
+      if constexpr (AlongX && !Policy::kIsAcoustic) {
+        if (has_free_top && k == g.nk2) {
+          long iptr_a_free = iptr_a - row_len;
+          size_t iptr_free = row;
+          for (int i = abs_ni1; i <= abs_ni2;
+               i++, iptr_free++, iptr_a_free++) {
+            const int abs_i = i - abs_ni1;
+            float coef_D = ptr_coef_D[abs_i];
+            float coef_B = ptr_coef_B[abs_i];
+            float DxVx = fd_shift(Vx, static_cast<long>(iptr_free),
+                                  fdx_len, lfdx_shift, lfdx_coef);
+            float DxVz = fd_shift(Vz, static_cast<long>(iptr_free),
+                                  fdx_len, lfdx_shift, lfdx_coef);
+            size_t ij = static_cast<size_t>(i) * 4;
+            float Dx_DzVx = vecVx2Vz[ij + 2 * 0 + 0] * DxVx +
+                            vecVx2Vz[ij + 2 * 0 + 1] * DxVz;
+            float Dx_DzVz = vecVx2Vz[ij + 2 * 1 + 0] * DxVx +
+                            vecVx2Vz[ij + 2 * 1 + 1] * DxVz;
+            float ztx = zt_x[iptr_free];
+            float ztz = zt_z[iptr_free];
+            float cTxx = 0.0f, cTzz = 0.0f, cTxz = 0.0f;
+            Policy::directional_stress_rates(
+                mat, iptr_free, ztx, ztz, Dx_DzVx, Dx_DzVz, cTxx, cTzz,
+                cTxz);
+            hTxx[iptr_free] += (coef_B - 1.0f) * cTxx;
+            hTzz[iptr_free] += (coef_B - 1.0f) * cTzz;
+            hTxz[iptr_free] += (coef_B - 1.0f) * cTxz;
+            pml_hS0[iptr_a_free] += coef_D * cTxx;
+            pml_hS1[iptr_a_free] += coef_D * cTzz;
+            pml_hS2[iptr_a_free] += coef_D * cTxz;
           }
         }
       }
     }
+  };
+
+  for (int iside = 0; iside < 2; iside++) {
+    if (ctx.bdry.is_sides_pml[0][iside] == 0) continue;
+    process_side(std::true_type{}, ctx.bdry.pml[0][iside]);
+  }
+  for (int iside = 0; iside < 2; iside++) {
+    if (ctx.bdry.is_sides_pml[1][iside] == 0) continue;
+    process_side(std::false_type{}, ctx.bdry.pml[1][iside]);
   }
 }
 
