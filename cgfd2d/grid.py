@@ -526,14 +526,6 @@ def depth_to_axis_values(xs: torch.Tensor, zs: torch.Tensor,
     return float(ztopo - sz_t)
 
 
-def depth_to_axis(grid: Grid, sx: float, sz: float) -> float:
-    xs = grid.x[grid.nk2, grid.ni1:grid.ni2 + 1]
-    zs = grid.z[grid.nk2, grid.ni1:grid.ni2 + 1]
-    return depth_to_axis_values(
-        xs, zs, float(grid.xmin), float(grid.xmax), sx, sz
-    )
-
-
 def surface_coords(grid_cfg, shape):
     """Return the top interior row coordinates without building the grid."""
     ni, nk = int(shape[0]), int(shape[1])
@@ -569,6 +561,17 @@ def surface_coords(grid_cfg, shape):
 def coord_to_local_index(
     grid: Grid, sx: float, sz: float, local_claim: bool = False
 ) -> Tuple[int, int, int, float, float]:
+    """Locate a physical point relative to the nearest grid node.
+
+    Returns ``(inside, min_i, min_k, di, dk)`` where ``min_i/min_k`` are
+    local-array indices of the nearest node and ``di/dk`` are the fractional
+    offsets to the containing-cell parametric coordinate.  In serial/full
+    grids the nearest node must be in the interior.  With ``local_claim=True``
+    on an MPI block the nearest node may lie in a ghost layer so points in a
+    cell crossing a process seam are still found; ownership is decided after
+    shifting negative offsets to the containing cell's lower-left node in
+    :func:`resolve_stations`.
+    """
     sx_t = _f32_t(sx)
     sz_t = _f32_t(sz)
     if (float(sx_t) < grid.xmin or float(sx_t) > grid.xmax or
@@ -580,7 +583,14 @@ def coord_to_local_index(
     flat = int(torch.argmin(dist2))
     min_i = flat % grid.nx
     min_k = flat // grid.nx
-    if not local_claim and not _is_inner(grid, min_i, min_k):
+    full_grid = (
+        int(getattr(grid, "gi0", 0)) == 0 and
+        int(getattr(grid, "gk0", 0)) == 0 and
+        grid.ni == grid.global_ni and grid.nk == grid.global_nk
+    )
+    if (not local_claim or full_grid) and not _is_inner(
+        grid, min_i, min_k
+    ):
         return 0, -1000, -1000, 0.0, 0.0
     if local_claim and not (0 <= min_i < grid.nx and 0 <= min_k < grid.nz):
         return 0, -1000, -1000, 0.0, 0.0
@@ -623,6 +633,18 @@ def coord_to_local_index(
 
 def resolve_stations(grid: Grid, stations, local_claim: bool = False,
                      global_shape=None) -> Dict[str, object]:
+    """Resolve station coordinates to grid nodes and interpolation weights.
+
+    For physical stations on an MPI local block (``local_claim=True``), the
+    containing cell is found from the nearest-node offsets returned by
+    :func:`coord_to_local_index`; negative fractional offsets are shifted to
+    the containing cell's lower-left node, and the station is claimed only if
+    that lower-left node lies in the local interior.  Cells crossing process
+    seams therefore belong to exactly one block (the one owning the
+    lower-left node).  On a full/serial grid the legacy nearest-node-interior
+    rule is preserved.  Index-coordinate stations are absolute indices and
+    are claimed by the block whose local interior contains the node.
+    """
     located = []
     skipped = []
     gi0 = int(getattr(grid, "gi0", 0))
@@ -666,8 +688,6 @@ def resolve_stations(grid: Grid, stations, local_claim: bool = False,
                 })
                 continue
         else:
-            if is_depth == 1:
-                rz = _f32_t(depth_to_axis(grid, float(rx), float(rz)))
             _, ix, iz, rxi, rzi = coord_to_local_index(
                 grid, float(rx), float(rz), local_claim=local_claim
             )

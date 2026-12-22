@@ -5,9 +5,6 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .parallel import mpi_launched
-from .solver.progress import log_info, set_log_enabled
-
 
 def main(argv=None) -> int:
     from .config import load_config
@@ -39,11 +36,6 @@ def main(argv=None) -> int:
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1
-    if mpi_launched():
-        from mpi4py import MPI
-        if MPI.COMM_WORLD.Get_rank() != 0:
-            set_log_enabled(False)
-    log_info(f"running: {cfg.summary()}", args.verbose)
     try:
         run_simulation(cfg, verbose=args.verbose)
     except Exception as exc:

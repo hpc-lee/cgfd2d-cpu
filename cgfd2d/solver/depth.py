@@ -31,9 +31,9 @@ def convert_depth_inputs(cfg, stations, src_cfg, gd, parallel=None):
     Rank 0 computes absolute z coordinates from the top surface row only and
     broadcasts them; every rank then receives a fresh in-memory copy marked
     as absolute coordinates without depth.  No complete grid is created.
-    Returns ``(new_stations, new_src_cfg)``.
+    Returns ``(new_stations, new_src_cfg)``.  Callers validate index+depth
+    inputs first with :func:`validate_depth_inputs`.
     """
-    validate_depth_inputs(stations, src_cfg)
     station_depth_idx = [
         idx for idx, st in enumerate(stations)
         if int(st["is_coord"]) == 1 and int(st["is_depth"]) == 1

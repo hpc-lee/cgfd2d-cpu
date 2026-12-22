@@ -35,38 +35,26 @@ def resolve_time(cfg: SimulationConfig, inputs: SolverInputs,
             "i": int(est["i"]) + int(getattr(inputs, "gi0", 0)),
             "k": int(est["k"]) + int(getattr(inputs, "gk0", 0)),
         }
+        rep = log_est
         if parallel is not None and parallel.size > 1:
             # Global timestep is the minimum over all process blocks; any
             # local violation therefore triggers the global stability check.
             global_min = parallel.allreduce_min(log_est["dtmax"])
             all_est = parallel.gather_to_root(log_est)
             dtmax = f32(global_min)
-            if parallel.rank == 0:
-                rep = min(
-                    all_est,
-                    key=lambda e: (e["dtmax"], e["k"], e["i"]),
-                )
-                log_info(
-                    "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"
-                    % (
-                        float(dtmax),
-                        f32(rep["Vp"]),
-                        f32(rep["L"]),
-                        int(rep["i"]),
-                        int(rep["k"]),
-                    ),
-                    verbose,
-                )
+            rep = (min(all_est, key=lambda e: (e["dtmax"], e["k"], e["i"]))
+                   if parallel.rank == 0 else None)
         else:
             dtmax = f32(est["dtmax"])
+        if rep is not None:
             log_info(
                 "-> dtmax=%f, Vp=%f, L=%f, i=%d, k=%d"
                 % (
                     float(dtmax),
-                    f32(log_est["Vp"]),
-                    f32(log_est["L"]),
-                    int(log_est["i"]),
-                    int(log_est["k"]),
+                    f32(rep["Vp"]),
+                    f32(rep["L"]),
+                    int(rep["i"]),
+                    int(rep["k"]),
                 ),
                 verbose,
             )

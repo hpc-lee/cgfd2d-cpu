@@ -465,8 +465,8 @@ arrays. Each sample array must have exactly `stf.nt` values.
 with `depth_from_surface: true` is no longer supported and raises an error
 directing you to use absolute indices (`depth_from_surface: false`). Under
 MPI, physical depth-from-surface coordinates are converted to absolute `z`
-on rank 0 using only the top surface row (`depth_to_axis`), broadcast, and
-then localized and claimed on each process's local grid block.
+on rank 0 using only the top surface row (`depth_to_axis_values`),
+broadcast, and then localized and claimed on each process's local grid block.
 
 ### Layer media `.md2lay` (converter input only)
 

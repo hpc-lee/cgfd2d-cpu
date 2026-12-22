@@ -201,8 +201,13 @@ Preparation and localization are local:
   the top surface row and broadcasts the converted coordinates; all ranks
   rebuild the input records as absolute physical coordinates without depth.
   Absolute-coordinate points are located with `coord_to_local_index` on each
-  local block and claimed only by the process owning the containing cell.
-  Grid-index input supports absolute indices only; index+depth is rejected.
+  local block and claimed only once. Station claiming resolves the containing
+  cell's lower-left node by shifting a negative fractional offset and claims
+  the station when that lower-left node is inside the local interior; source
+  claiming (`localize_sources_local`) uses the same containing-cell
+  lower-left rule based on the sign of the fractional nearest-node offset.
+  Full/serial grids keep the legacy nearest-node-interior rule. Grid-index
+  input supports absolute indices only; index+depth is rejected.
 - Boundary profiles (CFSPML/ABLEXP) use geometry sums reduced across the
   global physical boundary extent, so curvilinear boundary coefficients match
   serial. Only physical boundary processes enable those sides; only top-row
@@ -212,15 +217,21 @@ Time stepping exchanges all wavefield components after each RK stage using
 nonblocking `MPI_Irecv`/`MPI_Isend`: receives are registered before the stage
 kernel, sends are packed/posted after the wavefield update, independent
 end-level/PML work runs while messages are in flight, and `MPI_Waitall` +
-ghost unpacking completes the exchange before the next stage. PML auxiliary
-arrays remain local because they depend only on local point updates. The
-final-level exchange is posted after ABLEXP damping and overlapped with the
-final PML update.
+ghost unpacking completes the exchange before the next stage. Only interior
+rows are packed for x faces and only interior columns for z faces; the four
+corner ghost blocks are deliberately not exchanged because the operators are
+axis-aligned and never read corner ghosts. PML auxiliary arrays remain local
+because they depend only on local point updates. The final-level exchange is
+posted after ABLEXP damping and overlapped with the final PML update.
 
 Stations, receiver lines, and snapshots are sampled on local owned
 blocks/points and gathered to rank 0 with `MPI_Gatherv`; rank 0 writes output
 files identical in format and content to serial runs. Exported coordinates,
-metrics, and media are likewise gathered to rank 0. The stability timestep
+metrics, and media are gathered to rank 0 with `_gather_blocks` only for
+writing files in serial format; this is an output-only exception to local
+storage, uses temporary full arrays on rank 0 (approximately
+`4 * nfields * global_ni * global_nk` bytes plus staged blocks), and is never
+used by computation. The stability timestep
 is reduced as the minimum local `dtmax` over all processes (equivalently the
 worst local stability check); only rank 0 prints progress logs. C++ receives
 an optional mpi4py communicator from Python via `Simulation(inputs, medium,

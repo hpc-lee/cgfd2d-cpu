@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest import mock
 
 from cgfd2d.config.models import (
     BoundaryConfig,
@@ -8,6 +10,7 @@ from cgfd2d.parallel import (
     NGHOSTS,
     AxisPartition,
     make_partition,
+    mpi_launched,
     pml_layers_from_boundaries,
     select_process_grid,
 )
@@ -142,6 +145,18 @@ class TestAxisPartition(unittest.TestCase):
             (26, 26), 2, boundaries=boundaries, process_grid=(2, 1)
         )
         self.assertEqual(part.x.sizes, (13, 13))
+
+
+class TestMPILaunchDetection(unittest.TestCase):
+    def test_only_real_launcher_variables_enable_mpi(self):
+        with mock.patch.dict(os.environ, {"SLURM_NTASKS": "4"}, clear=True):
+            self.assertFalse(mpi_launched())
+        for key in (
+            "OMPI_COMM_WORLD_SIZE", "PMI_SIZE", "PMIX_RANK",
+            "MV2_COMM_WORLD_SIZE",
+        ):
+            with mock.patch.dict(os.environ, {key: "2"}, clear=True):
+                self.assertTrue(mpi_launched(), key)
 
 
 if __name__ == "__main__":

@@ -90,6 +90,14 @@ class _FakeParallel:
         self.comm = _FakeComm(payload)
 
 
+def _depth_to_axis(full, x, depth):
+    xs = full.x[full.nk2, full.ni1:full.ni2 + 1]
+    zs = full.z[full.nk2, full.ni1:full.ni2 + 1]
+    return grid_mod.depth_to_axis_values(
+        xs, zs, float(full.xmin), float(full.xmax), x, depth
+    )
+
+
 class TestDepthConversion(unittest.TestCase):
     def test_surface_coords_matches_full_grid_cartesian_and_import(self):
         ni, nk = 21, 11
@@ -115,7 +123,7 @@ class TestDepthConversion(unittest.TestCase):
                 zs2, imported.z[imported.nk2, imported.ni1:imported.ni2 + 1]
             ))
 
-    def test_depth_conversion_matches_existing_depth_to_axis(self):
+    def test_depth_conversion_matches_surface_row_algorithm(self):
         ni, nk = 31, 21
         grid_cfg = GridConfig(
             shape=(ni, nk), type="cartesian",
@@ -132,11 +140,11 @@ class TestDepthConversion(unittest.TestCase):
         )
         for st, x, depth in zip(new_stations, xs, zs):
             self.assertEqual(st["is_depth"], 0)
-            expected = grid_mod.depth_to_axis(full, x, depth)
+            expected = _depth_to_axis(full, x, depth)
             self.assertEqual(st["z"], expected)
         self.assertEqual(new_src.is_depth, 0)
         for rec, orig in zip(new_src.sources, src.sources):
-            expected = grid_mod.depth_to_axis(
+            expected = _depth_to_axis(
                 full, orig["x"], orig["z"]
             )
             self.assertEqual(rec["z"], expected)
@@ -151,8 +159,8 @@ class TestDepthConversion(unittest.TestCase):
         cfg = SimpleNamespace(grid=grid_cfg)
         stations = _station_records([40.0], [10.0])
         src = _source_cfg(1, 1, [(30.0, 15.0)])
-        expected_storum = grid_mod.depth_to_axis(full, 40.0, 10.0)
-        expected_src_z = grid_mod.depth_to_axis(full, 30.0, 15.0)
+        expected_storum = _depth_to_axis(full, 40.0, 10.0)
+        expected_src_z = _depth_to_axis(full, 30.0, 15.0)
 
         # Rank 0 computes from surface row only (full grid untouched).
         local0 = grid_mod.Grid(

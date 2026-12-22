@@ -194,27 +194,43 @@ Localization and I/O in parallel runs:
 
 - If a source or station uses physical coordinates with
   `depth_from_surface: true`, rank 0 converts its depth to an absolute z
-  coordinate using only the top surface row (`depth_to_axis` algorithm),
-  broadcasts the converted coordinates, and all processes rebuild the input
-  records in memory as absolute physical coordinates without depth. No
-  process builds a complete grid.
+  coordinate using only the top surface row (`depth_to_axis_values`
+  algorithm), broadcasts the converted coordinates, and all processes
+  rebuild the input records in memory as absolute physical coordinates
+  without depth. No process builds a complete grid.
 - Absolute physical-coordinate points are located on each local block with
-  `coord_to_local_index`; a point is claimed only by the process owning the
-  containing cell, so each point is claimed once.
+  `coord_to_local_index` and claimed only by one block. Stations first find
+  the nearest node and containing cell, shift negative fractional offsets to
+  the containing cell's lower-left node, and are claimed when that
+  lower-left node lies in the local interior. Sources are claimed by the
+  same containing-cell lower-left rule (using the nearest-node offset sign)
+  in `localize_sources_local`. Full/serial grids preserve the legacy
+  nearest-node-interior check. Each point is therefore claimed exactly once.
 - Grid-index input supports absolute indices only. `coordinate_type: "index"`
   together with `depth_from_surface: true` is rejected with an error; use
   absolute indices with `depth_from_surface: false`.
 - Each RK stage exchanges the full wavefield halo, all wavefield components,
   with nonblocking `MPI_Irecv`/`MPI_Isend` calls overlapped with wavefield
-  update/boundary work. PML/ABLEXP profile geometry is reduced over global
-  side extents so curvilinear boundaries match serial.
+  update/boundary work. Only interior rows (x exchange) and interior columns
+  (z exchange) are packed; corner ghost cells are never exchanged or read
+  because all finite-difference operators are axis-aligned. PML/ABLEXP
+  profile geometry is reduced over global side extents so curvilinear
+  boundaries match serial.
 - Stations, receiver lines, and snapshots are sampled on the owning blocks
   and gathered to rank 0; output files have the same names, dimensions,
   variables, attributes, and values as serial runs.
 - The global maximum stable time step is the minimum over processes; the
   stability check uses this global value; only rank 0 prints progress logs.
-- Exported coordinates, metrics, and media are gathered to rank 0 and
-  written with the same format as serial.
+- `export_grid`, `export_metric`, and `export_medium` are an output-only
+  exception to "no process stores the full grid": when enabled, rank 0
+  gathers local blocks with `_gather_blocks` and assembles full global
+  arrays solely to write the coordinate, metric, or medium NetCDF files in
+  serial format. These arrays are never used for computation. The extra
+  peak memory on rank 0 is approximately `4 * nfields * global_ni *
+  global_nk` bytes for the assembled arrays plus the staged local blocks
+  received by `MPI_Gather` (for example, 2 fields for coordinates, 5 for
+  metrics, or all medium components; about 12.8 MB per field for an
+  801 x 401 grid). Computation arrays remain local to each process.
 
 Measured b01 wall times on this machine (OpenMPI 4.1.5, 96 logical CPUs):
 

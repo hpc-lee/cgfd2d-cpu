@@ -12,8 +12,8 @@ namespace cgfd2d {
 
 namespace {
 
-template <bool UpdateTmp, bool AccumulateEnd>
-void update_pml_rk(detail::RunContext& ctx, float coef_a, float coef_b) {
+template <bool AccumulateEnd>
+void update_pml_tmp_rk(detail::RunContext& ctx, float coef_a, float coef_b) {
   if (ctx.bdry.is_enable_pml != 1) return;
   for (int idim = 0; idim < 2; idim++) {
     for (int iside = 0; iside < 2; iside++) {
@@ -21,11 +21,9 @@ void update_pml_rk(detail::RunContext& ctx, float coef_a, float coef_b) {
       PmlSide& ps = ctx.bdry.pml[idim][iside];
       const float* __restrict__ pre = ps.aux_level(ps.pre_lvl);
       const float* __restrict__ rhs = ps.aux_level(2);
-      if constexpr (UpdateTmp) {
-        float* __restrict__ tmp = ps.aux_level(1);
-        for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
-          tmp[iptr] = pre[iptr] + coef_a * rhs[iptr];
-        }
+      float* __restrict__ tmp = ps.aux_level(1);
+      for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
+        tmp[iptr] = pre[iptr] + coef_a * rhs[iptr];
       }
       float* __restrict__ end = ps.aux_level(ps.end_lvl);
       if constexpr (AccumulateEnd) {
@@ -36,6 +34,21 @@ void update_pml_rk(detail::RunContext& ctx, float coef_a, float coef_b) {
         for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
           end[iptr] = pre[iptr] + coef_b * rhs[iptr];
         }
+      }
+    }
+  }
+}
+
+void update_pml_end_rk(detail::RunContext& ctx, float coef_b) {
+  if (ctx.bdry.is_enable_pml != 1) return;
+  for (int idim = 0; idim < 2; idim++) {
+    for (int iside = 0; iside < 2; iside++) {
+      if (ctx.bdry.is_sides_pml[idim][iside] == 0) continue;
+      PmlSide& ps = ctx.bdry.pml[idim][iside];
+      const float* __restrict__ rhs = ps.aux_level(2);
+      float* __restrict__ end = ps.aux_level(ps.end_lvl);
+      for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
+        end[iptr] += coef_b * rhs[iptr];
       }
     }
   }
@@ -432,8 +445,9 @@ void Simulation::init_chunk_storage() {
   }
   if (halo_active_ && gd_.mpi_size > 1) {
     size_t cand = static_cast<size_t>(ncmp_) * 3u;
-    size_t cap_x = cand * static_cast<size_t>(gd_.nz);
-    size_t cap_z = cand * static_cast<size_t>(gd_.nx);
+    // Only interior rows/columns are exchanged (see exchange_halo_async_send).
+    size_t cap_x = cand * static_cast<size_t>(gd_.nk);
+    size_t cap_z = cand * static_cast<size_t>(gd_.ni);
     size_t cap = cap_x > cap_z ? cap_x : cap_z;
     for (int q = 0; q < 4; q++) {
       halo_send_[q].assign(cap, 0.0f);
@@ -446,13 +460,13 @@ void Simulation::exchange_halo_async_begin() {
   if (!halo_active_ || gd_.mpi_size <= 1) return;
 #ifdef CGFD2D_HAVE_MPI
   const int ncmp = ncmp_;
-  const int nx = gd_.nx, nz = gd_.nz;
   const int gx0 = mpi_neighbor(gd_.neigh_x_low);
   const int gx1 = mpi_neighbor(gd_.neigh_x_high);
   const int gz0 = mpi_neighbor(gd_.neigh_z_low);
   const int gz1 = mpi_neighbor(gd_.neigh_z_high);
-  const int xcount = ncmp * nz * 3;
-  const int zcount = ncmp * 3 * nx;
+  // Corner ghosts are not exchanged; see exchange_halo_async_send.
+  const int xcount = ncmp * gd_.nk * 3;
+  const int zcount = ncmp * 3 * gd_.ni;
   halo_req_count_ = 0;
   auto post_recv = [&](int buf, int src, int count, int tag) {
     if (src == MPI_PROC_NULL) return;
@@ -469,24 +483,33 @@ void Simulation::exchange_halo_async_begin() {
 void Simulation::exchange_halo_async_send(float* w_level) {
   if (!halo_active_ || gd_.mpi_size <= 1) return;
 #ifdef CGFD2D_HAVE_MPI
+  // Only interior rows are packed for x-face exchange and only interior
+  // columns for z-face exchange.  Consequently the four corner ghost blocks
+  // (x-ghost columns at z-ghost rows and vice versa) are not exchanged and
+  // retain stale/initial values.  This is safe because every finite-
+  // difference operator is axis-aligned: x derivatives only combine x-ghost
+  // values at interior k rows, and z derivatives only combine z-ghost values
+  // at interior i columns; no stencil reads a corner ghost cell.  Skipping
+  // corners also reduces message sizes from 3*nz/3*nx to 3*nk/3*ni per
+  // component.
   const int ncmp = ncmp_;
   const int ni1 = gd_.ni1, ni2 = gd_.ni2;
   const int nk1 = gd_.nk1, nk2 = gd_.nk2;
-  const int nx = gd_.nx, nz = gd_.nz;
+  const int ni = gd_.ni, nk = gd_.nk;
   const size_t siz_iz = gd_.siz_iz;
   const size_t siz_icmp = gd_.siz_icmp;
   const int gx0 = mpi_neighbor(gd_.neigh_x_low);
   const int gx1 = mpi_neighbor(gd_.neigh_x_high);
   const int gz0 = mpi_neighbor(gd_.neigh_z_low);
   const int gz1 = mpi_neighbor(gd_.neigh_z_high);
-  const int xcount = ncmp * nz * 3;
-  const int zcount = ncmp * 3 * nx;
+  const int xcount = ncmp * nk * 3;
+  const int zcount = ncmp * 3 * ni;
 
   auto pack_x_left = [&](std::vector<float>& buf) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = 0; k < nz; k++) {
+      for (int k = nk1; k <= nk2; k++) {
         const float* p = base + static_cast<size_t>(k) * siz_iz + ni1;
         buf[pos++] = p[0];
         buf[pos++] = p[1];
@@ -498,7 +521,7 @@ void Simulation::exchange_halo_async_send(float* w_level) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = 0; k < nz; k++) {
+      for (int k = nk1; k <= nk2; k++) {
         const float* p = base + static_cast<size_t>(k) * siz_iz +
                          (ni2 - 2);
         buf[pos++] = p[0];
@@ -513,7 +536,7 @@ void Simulation::exchange_halo_async_send(float* w_level) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         const float* row = base + static_cast<size_t>(nk1 + r) * siz_iz;
-        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+        for (int i = ni1; i <= ni2; i++) buf[pos++] = row[i];
       }
     }
   };
@@ -523,7 +546,7 @@ void Simulation::exchange_halo_async_send(float* w_level) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         const float* row = base + static_cast<size_t>(nk2 - 2 + r) * siz_iz;
-        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+        for (int i = ni1; i <= ni2; i++) buf[pos++] = row[i];
       }
     }
   };
@@ -553,6 +576,8 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
     halo_req_count_ = 0;
   }
   const int ncmp = ncmp_;
+  const int ni1 = gd_.ni1, ni2 = gd_.ni2;
+  const int nk1 = gd_.nk1, nk2 = gd_.nk2;
   const int nx = gd_.nx, nz = gd_.nz;
   const size_t siz_iz = gd_.siz_iz;
   const size_t siz_icmp = gd_.siz_icmp;
@@ -565,7 +590,7 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = 0; k < nz; k++) {
+      for (int k = nk1; k <= nk2; k++) {
         float* p = base + static_cast<size_t>(k) * siz_iz;
         p[0] = buf[pos++];
         p[1] = buf[pos++];
@@ -577,7 +602,7 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = 0; k < nz; k++) {
+      for (int k = nk1; k <= nk2; k++) {
         float* p = base + static_cast<size_t>(k) * siz_iz + (nx - 3);
         p[0] = buf[pos++];
         p[1] = buf[pos++];
@@ -591,7 +616,7 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         float* row = base + static_cast<size_t>(r) * siz_iz;
-        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
+        for (int i = ni1; i <= ni2; i++) row[i] = buf[pos++];
       }
     }
   };
@@ -601,7 +626,7 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         float* row = base + static_cast<size_t>(nz - 3 + r) * siz_iz;
-        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
+        for (int i = ni1; i <= ni2; i++) row[i] = buf[pos++];
       }
     }
   };
@@ -952,7 +977,7 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_end[iptr] = w_pre[iptr] + coef_b * w_rhs[iptr];
         }
-        update_pml_rk<true, false>(ctx, coef_a, coef_b);
+        update_pml_tmp_rk<false>(ctx, coef_a, coef_b);
         exchange_halo_async_finish(w_tmp);
       } else if (istage < fd_.num_rk_stages - 1) {
         float coef_a = fd_.rk_a[istage] * dt;
@@ -964,7 +989,7 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_end[iptr] += coef_b * w_rhs[iptr];
         }
-        update_pml_rk<true, true>(ctx, coef_a, coef_b);
+        update_pml_tmp_rk<true>(ctx, coef_a, coef_b);
         exchange_halo_async_finish(w_tmp);
       } else {
         float coef_b = fd_.rk_b[istage] * dt;
@@ -992,7 +1017,7 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
           ctx.bdry.apply_ablexp(w_end, ncmp, siz_icmp);
         }
         exchange_halo_async_send(w_end);
-        update_pml_rk<false, true>(ctx, coef_b, coef_b);
+        update_pml_end_rk(ctx, coef_b);
         exchange_halo_async_finish(w_end);
       }
     }

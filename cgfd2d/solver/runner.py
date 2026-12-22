@@ -30,43 +30,13 @@ from .setup import prepare_grid, prepare_medium, prepare_metric
 from .time import resolve_time
 
 
-def _gather_claims(parts, nsrc):
-    si = [0] * nsrc
-    sk = [0] * nsrc
-    sx_inc = [0.0] * nsrc
-    sz_inc = [0.0] * nsrc
-    inside = [0] * nsrc
-    for claims in parts:
-        for isrc, s_i, s_k, d_i, d_k in claims:
-            if inside[isrc] == 1:
-                if (si[isrc], sk[isrc], sx_inc[isrc], sz_inc[isrc]) != (
-                    s_i, s_k, d_i, d_k
-                ):
-                    raise RuntimeError(
-                        f"source {isrc} claimed by multiple processes with "
-                        "inconsistent indices"
-                    )
-                continue
-            si[isrc] = s_i
-            sk[isrc] = s_k
-            sx_inc[isrc] = d_i
-            sz_inc[isrc] = d_k
-            inside[isrc] = 1
-    return {
-        "si": si,
-        "sk": sk,
-        "sx_inc": sx_inc,
-        "sz_inc": sz_inc,
-        "inside": inside,
-    }
-
-
 def _run_simulation(cfg: SimulationConfig, verbose: int,
                     parallel: Optional[ParallelContext]) -> Dict[str, Any]:
     torch.set_num_threads(1)
     t_start = time.perf_counter()
     is_root = parallel is None or parallel.rank == 0
     set_log_enabled(is_root)
+    log_info(f"running: {cfg.summary()}", verbose)
     if parallel is not None and not is_root:
         warnings.simplefilter("ignore")
     ni, nk = cfg.grid.shape
@@ -91,72 +61,67 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     dt, t0, steps = resolve_time(cfg, inputs, md, verbose=verbose,
                                  parallel=parallel)
 
-    if parallel is None:
-        src_data = source_mod.build_source_data(
-            gd, src_cfg, float(t0), float(dt), fd_tables.rk_rhs_time
-        )
-        skipped_sources = list(src_data.skipped_source_indices)
-        station_res = grid_mod.resolve_stations(gd, stations)
-        located_src_count = src_data.total_number
-        src_si = src_data.si
-        src_sk = src_data.sk
-        src_sxi = src_data.sx_inc
-        src_szi = src_data.sz_inc
-        src_it = [
-            (int(src_data.it_begin[idx]), int(src_data.it_end[idx]))
-            for idx in range(src_data.total_number)
-        ]
+    if int(src_cfg.is_coord) == 0:
+        src_locs = source_mod.localize_sources_index(src_cfg, (ni, nk))
     else:
-        if int(src_cfg.is_coord) == 0:
-            src_locs = source_mod.localize_sources_index(
-                src_cfg, (ni, nk)
-            )
-        else:
-            local_claims = source_mod.localize_sources_local(gd, src_cfg)
-            parts = parallel.allgather(local_claims)
-            src_locs = _gather_claims(parts, len(src_cfg.sources))
-        src_data = source_mod.build_local_source_data(
-            gd, (ni, nk), src_locs, src_cfg, float(t0), float(dt),
-            fd_tables.rk_rhs_time,
+        local_claims = source_mod.localize_sources_local(gd, src_cfg)
+        parts = (
+            parallel.allgather(local_claims)
+            if parallel is not None else [local_claims]
         )
-        skipped_sources = [
-            idx for idx, inside in enumerate(src_locs["inside"])
-            if inside != 1
-        ]
-        located_indices = [
-            idx for idx, inside in enumerate(src_locs["inside"])
-            if inside == 1
-        ]
-        located_src_count = len(located_indices)
-        src_si = [src_locs["si"][idx] for idx in located_indices]
-        src_sk = [src_locs["sk"][idx] for idx in located_indices]
-        src_sxi = [src_locs["sx_inc"][idx] for idx in located_indices]
-        src_szi = [src_locs["sz_inc"][idx] for idx in located_indices]
-        src_it = [None] * located_src_count
+        src_locs = source_mod.gather_source_claims(
+            parts, len(src_cfg.sources)
+        )
+    src_data = source_mod.build_local_source_data(
+        gd, (ni, nk), src_locs, src_cfg, float(t0), float(dt),
+        fd_tables.rk_rhs_time,
+    )
+    skipped_sources = [
+        idx for idx, inside in enumerate(src_locs["inside"])
+        if inside != 1
+    ]
+    located_indices = [
+        idx for idx, inside in enumerate(src_locs["inside"])
+        if inside == 1
+    ]
+    located_src_count = len(located_indices)
+    src_si = [src_locs["si"][idx] for idx in located_indices]
+    src_sk = [src_locs["sk"][idx] for idx in located_indices]
+    src_sxi = [src_locs["sx_inc"][idx] for idx in located_indices]
+    src_szi = [src_locs["sz_inc"][idx] for idx in located_indices]
+    src_it = [
+        source_mod.source_time_range(
+            src_cfg.sources[idx], float(t0), float(dt), src_data.max_nt
+        )
+        for idx in located_indices
+    ]
 
-        local_st = grid_mod.resolve_stations(
-            gd, stations, local_claim=True, global_shape=(ni, nk)
-        )
-        parts = parallel.allgather(local_st["stations"])
-        claimed = {}
-        for part in parts:
-            for entry in part:
-                name = entry["name"]
-                if name in claimed:
-                    raise RuntimeError(
-                        f"station {name!r} claimed by multiple processes"
-                    )
-                claimed[name] = entry
-        located_stations = [
-            claimed[st["name"]] for st in stations if st["name"] in claimed
-        ]
-        skipped_stations = [
-            st["name"] for st in stations if st["name"] not in claimed
-        ]
-        station_res = {
-            "stations": located_stations,
-            "skipped": skipped_stations,
-        }
+    local_st = grid_mod.resolve_stations(
+        gd, stations, local_claim=True, global_shape=(ni, nk)
+    )
+    station_parts = (
+        parallel.allgather(local_st["stations"])
+        if parallel is not None else [local_st["stations"]]
+    )
+    claimed = {}
+    for part in station_parts:
+        for entry in part:
+            name = entry["name"]
+            if name in claimed:
+                raise RuntimeError(
+                    f"station {name!r} claimed by multiple processes"
+                )
+            claimed[name] = entry
+    located_stations = [
+        claimed[st["name"]] for st in stations if st["name"] in claimed
+    ]
+    skipped_stations = [
+        st["name"] for st in stations if st["name"] not in claimed
+    ]
+    station_res = {
+        "stations": located_stations,
+        "skipped": skipped_stations,
+    }
 
     inputs.source = src_data.to_dict()
     if skipped_sources:

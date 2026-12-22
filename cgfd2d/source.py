@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 import torch
 
-from .grid import Grid, coord_to_local_index, depth_to_axis
+from .grid import Grid, coord_to_local_index
 from .numeric import f32
 
 PI_D = 3.14159265358979323846264338327950288419716939937510
@@ -190,237 +190,62 @@ def lag_interp_piecewise_1d(t_arr, z_arr, order: int, t_start: float,
     return li
 
 
+def source_time_range(rec, t0: float, dt: float, max_nt: int):
+    """Return the local time-step range ``(it_begin, it_end)`` of a source."""
+    wavelet_tstart = float(rec["tstart"])
+    it_b = int(float(_t32((_t32(wavelet_tstart) - _t32(t0)) / _t32(dt))))
+    return it_b, it_b + int(max_nt) - 1
+
+
+def gather_source_claims(parts, nsrc: int) -> Dict[str, List]:
+    """Merge per-block source claims into global localization records."""
+    si = [0] * nsrc
+    sk = [0] * nsrc
+    sx_inc = [0.0] * nsrc
+    sz_inc = [0.0] * nsrc
+    inside = [0] * nsrc
+    for claims in parts:
+        for isrc, s_i, s_k, d_i, d_k in claims:
+            if inside[isrc] == 1:
+                if (si[isrc], sk[isrc], sx_inc[isrc], sz_inc[isrc]) != (
+                    s_i, s_k, d_i, d_k
+                ):
+                    raise RuntimeError(
+                        f"source {isrc} claimed by multiple processes with "
+                        "inconsistent indices"
+                    )
+                continue
+            si[isrc] = s_i
+            sk[isrc] = s_k
+            sx_inc[isrc] = d_i
+            sz_inc[isrc] = d_k
+            inside[isrc] = 1
+    return {
+        "si": si,
+        "sk": sk,
+        "sx_inc": sx_inc,
+        "sz_inc": sz_inc,
+        "inside": inside,
+    }
+
+
 def build_source_data(grid: Grid, src_cfg, t0: float, dt: float,
                       rk_rhs_time: torch.Tensor,
                       npoint_half_ext: int = 3) -> SourceData:
-    if int(src_cfg.is_coord) == 0 and int(src_cfg.is_depth) == 1:
-        raise ValueError(
-            "coordinate_type 'index' with depth_from_surface=true is no "
-            "longer supported; use absolute grid indices "
-            "(depth_from_surface=false) instead"
-        )
-    ni1, ni2 = grid.ni1, grid.ni2
-    nk1, nk2 = grid.nk1, grid.nk2
-    siz_iz = grid.siz_iz
-    len_ext = 2 * npoint_half_ext + 1
-    max_ext = len_ext * len_ext
-    in_num_source = src_cfg.in_num_source
-    if in_num_source <= 0:
-        raise RuntimeError("ERROR: in_num_source <= 0")
+    """Build source injection arrays on a full (serial) grid.
 
-    all_in_thread = [0] * in_num_source
-    si_all = [0] * in_num_source
-    sk_all = [0] * in_num_source
-    sx_inc_all = [0.0] * in_num_source
-    sz_inc_all = [0.0] * in_num_source
-    for isrc, rec in enumerate(src_cfg.sources):
-        sx = _t32(rec["x"])
-        sz = _t32(rec["z"])
-        if src_cfg.is_coord == 1:
-            if src_cfg.is_depth == 1:
-                sz = _t32(depth_to_axis(grid, float(sx), float(sz)))
-            _, si, sk, sx_inc, sz_inc = coord_to_local_index(
-                grid, float(sx), float(sz)
-            )
-        else:
-            sx = sx + _t32(grid.fdx_nghosts)
-            sz = sz + _t32(grid.fdz_nghosts)
-            if src_cfg.is_depth == 1:
-                sz = _t32(nk2) - sz + _t32(grid.fdz_nghosts)
-            si = int(float(sx + _t32(0.5)))
-            sk = int(float(sz + _t32(0.5)))
-            sx_inc = float(sx - _t32(si))
-            sz_inc = float(sz - _t32(sk))
-        si_all[isrc] = si
-        sk_all[isrc] = sk
-        sx_inc_all[isrc] = sx_inc
-        sz_inc_all[isrc] = sz_inc
-        if ni1 <= si <= ni2 and nk1 <= sk <= nk2:
-            all_in_thread[isrc] = 1
-
-    num_here = sum(all_in_thread)
-    if num_here < 1:
-        raise RuntimeError("no source inside calculation area")
-    force_actived = int(src_cfg.cmp_type in (1, 3) and num_here > 0)
-    moment_actived = int(src_cfg.cmp_type in (2, 3) and num_here > 0)
-    if src_cfg.stf_given == 0:
-        q = _t32(_t32(src_cfg.stf_length) / _t32(dt))
-        max_nt = int(float(q.to(torch.float64)) + 0.5)
+    The full grid is treated as one local block and reuses the shared local
+    localization and array builder.
+    """
+    global_shape = (grid.global_ni, grid.global_nk)
+    if int(src_cfg.is_coord) == 0:
+        locs = localize_sources_index(src_cfg, global_shape)
     else:
-        q = _t32(
-            (_t32(src_cfg.stf_nt - 1) * _t32(src_cfg.stf_dt)) / _t32(dt)
-        )
-        max_nt = int(float(q.to(torch.float64)) + 0.5) + 1
-
-    it_begin = torch.zeros(num_here, dtype=torch.int32)
-    it_end = torch.zeros(num_here, dtype=torch.int32)
-    ext_num = torch.zeros(num_here, dtype=torch.int32)
-    ext_indx = torch.zeros((num_here, max_ext), dtype=torch.int32)
-    ext_coef = torch.zeros((num_here, max_ext), dtype=torch.float32)
-    Fx = torch.zeros((num_here, max_nt, 4), dtype=torch.float32)
-    Fz = torch.zeros_like(Fx)
-    Mxx = torch.zeros_like(Fx)
-    Mzz = torch.zeros_like(Fx)
-    Mxz = torch.zeros_like(Fx)
-    skipped = [i for i in range(in_num_source) if all_in_thread[i] == 0]
-    si_list: List[int] = []
-    sk_list: List[int] = []
-    sx_inc_list: List[float] = []
-    sz_inc_list: List[float] = []
-
-    wid_gauss = float(_t32(f32(npoint_half_ext) / f32(2.0)))
-    rk_time = rk_rhs_time.to(torch.float32)
-    is_local = 0
-    for isrc, rec in enumerate(src_cfg.sources):
-        if all_in_thread[isrc] != 1:
-            continue
-        si = si_all[isrc]
-        sk = sk_all[isrc]
-        sx_inc = sx_inc_all[isrc]
-        sz_inc = sz_inc_all[isrc]
-        si_list.append(si)
-        sk_list.append(sk)
-        sx_inc_list.append(sx_inc)
-        sz_inc_list.append(sz_inc)
-
-        # 7x7 normalized Gaussian footprint.
-        delta = []
-        total = _t32(0.0)
-        for k in range(-npoint_half_ext, npoint_half_ext + 1):
-            for i in range(-npoint_half_ext, npoint_half_ext + 1):
-                d1 = _t32(_gauss(float(_t32(i) - _t32(sx_inc)), wid_gauss, 0.0))
-                d3 = _t32(_gauss(float(_t32(k) - _t32(sz_inc)), wid_gauss, 0.0))
-                val = d1 * d3
-                delta.append(val)
-                total = total + val
-        if float(total) < 1e-20:
-            raise RuntimeError("cal_norm_delt is zero")
-        delta = [val / total for val in delta]
-
-        iptr_ext = 0
-        for k in range(sk - npoint_half_ext, sk + npoint_half_ext + 1):
-            for i in range(si - npoint_half_ext, si + npoint_half_ext + 1):
-                if ni1 <= i <= ni2 and nk1 <= k <= nk2:
-                    iptr_grid = i + k * siz_iz
-                    iptr_coef = (i - (si - npoint_half_ext)) + len_ext * (
-                        k - (sk - npoint_half_ext)
-                    )
-                    ext_indx[is_local, iptr_ext] = iptr_grid
-                    ext_coef[is_local, iptr_ext] = delta[iptr_coef]
-                    iptr_ext += 1
-        ext_num[is_local] = iptr_ext
-
-        wavelet_tstart = float(rec["tstart"])
-        it_b = int(float(_t32((_t32(wavelet_tstart) - _t32(t0)) / _t32(dt))))
-        it_e = it_b + max_nt - 1
-        it_begin[is_local] = it_b
-        it_end[is_local] = it_e
-        t_in = [
-            float(_t32(wavelet_tstart) + _t32(it) * _t32(src_cfg.stf_dt))
-            for it in range(src_cfg.stf_nt)
-        ]
-        z_arrays = {
-            "f1": rec.get("f1"),
-            "f3": rec.get("f3"),
-            "m11": rec.get("m11"),
-            "m33": rec.get("m33"),
-            "m13": rec.get("m13"),
-        }
-        for it in range(it_b, it_e + 1):
-            it_to_it1 = it - it_b
-            t_shift = _t32(wavelet_tstart) - (
-                _t32(it_b) * _t32(dt) + _t32(t0)
-            )
-            for istage in range(4):
-                if src_cfg.stf_given == 0:
-                    t = _t32(
-                        _t32(it_to_it1) * _t32(dt)
-                        + rk_time[istage] * _t32(dt)
-                        - t_shift
-                    )
-                    stf_val = cal_wavelet(
-                        float(t), rec["wavelet_name"], rec["coefs"]
-                    )
-                    if force_actived == 1:
-                        Fx[is_local, it_to_it1, istage] = _t32(
-                            float(_t32(stf_val) * _t32(rec["fx"]))
-                        )
-                        Fz[is_local, it_to_it1, istage] = _t32(
-                            float(_t32(stf_val) * _t32(rec["fz"]))
-                        )
-                    if moment_actived == 1:
-                        Mxx[is_local, it_to_it1, istage] = _t32(
-                            float(_t32(stf_val) * _t32(rec["mxx"]))
-                        )
-                        Mzz[is_local, it_to_it1, istage] = _t32(
-                            float(_t32(stf_val) * _t32(rec["mzz"]))
-                        )
-                        Mxz[is_local, it_to_it1, istage] = _t32(
-                            float(_t32(stf_val) * _t32(rec["mxz"]))
-                        )
-                else:
-                    t = _t32(
-                        _t32(it) * _t32(dt)
-                        + rk_time[istage] * _t32(dt)
-                        - t_shift
-                    )
-                    ti = float(t)
-                    if force_actived == 1:
-                        Fx[is_local, it_to_it1, istage] = _t32(
-                            lag_interp_piecewise_1d(
-                                t_in, z_arrays["f1"].tolist(), 3,
-                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
-                            )
-                        )
-                        Fz[is_local, it_to_it1, istage] = _t32(
-                            lag_interp_piecewise_1d(
-                                t_in, z_arrays["f3"].tolist(), 3,
-                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
-                            )
-                        )
-                    if moment_actived == 1:
-                        Mxx[is_local, it_to_it1, istage] = _t32(
-                            lag_interp_piecewise_1d(
-                                t_in, z_arrays["m11"].tolist(), 3,
-                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
-                            )
-                        )
-                        Mzz[is_local, it_to_it1, istage] = _t32(
-                            lag_interp_piecewise_1d(
-                                t_in, z_arrays["m33"].tolist(), 3,
-                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
-                            )
-                        )
-                        Mxz[is_local, it_to_it1, istage] = _t32(
-                            lag_interp_piecewise_1d(
-                                t_in, z_arrays["m13"].tolist(), 3,
-                                wavelet_tstart, float(_t32(src_cfg.stf_dt)), ti
-                            )
-                        )
-        is_local += 1
-
-    return SourceData(
-        total_number=num_here,
-        max_nt=max_nt,
-        max_stage=4,
-        max_ext=max_ext,
-        force_actived=force_actived,
-        moment_actived=moment_actived,
-        it_begin=it_begin,
-        it_end=it_end,
-        ext_num=ext_num,
-        ext_indx=ext_indx.reshape(-1).contiguous(),
-        ext_coef=ext_coef.reshape(-1).contiguous(),
-        Fx=Fx.reshape(-1).contiguous(),
-        Fz=Fz.reshape(-1).contiguous(),
-        Mxx=Mxx.reshape(-1).contiguous(),
-        Mzz=Mzz.reshape(-1).contiguous(),
-        Mxz=Mxz.reshape(-1).contiguous(),
-        skipped_source_indices=skipped,
-        si=si_list,
-        sk=sk_list,
-        sx_inc=sx_inc_list,
-        sz_inc=sz_inc_list,
+        claims = localize_sources_local(grid, src_cfg)
+        locs = gather_source_claims([claims], len(src_cfg.sources))
+    return build_local_source_data(
+        grid, global_shape, locs, src_cfg, t0, dt, rk_rhs_time,
+        npoint_half_ext,
     )
 
 
@@ -470,7 +295,12 @@ def localize_sources_local(grid: Grid, src_cfg):
     """Locate physical-coordinate sources on a local block and claim cells.
 
     Returns a list of tuples ``(source_index, global_si, global_sk, sx_inc,
-    sz_inc)`` for sources whose containing cell is owned by this block.
+    sz_inc)`` for sources owned by this block.  On an MPI local block a source
+    is claimed by the block owning its containing cell: the cell's lower-left
+    local node (chosen from the nearest-node offset sign) must lie in the
+    local interior, so seam cells belong to exactly one block.  On a
+    full/serial grid the legacy criterion (containing cell exists and nearest
+    node lies in the global interior) is preserved.
     """
     if int(src_cfg.is_coord) == 0:
         raise ValueError("localize_sources_local requires physical sources")
@@ -481,20 +311,30 @@ def localize_sources_local(grid: Grid, src_cfg):
         )
     gi0 = int(getattr(grid, "gi0", 0))
     gk0 = int(getattr(grid, "gk0", 0))
+    full_grid = (
+        gi0 == 0 and gk0 == 0 and
+        grid.ni == grid.global_ni and grid.nk == grid.global_nk
+    )
     claims = []
     for isrc, rec in enumerate(src_cfg.sources):
         sx = _t32(rec["x"])
         sz = _t32(rec["z"])
         inside, si_l, sk_l, di, dk = coord_to_local_index(
-            grid, float(sx), float(sz), local_claim=True
+            grid, float(sx), float(sz), local_claim=not full_grid
         )
         if not inside or si_l == -1000:
             continue
-        cell_i = si_l - 1 if di < 0.0 else si_l
-        cell_k = sk_l - 1 if dk < 0.0 else sk_l
-        if not (grid.ni1 <= cell_i <= grid.ni2 and
-                grid.nk1 <= cell_k <= grid.nk2):
-            continue
+        if full_grid:
+            if not (grid.ni1 <= si_l <= grid.ni2 and
+                    grid.nk1 <= sk_l <= grid.nk2):
+                continue
+            cell_i, cell_k = si_l, sk_l
+        else:
+            cell_i = si_l - 1 if di < 0.0 else si_l
+            cell_k = sk_l - 1 if dk < 0.0 else sk_l
+            if not (grid.ni1 <= cell_i <= grid.ni2 and
+                    grid.nk1 <= cell_k <= grid.nk2):
+                continue
         claims.append((isrc, si_l + gi0, sk_l + gk0, float(di), float(dk)))
     return claims
 

@@ -23,7 +23,7 @@ class AxisPartition:
     pml_low: int
     pml_high: int
     nprocs: int
-    ngosts: int
+    nghosts: int
     starts: Tuple[int, ...]
     sizes: Tuple[int, ...]
 
@@ -102,7 +102,7 @@ def _axis_partition(total: int, pml_low: int, pml_high: int,
         pml_low=pml_low,
         pml_high=pml_high,
         nprocs=nprocs,
-        ngosts=nghosts,
+        nghosts=nghosts,
         starts=tuple(starts),
         sizes=tuple(sizes),
     )
@@ -237,12 +237,13 @@ def select_process_grid(ni: int, nk: int, nprocs: int,
     return best[1]
 
 
+# Launcher-specific environment markers only; scheduler allocation variables
+# such as SLURM_NTASKS do not imply that this process was started by mpirun.
 _MPI_ENV_KEYS = (
     "OMPI_COMM_WORLD_SIZE",
     "PMI_SIZE",
     "PMIX_RANK",
     "MV2_COMM_WORLD_SIZE",
-    "SLURM_NTASKS",
 )
 
 

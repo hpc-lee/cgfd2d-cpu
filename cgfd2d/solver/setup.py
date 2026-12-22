@@ -224,89 +224,8 @@ def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
         log_info("do not export metric", verbose)
 
 
-def _prepare_medium_local(cfg: SimulationConfig, inputs: SolverInputs,
-                          parallel, verbose: int = 1):
-    ni, nk = cfg.grid.shape
-    med_cfg = cfg.medium
-    visco_cfg = med_cfg.viscoelastic
-    medium_kind = int(med_cfg.kind)
-    if visco_cfg is not None:
-        visco_kind = int(visco_cfg.kind)
-        nmaxwell = int(visco_cfg.number_of_maxwell)
-        qs_freq = float(visco_cfg.Qs_freq)
-        refer_freq = float(visco_cfg.reference_frequency)
-        min_freq = float(visco_cfg.min_frequency)
-        max_freq = float(visco_cfg.max_frequency)
-    else:
-        visco_kind = 0
-        nmaxwell = 0
-        qs_freq = 0.0
-        refer_freq = 0.0
-        min_freq = 0.0
-        max_freq = 0.0
-    way = med_cfg.input
-    log_detail(
-        f"medium: type={med_cfg.type}, kind={medium_kind}, input={way}, "
-        f"equivalent_method={med_cfg.equivalent_method}",
-        verbose,
-    )
-    if visco_cfg is not None:
-        log_detail(
-            f"viscoelastic: type={visco_cfg.type}, "
-            f"Qs_freq={qs_freq:g}, nmaxwell={nmaxwell}",
-            verbose,
-        )
-    params = {
-        "kind": medium_kind,
-        "visco_kind": visco_kind,
-        "nmaxwell": nmaxwell,
-        "Qs_freq": qs_freq,
-        "refer_freq": refer_freq,
-        "min_freq": min_freq,
-        "max_freq": max_freq,
-        "input": way,
-        "equivalent_method": med_cfg.equivalent_method,
-    }
-    if way == "code":
-        log_info("generate simple medium in code ...", verbose)
-    elif way == "import":
-        log_info("import discrete medium file ...", verbose)
-        params["directory"] = med_cfg.directory
-    elif way == "grid":
-        log_info("read and discretize grid medium file ...", verbose)
-        params["grid_file"] = med_cfg.grid_file
-        params["global_xmin"] = float(inputs.global_xmin)
-        params["global_xmax"] = float(inputs.global_xmax)
-    elif way == "layer":
-        raise ValueError(
-            "medium.input 'layer' is no longer supported by the simulation; "
-            "convert the .md2lay file with 'cgfd2d-prepare-medium layer'"
-        )
-    else:
-        raise ValueError(f"Unsupported medium input: {way}")
-    md = _core.build_medium(inputs, params)
-    if cfg.output.export_medium:
-        log_info("export discrete medium to file ...", verbose)
-        components = md.export()
-        log_diagnostic(
-            f"medium components: {', '.join(components)} -> "
-            f"{cfg.output.medium_directory}",
-            verbose,
-        )
-        glob = _gather_blocks(parallel, components)
-        if parallel.rank == 0:
-            io_netcdf.write_media_file(
-                cfg.output.medium_directory, glob, ni, nk
-            )
-    else:
-        log_info("do not export medium", verbose)
-    return md
-
-
 def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
                    verbose: int = 1, parallel=None) -> _core.Medium:
-    if parallel is not None:
-        return _prepare_medium_local(cfg, inputs, parallel, verbose)
     ni, nk = cfg.grid.shape
     log_info("allocate media vars ...", verbose)
     med_cfg = cfg.medium
@@ -357,6 +276,9 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
     elif way == "grid":
         log_info("read and discretize grid medium file ...", verbose)
         params["grid_file"] = med_cfg.grid_file
+        if parallel is not None:
+            params["global_xmin"] = float(inputs.global_xmin)
+            params["global_xmax"] = float(inputs.global_xmax)
     elif way == "layer":
         raise ValueError(
             "medium.input 'layer' is no longer supported by the simulation; "
@@ -374,9 +296,13 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
             f"{cfg.output.medium_directory}",
             verbose,
         )
-        io_netcdf.write_media_file(
-            cfg.output.medium_directory, components, ni, nk
-        )
+        # Serial blocks are already global; MPI gathers them on rank 0 for
+        # output only.
+        glob = _gather_blocks(parallel, components)
+        if parallel is None or parallel.rank == 0:
+            io_netcdf.write_media_file(
+                cfg.output.medium_directory, glob, ni, nk
+            )
     else:
         log_info("do not export medium", verbose)
     return md
