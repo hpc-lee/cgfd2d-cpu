@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "cgfd2d/solver.hpp"
 
@@ -99,6 +100,8 @@ struct RunContext {
   const float* __restrict__ zt_x;
   const float* __restrict__ zt_z;
   WavefieldView rhs_view;
+  std::vector<float*> visco_Jxx, visco_Jzz, visco_Jxz;
+  std::vector<float*> visco_hJxx, visco_hJzz, visco_hJxz;
 
   static WavefieldView split_wavefield(float* base, size_t siz_icmp,
                                         int ncmp) {
@@ -153,6 +156,28 @@ struct RunContext {
         zt_x(g.zeta_x),
         zt_z(g.zeta_z) {
     rhs_view = split_wavefield(w_rhs, siz_icmp, ncmp);
+    const size_t nmaxwell = static_cast<size_t>(m.nmaxwell);
+    visco_Jxx.assign(nmaxwell, nullptr);
+    visco_Jzz.assign(nmaxwell, nullptr);
+    visco_Jxz.assign(nmaxwell, nullptr);
+    visco_hJxx.assign(nmaxwell, nullptr);
+    visco_hJzz.assign(nmaxwell, nullptr);
+    visco_hJxz.assign(nmaxwell, nullptr);
+    for (int n = 0; n < m.nmaxwell; n++) {
+      size_t off = static_cast<size_t>(5 + 3 * n) * siz_icmp;
+      visco_hJxx[static_cast<size_t>(n)] = w_rhs + off;
+      visco_hJzz[static_cast<size_t>(n)] = w_rhs + off + siz_icmp;
+      visco_hJxz[static_cast<size_t>(n)] = w_rhs + off + 2 * siz_icmp;
+    }
+  }
+
+  void bind_visco_memory(float* w_cur) {
+    for (int n = 0; n < md.nmaxwell; n++) {
+      size_t off = static_cast<size_t>(5 + 3 * n) * siz_icmp;
+      visco_Jxx[static_cast<size_t>(n)] = w_cur + off;
+      visco_Jzz[static_cast<size_t>(n)] = w_cur + off + siz_icmp;
+      visco_Jxz[static_cast<size_t>(n)] = w_cur + off + 2 * siz_icmp;
+    }
   }
 
   PolicyPoint policy_point() const {

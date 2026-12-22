@@ -608,19 +608,13 @@ void visco_gmb_attenuation(RunContext& ctx, float* __restrict__ w_cur) {
   float* hTxx = view.rhs_txx;
   float* hTzz = view.rhs_tzz;
   float* hTxz = view.rhs_txz;
-  std::vector<float*> Jxx(nmaxwell), Jzz(nmaxwell), Jxz(nmaxwell);
-  std::vector<float*> hJxx(nmaxwell), hJzz(nmaxwell), hJxz(nmaxwell);
-  constexpr int kFirstMemoryComponent = 5;
-  for (int n = 0; n < nmaxwell; n++) {
-    size_t off =
-        static_cast<size_t>(kFirstMemoryComponent + 3 * n) * siz_icmp;
-    Jxx[n] = w_cur + off;
-    Jzz[n] = w_cur + off + siz_icmp;
-    Jxz[n] = w_cur + off + 2 * siz_icmp;
-    hJxx[n] = ctx.w_rhs + off;
-    hJzz[n] = ctx.w_rhs + off + siz_icmp;
-    hJxz[n] = ctx.w_rhs + off + 2 * siz_icmp;
-  }
+  ctx.bind_visco_memory(w_cur);
+  const std::vector<float*>& Jxx = ctx.visco_Jxx;
+  const std::vector<float*>& Jzz = ctx.visco_Jzz;
+  const std::vector<float*>& Jxz = ctx.visco_Jxz;
+  const std::vector<float*>& hJxx = ctx.visco_hJxx;
+  const std::vector<float*>& hJzz = ctx.visco_hJzz;
+  const std::vector<float*>& hJxz = ctx.visco_hJxz;
   const float* lam = ctx.lam;
   const float* mu = ctx.mu;
   const float* wl = ctx.md.wl.data();
