@@ -6,9 +6,9 @@ This standalone preprocessing tool reads one grid description (``--grid``)
 and one grid-point file containing 2D station/source points.  Each non-empty
 line of the point file has three fields::
 
-    x z z_type
+    x z flag
 
-where ``z_type`` is the flag ``1`` when the given ``z`` is depth below the
+where ``flag`` is ``1`` when the given ``z`` is depth below the
 grid top surface or ``0`` when it is an absolute physical z coordinate.
 
 For every point the tool:
@@ -134,7 +134,7 @@ def prepare_points(
         tokens = line.replace(",", " ").split()
         if len(tokens) != 3:
             raise ValueError(
-                f"points line {line_no}: expected 'x z z_type', got "
+                f"points line {line_no}: expected 'x z flag', got "
                 f"{raw_line!r}"
             )
         try:
@@ -176,7 +176,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cgfd2d-prepare-physical-coordinates",
         description=(
-            "Read one station/source point file with 'x z z_type' lines. "
+            "Read one station/source point file with 'x z flag' lines. "
             "Convert depth points to absolute physical z, check every "
             "physical point against the grid domain, print converted depth "
             "points to stdout, and save out-of-grid points to a file."
