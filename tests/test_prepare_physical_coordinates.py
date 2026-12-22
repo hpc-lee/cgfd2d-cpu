@@ -77,8 +77,8 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 self.assertEqual(f32(float(z_tok)), f32(z_expected))
             with open(log_path, encoding="utf-8") as f:
                 empty_log = f.read()
-            self.assertIn("converted depth point: 1 3000 -10", empty_log)
-            self.assertIn("converted depth point: 3 4500 -20", empty_log)
+            self.assertIn("converted depth point: 1 3000.0 -10", empty_log)
+            self.assertIn("converted depth point: 3 4500.0 -20", empty_log)
             self.assertIn("converted depth points: 2", empty_log)
             self.assertNotIn("outside grid point", empty_log)
             with open(converted_path, encoding="utf-8") as f:
