@@ -320,6 +320,28 @@ weights. The 2000 x 1000, 4-process b01 output was also bitwise identical to
 the previous version. They satisfy the reference comparison target `5e-5` /
 limit `1e-4`.
 
+### Small-grid serial overhead
+
+A small 121 x 81 Cartesian `elastic_iso` case (1000 steps, dt = 0.001 s,
+CFSPML sides with a free top surface, one source and two stations inside
+the grid) was timed serially as the median of three runs:
+
+| Build | wall time (s) | preprocess (s) | solve (s) |
+|---|---:|---:|---:|
+| Pre-orchestration C++ time loop (`7ce3a7b`) | 2.84 | 0.12 | 1.08 |
+| Current Python orchestration | 2.94 | 0.14 | 1.15 |
+
+The current solve time is 0.061 s longer over 1000 steps: about 61 us per
+step, or 15 us per RK stage, of fixed Python/pybind11 call overhead that
+does not depend on grid size. (Wall time also includes about 1.7 s of
+Python/torch startup outside the solver's own timing.) This grid has about
+3% of the grid points of b01, and its serial solve time is about 2.9% of
+b01's serial solve time, so the fixed overhead is proportionally more
+visible on small grids. Small cases are therefore best run serially or
+with few processes: every extra MPI rank pays the same fixed per-stage
+Python call overhead plus halo-exchange latency, which partitioning a small
+grid cannot amortize.
+
 ## Input and output formats
 
 ### Inputs
