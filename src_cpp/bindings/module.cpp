@@ -14,6 +14,14 @@ using namespace cgfd2d::bindings;
 
 namespace {
 
+template <typename View>
+void check_halo_buffer_sizes(const View& first, const View& second,
+                             int64_t need, const char* message) {
+  if (first.size() < need || second.size() < need) {
+    throw std::runtime_error(message);
+  }
+}
+
 // One shared pointwise constitutive-rate evaluation interface used by the
 // consistency tests; directional=false evaluates the interior update,
 // directional=true evaluates the x/z PML directional update.
@@ -36,7 +44,7 @@ py::dict policy_rates(int medium_kind, const py::dict& coeffs,
       &mat.c13, &mat.c15, &mat.c33, &mat.c35, &mat.c55};
   for (int k = 0; k < 10; k++) {
     if (coeffs.contains(keys[k])) {
-      storage[k] = cgfd2d::bindings::array_to_vec(coeffs[keys[k]], keys[k]);
+      storage[k] = cgfd2d::bindings::tensor_to_vec(coeffs[keys[k]], keys[k]);
       if (static_cast<int>(storage[k].size()) != n) {
         throw std::runtime_error(
             std::string("coefficient array size mismatch: ") + keys[k]);
@@ -142,9 +150,9 @@ PYBIND11_MODULE(_core, m) {
       .def("set_gmb_coeffs",
            [](Medium& md, const py::dict& data) {
              std::vector<float> lam =
-                 array_to_vec(data["lambda"], "gmb.lambda");
+                 tensor_to_vec(data["lambda"], "gmb.lambda");
              std::vector<float> mu =
-                 array_to_vec(data["mu"], "gmb.mu");
+                 tensor_to_vec(data["mu"], "gmb.mu");
              const size_t ncell =
                  static_cast<size_t>(md.nz) * static_cast<size_t>(md.nx);
              if (lam.size() != ncell || mu.size() != ncell) {
@@ -161,9 +169,9 @@ PYBIND11_MODULE(_core, m) {
              std::vector<std::vector<float>> new_ymu(
                  static_cast<size_t>(md.nmaxwell));
              for (int n = 0; n < md.nmaxwell; n++) {
-               new_ylam[static_cast<size_t>(n)] = array_to_vec(
+               new_ylam[static_cast<size_t>(n)] = tensor_to_vec(
                    ylam[static_cast<size_t>(n)], "gmb.Ylam");
-               new_ymu[static_cast<size_t>(n)] = array_to_vec(
+               new_ymu[static_cast<size_t>(n)] = tensor_to_vec(
                    ymu[static_cast<size_t>(n)], "gmb.Ymu");
                if (new_ylam[static_cast<size_t>(n)].size() != ncell ||
                    new_ymu[static_cast<size_t>(n)].size() != ncell) {
@@ -171,7 +179,7 @@ PYBIND11_MODULE(_core, m) {
                }
              }
              std::vector<float> wl =
-                 array_to_vec(data["wl"], "gmb.wl");
+                 tensor_to_vec(data["wl"], "gmb.wl");
              if (static_cast<int>(wl.size()) != md.nmaxwell) {
                throw std::runtime_error("gmb wl size mismatch");
              }
@@ -229,10 +237,9 @@ PYBIND11_MODULE(_core, m) {
                                   static_cast<int64_t>(g.nz) * 3;
              FloatTensorViewMut lbuf(left, "halo.left");
              FloatTensorViewMut rbuf(right, "halo.right");
-             if (lbuf.size() < need || rbuf.size() < need) {
-               throw std::runtime_error(
-                   "halo x send buffer is smaller than required");
-             }
+             check_halo_buffer_sizes(
+                 lbuf, rbuf, need,
+                 "halo x send buffer is smaller than required");
              s.halo_pack_x(stage_kind, lbuf.data(), rbuf.data());
            },
            py::arg("stage_kind"), py::arg("left"), py::arg("right"))
@@ -244,10 +251,9 @@ PYBIND11_MODULE(_core, m) {
                                   static_cast<int64_t>(g.nz) * 3;
              TensorView lbuf(left, "halo.left");
              TensorView rbuf(right, "halo.right");
-             if (lbuf.size() < need || rbuf.size() < need) {
-               throw std::runtime_error(
-                   "halo x receive buffer is smaller than required");
-             }
+             check_halo_buffer_sizes(
+                 lbuf, rbuf, need,
+                 "halo x receive buffer is smaller than required");
              s.halo_unpack_x(stage_kind, lbuf.data(), rbuf.data());
            },
            py::arg("stage_kind"), py::arg("left"), py::arg("right"))
@@ -259,10 +265,9 @@ PYBIND11_MODULE(_core, m) {
                                   static_cast<int64_t>(g.nx);
              FloatTensorViewMut lbuf(low, "halo.low");
              FloatTensorViewMut hbuf(high, "halo.high");
-             if (lbuf.size() < need || hbuf.size() < need) {
-               throw std::runtime_error(
-                   "halo z send buffer is smaller than required");
-             }
+             check_halo_buffer_sizes(
+                 lbuf, hbuf, need,
+                 "halo z send buffer is smaller than required");
              s.halo_pack_z(stage_kind, lbuf.data(), hbuf.data());
            },
            py::arg("stage_kind"), py::arg("low"), py::arg("high"))
@@ -274,10 +279,9 @@ PYBIND11_MODULE(_core, m) {
                                   static_cast<int64_t>(g.nx);
              TensorView lbuf(low, "halo.low");
              TensorView hbuf(high, "halo.high");
-             if (lbuf.size() < need || hbuf.size() < need) {
-               throw std::runtime_error(
-                   "halo z receive buffer is smaller than required");
-             }
+             check_halo_buffer_sizes(
+                 lbuf, hbuf, need,
+                 "halo z receive buffer is smaller than required");
              s.halo_unpack_z(stage_kind, lbuf.data(), hbuf.data());
            },
            py::arg("stage_kind"), py::arg("low"), py::arg("high"))

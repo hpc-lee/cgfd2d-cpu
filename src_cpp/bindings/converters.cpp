@@ -5,10 +5,18 @@
 namespace cgfd2d {
 namespace bindings {
 
-std::vector<float> array_to_vec(const py::handle& obj, const char* name) {
-  return tensor_to_vec(obj, name);
+namespace {
+template <typename LineSamples>
+py::list local_line_slots(const LineSamples& samples, size_t index) {
+  py::list slots;
+  if (index < samples.size()) {
+    for (const auto& sample : samples[index]) {
+      slots.append(sample.slot);
+    }
+  }
+  return slots;
 }
-
+} // namespace
 
 GridModel grid_model_from_py(const py::dict& d) {
   GridModel gm;
@@ -121,32 +129,27 @@ Grid read_grid(const py::handle& inputs) {
   g.xmax = py::getattr(inputs, "xmax").cast<float>();
   g.zmin = py::getattr(inputs, "zmin").cast<float>();
   g.zmax = py::getattr(inputs, "zmax").cast<float>();
-  auto get_int_opt = [&](const char* name, int fallback) -> int {
+  auto get_opt = [&](const char* name, auto fallback) {
     return py::hasattr(inputs, name)
-               ? py::getattr(inputs, name).cast<int>()
+               ? py::getattr(inputs, name).cast<decltype(fallback)>()
                : fallback;
   };
-  auto get_bool_opt = [&](const char* name, bool fallback) -> bool {
-    return py::hasattr(inputs, name)
-               ? py::getattr(inputs, name).cast<bool>()
-               : fallback;
-  };
-  g.global_ni = get_int_opt("global_ni", g.ni);
-  g.global_nk = get_int_opt("global_nk", g.nk);
-  g.gi0 = get_int_opt("gi0", 0);
-  g.gk0 = get_int_opt("gk0", 0);
-  g.physical_left = get_bool_opt("physical_left", true);
-  g.physical_right = get_bool_opt("physical_right", true);
-  g.physical_bottom = get_bool_opt("physical_bottom", true);
-  g.physical_top = get_bool_opt("physical_top", true);
-  g.mpi_rank = get_int_opt("mpi_rank", 0);
-  g.mpi_size = get_int_opt("mpi_size", 1);
-  g.npx = get_int_opt("npx", 1);
-  g.npz = get_int_opt("npz", 1);
-  g.neigh_x_low = get_int_opt("neigh_x_low", -1);
-  g.neigh_x_high = get_int_opt("neigh_x_high", -1);
-  g.neigh_z_low = get_int_opt("neigh_z_low", -1);
-  g.neigh_z_high = get_int_opt("neigh_z_high", -1);
+  g.global_ni = get_opt("global_ni", g.ni);
+  g.global_nk = get_opt("global_nk", g.nk);
+  g.gi0 = get_opt("gi0", 0);
+  g.gk0 = get_opt("gk0", 0);
+  g.physical_left = get_opt("physical_left", true);
+  g.physical_right = get_opt("physical_right", true);
+  g.physical_bottom = get_opt("physical_bottom", true);
+  g.physical_top = get_opt("physical_top", true);
+  g.mpi_rank = get_opt("mpi_rank", 0);
+  g.mpi_size = get_opt("mpi_size", 1);
+  g.npx = get_opt("npx", 1);
+  g.npz = get_opt("npz", 1);
+  g.neigh_x_low = get_opt("neigh_x_low", -1);
+  g.neigh_x_high = get_opt("neigh_x_high", -1);
+  g.neigh_z_low = get_opt("neigh_z_low", -1);
+  g.neigh_z_high = get_opt("neigh_z_high", -1);
   auto get_ivec_opt = [&](const char* name, std::vector<int>& dst) {
     if (!py::hasattr(inputs, name)) return;
     py::object obj = py::getattr(inputs, name);
@@ -324,9 +327,9 @@ SimulationParams parse_params(const py::dict& d) {
       pml.ni2 = pd["ni2"].cast<int>();
       pml.nk1 = pd["nk1"].cast<int>();
       pml.nk2 = pd["nk2"].cast<int>();
-      pml.A = array_to_vec(pd["A"], "boundary.pml.A");
-      pml.B = array_to_vec(pd["B"], "boundary.pml.B");
-      pml.D = array_to_vec(pd["D"], "boundary.pml.D");
+      pml.A = tensor_to_vec(pd["A"], "boundary.pml.A");
+      pml.B = tensor_to_vec(pd["B"], "boundary.pml.B");
+      pml.D = tensor_to_vec(pd["D"], "boundary.pml.D");
     }
   }
   py::list blk_list = bdata["blk"].cast<py::list>();
@@ -345,11 +348,11 @@ SimulationParams parse_params(const py::dict& d) {
     blk.nk2 = bd["nk2"].cast<int>();
   }
   p.boundary_data.ablexp_Ex =
-      array_to_vec(bdata["ablexp_Ex"], "boundary.ablexp_Ex");
+      tensor_to_vec(bdata["ablexp_Ex"], "boundary.ablexp_Ex");
   p.boundary_data.ablexp_Ez =
-      array_to_vec(bdata["ablexp_Ez"], "boundary.ablexp_Ez");
+      tensor_to_vec(bdata["ablexp_Ez"], "boundary.ablexp_Ez");
   p.boundary_data.vecVx2Vz =
-      array_to_vec(bdata["vecVx2Vz"], "boundary.vecVx2Vz");
+      tensor_to_vec(bdata["vecVx2Vz"], "boundary.vecVx2Vz");
 
   py::list stations = d["stations"].cast<py::list>();
   p.stations.resize(stations.size());
@@ -436,13 +439,7 @@ py::dict simulation_metadata_to_dict(const Simulation& sim) {
     d["recv_seq"] = l.recv_seq;
     d["recv_x"] = l.recv_x;
     d["recv_z"] = l.recv_z;
-    py::list local_slots;
-    if (i < local_line_samples.size()) {
-      for (const auto& sample : local_line_samples[i]) {
-        local_slots.append(sample.slot);
-      }
-    }
-    d["local_slots"] = local_slots;
+    d["local_slots"] = local_line_slots(local_line_samples, i);
     line_list.append(d);
   }
   out["lines"] = line_list;
@@ -507,13 +504,7 @@ py::dict simulation_chunk_to_dict(const Simulation& sim,
     py::ssize_t lnr = static_cast<py::ssize_t>(chunk.line_nr[ln]);
     line_list.append(vec_to_tensor(
         chunk.lines[ln], {lnr, ncmp, nsteps}));
-    py::list slots;
-    if (ln < local_line_samples.size()) {
-      for (const auto& sample : local_line_samples[ln]) {
-        slots.append(sample.slot);
-      }
-    }
-    line_slot_list.append(slots);
+    line_slot_list.append(local_line_slots(local_line_samples, ln));
   }
   out["lines"] = line_list;
   out["line_slots"] = line_slot_list;
@@ -536,23 +527,26 @@ py::dict simulation_chunk_to_dict(const Simulation& sim,
     std::vector<py::ssize_t> shape = {
         nframes, static_cast<py::ssize_t>(sc.nk),
         static_cast<py::ssize_t>(sc.ni)};
+    auto put_tensor = [&](const char* key, const std::vector<float>& data) {
+      d[py::str(key)] = vec_to_tensor(data, shape);
+    };
     if (info.out_vel == 1) {
-      d["Vx"] = vec_to_tensor(sc.Vx, shape);
-      d["Vz"] = vec_to_tensor(sc.Vz, shape);
+      put_tensor("Vx", sc.Vx);
+      put_tensor("Vz", sc.Vz);
     }
     if (info.out_stress == 1) {
       if (info.is_acoustic) {
-        d["Tii"] = vec_to_tensor(sc.Tii, shape);
+        put_tensor("Tii", sc.Tii);
       } else {
-        d["Txx"] = vec_to_tensor(sc.Txx, shape);
-        d["Tzz"] = vec_to_tensor(sc.Tzz, shape);
-        d["Txz"] = vec_to_tensor(sc.Txz, shape);
+        put_tensor("Txx", sc.Txx);
+        put_tensor("Tzz", sc.Tzz);
+        put_tensor("Txz", sc.Txz);
       }
     }
     if (info.out_strain == 1 && !info.is_acoustic) {
-      d["Exx"] = vec_to_tensor(sc.Exx, shape);
-      d["Ezz"] = vec_to_tensor(sc.Ezz, shape);
-      d["Exz"] = vec_to_tensor(sc.Exz, shape);
+      put_tensor("Exx", sc.Exx);
+      put_tensor("Ezz", sc.Ezz);
+      put_tensor("Exz", sc.Exz);
     }
     snap_list.append(d);
   }
