@@ -329,8 +329,8 @@ the grid) was timed serially as the median of three runs:
 
 | Build | wall time (s) | preprocess (s) | solve (s) |
 |---|---:|---:|---:|
-| Pre-orchestration C++ time loop (`7ce3a7b`) | 2.84 | 0.12 | 1.08 |
-| Current Python orchestration | 2.94 | 0.14 | 1.15 |
+| Pre-orchestration C++ time loop (`7ce3a7b`) | 2.84 | 0.118 | 1.084 |
+| Current Python orchestration | 2.94 | 0.139 | 1.145 |
 
 The current solve time is 0.061 s longer over 1000 steps: about 61 us per
 step, or 15 us per RK stage, of fixed Python/pybind11 call overhead that
