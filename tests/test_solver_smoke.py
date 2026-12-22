@@ -20,8 +20,7 @@ def _write_smoke_inputs(td, ablexp=False, discrete=False):
         source = {
             "event": "evt_smoke",
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "mechanism": "moment",
+                "mechanism": "moment",
             "stf": {"type": "discrete", "dt": 0.001, "nt": 21},
             "sources": [{
                 "x": 250.0,
@@ -38,8 +37,7 @@ def _write_smoke_inputs(td, ablexp=False, discrete=False):
         source = {
             "event": "evt_smoke",
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "mechanism": "moment",
+                "mechanism": "moment",
             "stf": {"type": "analytic", "length": 0.04},
             "sources": [{
                 "x": 250.0,
@@ -58,7 +56,6 @@ def _write_smoke_inputs(td, ablexp=False, discrete=False):
     station_path = os.path.join(td, "station.json")
     station = {
         "coordinate_type": "physical",
-        "depth_from_surface": False,
         "stations": [
             {"name": "sta1", "x": 250.0, "z": -10.0},
             {"name": "sta2", "x": 150.0, "z": -20.0},

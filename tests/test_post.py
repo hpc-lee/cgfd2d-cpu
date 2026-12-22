@@ -33,7 +33,6 @@ def _make_post_case(td):
     source = {
         "event": "evt_post",
         "coordinate_type": "physical",
-        "depth_from_surface": False,
         "mechanism": "moment",
         "stf": {"type": "analytic", "length": 0.04},
         "sources": [{
@@ -52,7 +51,6 @@ def _make_post_case(td):
     station_path = os.path.join(td, "station.json")
     station = {
         "coordinate_type": "physical",
-        "depth_from_surface": False,
         "stations": [
             {"name": "sta1", "x": 250.0, "z": -10.0},
             {"name": "sta2", "x": 150.0, "z": -20.0},

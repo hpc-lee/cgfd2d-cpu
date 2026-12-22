@@ -529,38 +529,6 @@ def depth_to_axis_values(xs: torch.Tensor, zs: torch.Tensor,
     return float(ztopo - sz_t)
 
 
-def surface_coords(grid_cfg, shape):
-    """Return the top interior row coordinates without building the grid."""
-    ni, nk = int(shape[0]), int(shape[1])
-    if grid_cfg.type == "cartesian":
-        dx, dz = grid_cfg.spacing
-        x0, z0 = grid_cfg.origin
-        dx_t = torch.tensor(dx, dtype=torch.float32)
-        dz_t = torch.tensor(dz, dtype=torch.float32)
-        x_start = torch.tensor(x0, dtype=torch.float32) + (
-            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dx_t
-        )
-        z_start = torch.tensor(z0, dtype=torch.float32) + (
-            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dz_t
-        )
-        idx_i = (
-            torch.arange(ni, dtype=torch.int64) + _NGHOSTS
-        ).to(torch.float32)
-        xs = x_start + idx_i * dx_t
-        row_index = torch.tensor([_NGHOSTS + nk - 1], dtype=torch.int64)
-        z_row = z_start + row_index.to(torch.float32) * dz_t
-        zs = z_row.expand(ni).clone()
-        return xs, zs
-    if grid_cfg.type == "import":
-        from .io import netcdf as io_netcdf
-        xrow, zrow = io_netcdf.read_coord_region(
-            grid_cfg.directory, 0, ni, nk - 1, nk
-        )
-        return (xrow.reshape(-1).contiguous(),
-                zrow.reshape(-1).contiguous())
-    raise ValueError(f"unsupported grid type: {grid_cfg.type}")
-
-
 def coord_to_local_index(
     grid: Grid, sx: float, sz: float, local_claim: bool = False
 ) -> Tuple[int, int, int, float, float]:
@@ -651,12 +619,6 @@ def resolve_stations(grid: Grid, stations, local_claim: bool = False,
         rx = _f32_t(st["x"])
         rz = _f32_t(st["z"])
         is_coord = int(st["is_coord"])
-        is_depth = int(st["is_depth"])
-        if is_depth == 1:
-            raise ValueError(
-                "depth_from_surface=true is no longer supported; pre-convert "
-                "points with cgfd2d.prepare_physical_coordinates"
-            )
         rx_inc = _f32_t(0.0)
         rz_inc = _f32_t(0.0)
         if is_coord == 0:

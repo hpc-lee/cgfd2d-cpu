@@ -41,7 +41,7 @@ def _coords(ni, nk):
     return x, z
 
 
-def _source_cfg(is_coord, is_depth, points):
+def _source_cfg(is_coord, points):
     recs = []
     for x, z in points:
         recs.append({
@@ -55,46 +55,29 @@ def _source_cfg(is_coord, is_depth, points):
     return SourceConfig(
         evtnm="evt", in_num_source=len(recs), stf_given=0,
         stf_length=0.08, stf_dt=0.0, stf_nt=1, cmp_type=2,
-        is_coord=is_coord, is_depth=is_depth, sources=recs,
+        is_coord=is_coord, sources=recs,
     )
 
 
-def _station_records(x_values, z_values, is_coord=1, is_depth=0):
+def _station_records(x_values, z_values, is_coord=1):
     return [
-        {"name": f"s{i}", "is_coord": is_coord, "is_depth": is_depth,
-         "x": x, "z": z}
+        {"name": f"s{i}", "is_coord": is_coord, "x": x, "z": z}
         for i, (x, z) in enumerate(zip(x_values, z_values))
     ]
-
-
-class TestDepthGuards(unittest.TestCase):
-    def test_localization_rejects_unconverted_depth_inputs(self):
-        gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
-        st = _station_records([3], [4], is_coord=1, is_depth=1)
-        src = _source_cfg(1, 1, [(3, 4)])
-        with self.assertRaises(ValueError) as cm:
-            grid_mod.resolve_stations(gd, st)
-        self.assertIn("prepare_physical_coordinates", str(cm.exception))
-        with self.assertRaises(ValueError) as cm:
-            source_mod.build_source_data(
-                gd, src, 0.0, 0.001,
-                torch.tensor([0.0, 0.5, 0.5, 1.0]),
-            )
-        self.assertIn("prepare_physical_coordinates", str(cm.exception))
 
 
 class TestLocalClaiming(unittest.TestCase):
     def _check_station_claims(self, grid_cfg, full, ni, nk):
         stations = [
-            {"name": "node", "is_coord": 1, "is_depth": 0,
+            {"name": "node", "is_coord": 1,
              "x": 150.0, "z": -100.0},
-            {"name": "frac", "is_coord": 1, "is_depth": 0,
+            {"name": "frac", "is_coord": 1,
              "x": 155.0, "z": -95.0},
-            {"name": "near_seam", "is_coord": 1, "is_depth": 0,
+            {"name": "near_seam", "is_coord": 1,
              "x": 245.0, "z": -155.0},
-            {"name": "near_corner", "is_coord": 1, "is_depth": 0,
+            {"name": "near_corner", "is_coord": 1,
              "x": 205.0, "z": -125.0},
-            {"name": "outside", "is_coord": 1, "is_depth": 0,
+            {"name": "outside", "is_coord": 1,
              "x": 10000.0, "z": 0.0},
         ]
         expected = grid_mod.resolve_stations(full, stations)
@@ -142,10 +125,10 @@ class TestLocalClaiming(unittest.TestCase):
             icfg = GridConfig(shape=(ni, nk), type="import", directory=td)
             # Use points in physical coordinates of this curvilinear grid.
             stations = [
-                {"name": "n0", "is_coord": 1, "is_depth": 0,
+                {"name": "n0", "is_coord": 1,
                  "x": float(full2.x[-4, 10]),
                  "z": float(full2.z[-4, 10])},
-                {"name": "n1", "is_coord": 1, "is_depth": 0,
+                {"name": "n1", "is_coord": 1,
                  "x": float(full2.x[5, 20]),
                  "z": float(full2.z[5, 20])},
             ]
@@ -181,7 +164,7 @@ class TestLocalClaiming(unittest.TestCase):
         full = grid_mod.generate_cartesian(ni, nk, 10.0, 10.0, 0.0, -200.0)
         stations = _station_records(
             [5.0, 25.0, 30.0, 100.0], [3.0, 12.0, 10.0, 1.0],
-            is_coord=0, is_depth=0,
+            is_coord=0,
         )
         expected = grid_mod.resolve_stations(full, stations)
         part = make_partition((ni, nk), 4, _boundaries(),
@@ -221,7 +204,7 @@ class TestLocalClaiming(unittest.TestCase):
         )
         # Far from the global origin, with fractional offsets near 0.95.
         stations = [{
-            "name": "far", "is_coord": 1, "is_depth": 0,
+            "name": "far", "is_coord": 1,
             "x": 7009.5, "z": -90.5,
         }]
         expected = grid_mod.resolve_stations(full, stations)
@@ -256,7 +239,7 @@ class TestLocalClaiming(unittest.TestCase):
             (150.0, -100.0), (155.0, -95.0), (245.0, -155.0),
             (205.0, -125.0), (10000.0, 0.0),
         ]
-        src = _source_cfg(1, 0, points)
+        src = _source_cfg(1, points)
         expected = {}
         for idx, rec in enumerate(src.sources):
             inside, si, sk, sxi, ski = grid_mod.coord_to_local_index(

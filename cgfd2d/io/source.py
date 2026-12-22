@@ -1,8 +1,7 @@
 """Parser for the 2D JSON source input file.
 
-``depth_from_surface: true`` is no longer supported in simulation inputs;
-pre-convert depth points with :mod:`cgfd2d.prepare_physical_coordinates` and supply
-absolute physical coordinates or absolute grid indices.
+Positions are absolute physical coordinates or absolute grid indices; the
+source format has no depth-from-surface field.
 """
 
 from __future__ import annotations
@@ -15,8 +14,7 @@ import torch
 from ..config.models import SourceConfig
 from ..numeric import f32
 
-_SOURCE_KEYS = ("event", "coordinate_type", "depth_from_surface",
-                "mechanism", "stf", "sources")
+_SOURCE_KEYS = ("event", "coordinate_type", "mechanism", "stf", "sources")
 _MECHANISMS = ("force", "moment", "both")
 _FORCE_WEIGHT_KEYS = ("x", "z")
 _MOMENT_WEIGHT_KEYS = ("xx", "zz", "xz")
@@ -63,12 +61,6 @@ def _integer(value: Any, path: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{path}: expected an integer, got {value!r}")
     return int(value)
-
-
-def _boolean(value: Any, path: str) -> bool:
-    if not isinstance(value, bool):
-        raise ValueError(f"{path}: expected true or false, got {value!r}")
-    return value
 
 
 def _string(value: Any, path: str) -> str:
@@ -233,16 +225,6 @@ def parse_source_file(path: str) -> SourceConfig:
             "source.coordinate_type: invalid value "
             f"{coordinate_type!r}; expected 'physical' or 'index'"
         )
-    depth_from_surface = _boolean(
-        raw.get("depth_from_surface", False),
-        "source.depth_from_surface",
-    )
-    if depth_from_surface:
-        raise ValueError(
-            "source.depth_from_surface: depth_from_surface=true is no longer "
-            "supported in simulation inputs; pre-convert points with "
-            "cgfd2d.prepare_physical_coordinates and set depth_from_surface to false"
-        )
     mechanism = _string(
         _required(raw, "mechanism", "source"), "source.mechanism"
     )
@@ -314,6 +296,5 @@ def parse_source_file(path: str) -> SourceConfig:
         stf_nt=stf_nt,
         cmp_type=cmp_type,
         is_coord=1 if coordinate_type == "physical" else 0,
-        is_depth=1 if depth_from_surface else 0,
         sources=sources,
     )

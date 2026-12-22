@@ -42,7 +42,7 @@ def _make_simulation(steps=2, chunk_steps=2, outputs=False,
     }
     src_cfg = SourceConfig(
         evtnm="evt", in_num_source=1, stf_given=0, stf_length=0.08,
-        stf_dt=0.0, stf_nt=1, cmp_type=2, is_coord=1, is_depth=0,
+        stf_dt=0.0, stf_nt=1, cmp_type=2, is_coord=1,
         sources=[rec],
     )
     inputs.source = source_mod.build_source_data(
@@ -66,7 +66,7 @@ def _make_simulation(steps=2, chunk_steps=2, outputs=False,
     snapshots = []
     if outputs:
         stations = grid_mod.resolve_stations(gd, [{
-            "name": "s1", "is_coord": 1, "is_depth": 0,
+            "name": "s1", "is_coord": 1,
             "x": 110.0, "z": -70.0,
         }])["stations"]
         lines = [{

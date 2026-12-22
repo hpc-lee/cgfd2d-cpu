@@ -13,8 +13,7 @@ class TestSourceIO(unittest.TestCase):
         raw = {
             "event": "event_test",
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "mechanism": "moment",
+                "mechanism": "moment",
             "stf": {"type": "analytic", "length": 1.2},
             "sources": [{
                 "x": 4000.0,
@@ -37,7 +36,6 @@ class TestSourceIO(unittest.TestCase):
         self.assertEqual(s.stf_given, 0)
         self.assertEqual(s.cmp_type, 2)
         self.assertEqual(s.is_coord, 1)
-        self.assertEqual(s.is_depth, 0)
         rec = s.sources[0]
         self.assertEqual(rec["x"], 4000.0)
         self.assertEqual(rec["z"], -1000.0)
@@ -52,8 +50,7 @@ class TestSourceIO(unittest.TestCase):
         raw = {
             "event": "evt",
             "coordinate_type": "index",
-            "depth_from_surface": False,
-            "mechanism": "force",
+                "mechanism": "force",
             "stf": {"type": "discrete", "dt": 0.5, "nt": 3},
             "sources": [{
                 "x": 10.0,
@@ -75,17 +72,16 @@ class TestSourceIO(unittest.TestCase):
         self.assertEqual(s.stf_nt, 3)
         self.assertEqual(s.cmp_type, 1)
         self.assertEqual(s.is_coord, 0)
-        self.assertEqual(s.is_depth, 0)
         rec = s.sources[0]
         np.testing.assert_array_equal(rec["f1"], [1.0, 3.0, 5.0])
         np.testing.assert_array_equal(rec["f3"], [2.0, 4.0, 6.0])
         np.testing.assert_array_equal(rec["m11"], [0.0, 0.0, 0.0])
 
-    def test_depth_from_surface_true_is_rejected(self):
+    def test_depth_from_surface_field_is_rejected(self):
         raw = {
             "event": "evt_index",
             "coordinate_type": "physical",
-            "depth_from_surface": True,
+            "depth_from_surface": False,
             "mechanism": "force",
             "stf": {"type": "analytic", "length": 1.0},
             "sources": [{
@@ -101,7 +97,8 @@ class TestSourceIO(unittest.TestCase):
                 json.dump(raw, f)
             with self.assertRaises(ValueError) as cm:
                 source_io.parse_source_file(path)
-        self.assertIn("prepare_physical_coordinates", str(cm.exception))
+        self.assertIn("depth_from_surface", str(cm.exception))
+        self.assertIn("unsupported field", str(cm.exception))
 
     def test_invalid_source(self):
         raw = {

@@ -196,11 +196,11 @@ Preparation and localization are local:
   only on the local block (with a temporary padded margin for metric
   stencils and metric-split ghosts); the temporary padded coordinates are
   released before time stepping.
-- Source/station inputs must use absolute physical coordinates or absolute
-  grid indices; `depth_from_surface: true` is rejected by the parsers.
-  Depth points are converted offline with `cgfd2d.prepare_physical_coordinates`, which
-  takes the grid description and `x depth` point pairs, outputs physical
-  `x z` points, and checks that each converted point is inside the grid.
+- Source/station JSON inputs use absolute physical coordinates or absolute
+  grid indices and have no depth field.  Mixed depth/physical point files can
+  be converted and checked offline with `cgfd2d.prepare_physical_coordinates`,
+  which takes the grid description and `x z flag` points (`1`=depth,
+  `0`=physical), outputs physical points, and checks grid containment.
   Absolute-coordinate points are located with `coord_to_local_index` on each
   local block and claimed only once. Station claiming resolves the containing
   cell's lower-left node by shifting a negative fractional offset and claims

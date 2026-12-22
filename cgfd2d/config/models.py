@@ -154,7 +154,6 @@ class SourceConfig:
     stf_nt: int
     cmp_type: int
     is_coord: int
-    is_depth: int
     sources: List[Dict[str, Any]]
 
     def to_dict(self) -> Dict[str, Any]:
@@ -167,7 +166,6 @@ class SourceConfig:
             "stf_nt": self.stf_nt,
             "cmp_type": self.cmp_type,
             "is_coord": self.is_coord,
-            "is_depth": self.is_depth,
             "sources": self.sources,
         }
 

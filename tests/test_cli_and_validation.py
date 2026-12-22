@@ -39,7 +39,6 @@ def _write_source(path, event="evt_test", x=150.0, z=-100.0,
     source = {
         "event": event,
         "coordinate_type": "physical",
-        "depth_from_surface": False,
         "mechanism": mechanism,
         "stf": {"type": "analytic", "length": 0.12},
         "sources": [source_item],
@@ -48,10 +47,9 @@ def _write_source(path, event="evt_test", x=150.0, z=-100.0,
         json.dump(source, f)
 
 
-def _write_station(path, x, z, depth=False):
+def _write_station(path, x, z):
     data = {
         "coordinate_type": "physical",
-        "depth_from_surface": bool(depth),
         "stations": [{"name": "recv", "x": x, "z": z}],
     }
     with open(path, "w", encoding="utf-8") as f:
@@ -305,8 +303,7 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
         src_cfg = {
             "event": "evt_conv",
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "mechanism": "moment",
+                "mechanism": "moment",
             "stf": {"type": "analytic", "length": 0.12},
             "sources": [{
                 "x": 100.0,
@@ -318,8 +315,7 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
         }
         sta_cfg = {
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "stations": [{"name": "recv", "x": 140.0, "z": -60.0}],
+                "stations": [{"name": "recv", "x": 140.0, "z": -60.0}],
         }
         with tempfile.TemporaryDirectory() as td:
             src = os.path.join(td, "src.json")

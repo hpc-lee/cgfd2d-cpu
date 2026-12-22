@@ -1,6 +1,5 @@
 {
   "coordinate_type": "physical",
-  "depth_from_surface": false,
   "stations": [
     {
       "name": "recv01",

@@ -58,8 +58,7 @@ class TestMPICornerStation(unittest.TestCase):
                 json.dump({
                     "event": "evt_corner",
                     "coordinate_type": "physical",
-                    "depth_from_surface": False,
-                    "mechanism": "moment",
+                                "mechanism": "moment",
                     "stf": {"type": "analytic", "length": 0.12},
                     "sources": [{
                         "x": (ci - 1.5) * dx,
@@ -73,8 +72,7 @@ class TestMPICornerStation(unittest.TestCase):
             with open(station_path, "w", encoding="utf-8") as f:
                 json.dump({
                     "coordinate_type": "physical",
-                    "depth_from_surface": False,
-                    "stations": [{
+                                "stations": [{
                         "name": "corner",
                         "x": (ci + 0.9) * dx,
                         "z": (ck + 0.9) * dz,

@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 
 from ..numeric import f32
 
-_STATION_FILE_KEYS = ("coordinate_type", "depth_from_surface", "stations")
+_STATION_FILE_KEYS = ("coordinate_type", "stations")
 _STATION_KEYS = ("name", "x", "z")
 
 
@@ -38,12 +38,6 @@ def _number(value: Any, path: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{path}: expected a number, got {value!r}")
     return float(f32(value))
-
-
-def _boolean(value: Any, path: str) -> bool:
-    if not isinstance(value, bool):
-        raise ValueError(f"{path}: expected true or false, got {value!r}")
-    return bool(value)
 
 
 def _string(value: Any, path: str) -> str:
@@ -81,16 +75,6 @@ def parse_station_file(path: str) -> List[Dict[str, Any]]:
             "station_file.coordinate_type: invalid value "
             f"{coordinate_type!r}; expected 'physical' or 'index'"
         )
-    depth_from_surface = _boolean(
-        raw.get("depth_from_surface", False),
-        "station_file.depth_from_surface",
-    )
-    if depth_from_surface:
-        raise ValueError(
-            "station_file.depth_from_surface: depth_from_surface=true is no "
-            "longer supported in simulation inputs; pre-convert points with "
-            "cgfd2d.prepare_physical_coordinates and set depth_from_surface to false"
-        )
     raw_stations = raw.get("stations")
     if not isinstance(raw_stations, list) or not raw_stations:
         raise ValueError("station_file.stations: expected a non-empty list")
@@ -111,7 +95,6 @@ def parse_station_file(path: str) -> List[Dict[str, Any]]:
         stations.append({
             "name": name,
             "is_coord": 1 if coordinate_type == "physical" else 0,
-            "is_depth": 1 if depth_from_surface else 0,
             "x": x,
             "z": z,
         })

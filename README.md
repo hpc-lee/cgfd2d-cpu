@@ -87,7 +87,7 @@ implemented in C++.  The split is:
 |---|---|---|---|
 | Configuration, CLI, progress, output writers/post-processing | Python | `cgfd2d/config`, `__main__.py`, `solver/outputs.py`, `post/` | Control/I/O logic, low cost |
 | Grid/metric generation and import, FD tables, source wavelets/injection, station/source localization | Python (torch FP32) | `grid.py`, `fd.py`, `source.py` | One-time setup and flexible orchestration |
-| Standalone depth-point preprocessing and physical-domain check | Python | `prepare_physical_coordinates.py` | Offline tool for `x depth` points; simulation inputs no longer accept `depth_from_surface: true` |
+| Standalone point preprocessing and physical-domain check | Python | `prepare_physical_coordinates.py` | Offline tool for mixed depth/physical points; simulation JSON has no depth field |
 | Source/station JSON, `.md2grd` text reading and format validation | Python | `io/source.py`, `io/station.py`, `io/media.py` | One-time file parsing; no runtime cost |
 | Imported medium NetCDF reading (MPI local slice + ghost symmetry) | Python (`netCDF4`, torch) | `io/netcdf.py` | One-time I/O; serial installs need no system NetCDF C library |
 | Boundary coefficients (CFSPML profiles, ABLEXP masks, free-surface matrices) | Python (torch, mpi4py geometry reductions) | `boundary.py` | One-time setup; MPI reductions use the existing communicator |
@@ -132,9 +132,8 @@ The C++ public interface has these callables/constructors:
 
 ## Standalone physical-coordinate preprocessing
 
-Simulation station/source files no longer accept
-`depth_from_surface: true`; they must contain absolute physical `z`
-coordinates (with `depth_from_surface: false`) or absolute grid indices.
+Simulation station/source JSON files have no `depth_from_surface` field;
+they contain absolute physical `z` coordinates or absolute grid indices.
 
 The standalone script `cgfd2d.prepare_physical_coordinates` reads one
 grid-point file containing combined station/source points.  Each line has
@@ -256,10 +255,9 @@ layers on every side.
 
 Localization and I/O in parallel runs:
 
-- Source/station inputs use absolute physical coordinates or absolute grid
-  indices; `depth_from_surface: true` is rejected. Pre-convert physical
-  depth points with the standalone `cgfd2d.prepare_physical_coordinates` script before
-  running the simulation.
+- Source/station JSON files use absolute physical coordinates or absolute
+  grid indices and have no depth field. Convert depth points beforehand with
+  the standalone `cgfd2d.prepare_physical_coordinates` script if needed.
 - Absolute physical-coordinate points are located on each local block with
   `coord_to_local_index` and claimed only by one block. Stations first find
   the nearest node and containing cell, shift negative fractional offsets to
@@ -268,8 +266,7 @@ Localization and I/O in parallel runs:
   same containing-cell lower-left rule (using the nearest-node offset sign)
   in `localize_sources_local`. Full/serial grids preserve the legacy
   nearest-node-interior check. Each point is therefore claimed exactly once.
-- Grid-index input supports absolute indices only; `coordinate_type:
-  "index"` must use `depth_from_surface: false`.
+- Grid-index input supports absolute indices only.
 - Each RK stage exchanges the full wavefield halo, all wavefield components,
   using nonblocking `mpi4py` calls from `solver/distributed.py:HaloExchange`.
   C++ exposes zero-copy pack/unpack operators on its wavefield; the x-face
@@ -327,13 +324,11 @@ limit `1e-4`.
 
 ### Inputs
 
-- **Source `.json`**: event name, coordinate/depth flags (depth=true
-  rejected), force/moment
+- **Source `.json`**: event name, coordinate type, force/moment
   mechanism, analytic or discrete source-time function, source positions,
   wavelet coefficients, and force/moment weights or sample arrays. See
   `docs/configuration.md` for the schema.
-- **Station `.json`**: `coordinate_type`, `depth_from_surface` (must be
-  false), and a
+- **Station `.json`**: `coordinate_type` and a
   `stations` list of `{"name", "x", "z"}` entries. See
   `docs/configuration.md` for the schema.
 - **Grid media `.md2grd`**: layered regular-grid table with header

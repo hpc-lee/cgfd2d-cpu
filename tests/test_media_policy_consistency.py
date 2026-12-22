@@ -32,8 +32,7 @@ def _write_source(path: str, kind: str) -> None:
         source = {
             "event": "evt_force",
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "mechanism": "force",
+                "mechanism": "force",
             "stf": {"type": "analytic", "length": 0.2},
             "sources": [{
                 "x": 140.0,
@@ -54,8 +53,7 @@ def _write_source(path: str, kind: str) -> None:
         source = {
             "event": "evt_discrete",
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "mechanism": "moment",
+                "mechanism": "moment",
             "stf": {"type": "discrete", "dt": 0.002, "nt": 31},
             "sources": [{
                 "x": 140.0,
@@ -72,8 +70,7 @@ def _write_source(path: str, kind: str) -> None:
         source = {
             "event": "evt_analytic",
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "mechanism": "moment",
+                "mechanism": "moment",
             "stf": {"type": "analytic", "length": 0.2},
             "sources": [{
                 "x": 140.0,
@@ -90,7 +87,6 @@ def _write_source(path: str, kind: str) -> None:
 def _write_station(path: str) -> None:
     data = {
         "coordinate_type": "physical",
-        "depth_from_surface": False,
         "stations": [{"name": "sta1", "x": 160.0, "z": -110.0}],
     }
     with open(path, "w", encoding="utf-8") as f:

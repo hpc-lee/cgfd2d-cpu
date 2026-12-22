@@ -263,8 +263,7 @@ class TestGridMedium(unittest.TestCase):
                 json.dump({
                     "event": "evt_har",
                     "coordinate_type": "physical",
-                    "depth_from_surface": False,
-                    "mechanism": "moment",
+                                "mechanism": "moment",
                     "stf": {"type": "analytic", "length": 0.1},
                     "sources": [{
                         "x": 50.0, "z": -10.0, "tstart": 0.0,

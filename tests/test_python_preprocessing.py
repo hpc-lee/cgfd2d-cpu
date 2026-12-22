@@ -89,9 +89,9 @@ class TestGridPreprocessing(unittest.TestCase):
         self.assertAlmostEqual(di, 0.0, places=5)
         self.assertAlmostEqual(dk, 0.0, places=5)
         stations = [
-            {"name": "s1", "is_coord": 1, "is_depth": 0,
+            {"name": "s1", "is_coord": 1,
              "x": 50.0, "z": -50.0},
-            {"name": "out", "is_coord": 1, "is_depth": 0,
+            {"name": "out", "is_coord": 1,
              "x": 10000.0, "z": 0.0},
         ]
         res = grid_mod.resolve_stations(gd, stations)
@@ -113,7 +113,7 @@ class TestSourcePreprocessing(unittest.TestCase):
         rec.update(overrides)
         return SourceConfig(
             evtnm="evt", in_num_source=1, stf_given=0, stf_length=0.08,
-            stf_dt=0.0, stf_nt=1, cmp_type=2, is_coord=1, is_depth=0,
+            stf_dt=0.0, stf_nt=1, cmp_type=2, is_coord=1,
             sources=[rec],
         )
 

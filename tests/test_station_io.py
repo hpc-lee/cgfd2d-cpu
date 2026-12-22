@@ -18,8 +18,7 @@ class TestStationIO(unittest.TestCase):
     def test_parse_physical(self):
         stations = _parse({
             "coordinate_type": "physical",
-            "depth_from_surface": False,
-            "stations": [
+                "stations": [
                 {"name": "sta1", "x": 250.0, "z": -10.0},
                 {"name": "sta2", "x": 150.0, "z": -20.0},
             ],
@@ -27,27 +26,25 @@ class TestStationIO(unittest.TestCase):
         self.assertEqual(len(stations), 2)
         self.assertEqual(stations[0]["name"], "sta1")
         self.assertEqual(stations[0]["is_coord"], 1)
-        self.assertEqual(stations[0]["is_depth"], 0)
         self.assertEqual(stations[1]["x"], 150.0)
         self.assertEqual(stations[1]["z"], -20.0)
 
-    def test_depth_from_surface_true_is_rejected(self):
+    def test_depth_from_surface_field_is_rejected(self):
         with self.assertRaises(ValueError) as cm:
             _parse({
                 "coordinate_type": "physical",
-                "depth_from_surface": True,
+                "depth_from_surface": False,
                 "stations": [{"name": "sta1", "x": 250.0, "z": 10.0}],
             })
-        self.assertIn("prepare_physical_coordinates", str(cm.exception))
+        self.assertIn("depth_from_surface", str(cm.exception))
+        self.assertIn("unsupported field", str(cm.exception))
 
     def test_parse_index_without_depth_flag(self):
         stations = _parse({
             "coordinate_type": "index",
-            "depth_from_surface": False,
-            "stations": [{"name": "sta1", "x": 3, "z": 5}],
+                "stations": [{"name": "sta1", "x": 3, "z": 5}],
         })
         self.assertEqual(stations[0]["is_coord"], 0)
-        self.assertEqual(stations[0]["is_depth"], 0)
 
     def test_invalid_station_file(self):
         with self.assertRaises(ValueError) as cm:
