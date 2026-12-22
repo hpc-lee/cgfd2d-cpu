@@ -15,9 +15,6 @@
 namespace cgfd2d {
 namespace media_detail {
 
-constexpr int GRID_CART = 1;
-constexpr int GRID_VMAP = 2;
-constexpr int GRID_CURV = 3;
 constexpr int NG_SUB = 8;
 constexpr int MAX_MEDIA_PROPS = 8;
 
@@ -75,11 +72,10 @@ Vector2 operator-(const Vector2& A, const Vector2& B);
 Vector2 operator*(const Vector2& A, double p);
 Vector2 operator/(const Vector2& A, double p);
 int NumOfValues(const int* v, int n, int NI);
-void GenerateHalfGrid(size_t nx, size_t nz, int grid_type, const float* Gx,
+void GenerateHalfGrid(size_t nx, size_t nz, const float* Gx,
                       const float* Gz, std::vector<float>& Hx,
                       std::vector<float>& Hz);
-Mesh2 GenerateHalfMesh(int grid_type, size_t ix, size_t iz, size_t indx,
-                       size_t nx, size_t siz_slice,
+Mesh2 GenerateHalfMesh(size_t ix, size_t indx, size_t nx,
                        const std::vector<float>& Hx,
                        const std::vector<float>& Hz);
 void MeshSubdivide(const Mesh2& M, Point2* gd);
@@ -111,7 +107,7 @@ int assign_grid_point(size_t ix, size_t iz, const Point2& A,
                       const std::vector<int>& layer_rows, float* var);
 int LayerNumberAtPoint(const Point2& A, int NL, const std::vector<int>& NGz,
                        const GridModel& gm);
-void MarkLayerNumber(int grid_type, const std::vector<float>& Hx,
+void MarkLayerNumber(const std::vector<float>& Hx,
                      const std::vector<float>& Hz, size_t nx, size_t nz,
                      int NL, const std::vector<int>& NGz, int* MaterNum,
                      const GridModel& gm);
@@ -138,11 +134,10 @@ template <typename PointEval, typename Finalize>
 void run_grid_submesh(size_t nx, size_t nz, int NL, const GridModel& gm,
                       const float* Gridx, const float* Gridz, PointEval pe,
                       Finalize fin) {
-  int grid_type = GRID_CURV;
   std::vector<float> Hx, Hz;
-  GenerateHalfGrid(nx, nz, grid_type, Gridx, Gridz, Hx, Hz);
+  GenerateHalfGrid(nx, nz, Gridx, Gridz, Hx, Hz);
   std::vector<int> MaterNum(nx * nz, 0);
-  MarkLayerNumber(grid_type, Hx, Hz, nx, nz, NL, gm.NGz, MaterNum.data(), gm);
+  MarkLayerNumber(Hx, Hz, nx, nz, NL, gm.NGz, MaterNum.data(), gm);
   const size_t nz_lim = (nz > 0 ? nz - 1 : 0);
   const size_t nx_lim = (nx > 0 ? nx - 1 : 0);
   for (size_t k = 1; k < nz_lim; k++) {
@@ -154,7 +149,7 @@ void run_grid_submesh(size_t nx, size_t nz, int NL, const GridModel& gm,
       v[2] = MaterNum[indx];
       v[3] = MaterNum[indx - 1];
       if (NumOfValues(v, 4, NL) > 1) {
-        Mesh2 M = GenerateHalfMesh(grid_type, i, k, indx, nx, nx * nz, Hx, Hz);
+        Mesh2 M = GenerateHalfMesh(i, indx, nx, Hx, Hz);
         Point2 SubGrid[(NG_SUB + 1) * (NG_SUB + 1)];
         MeshSubdivide(M, SubGrid);
         int nsg = (NG_SUB + 1) * (NG_SUB + 1);

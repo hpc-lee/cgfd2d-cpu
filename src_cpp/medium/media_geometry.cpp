@@ -78,73 +78,36 @@ int NumOfValues(const int* v, int n, int NI) {
   return num;
 }
 
-void GenerateHalfGrid(size_t nx, size_t nz, int grid_type, const float* Gx,
+void GenerateHalfGrid(size_t nx, size_t nz, const float* Gx,
                       const float* Gz, std::vector<float>& Hx,
                       std::vector<float>& Hz) {
   size_t siz_slice = nx * nz;
-  if (grid_type == GRID_CART) {
-    Hx.assign(nx, 0.0f);
-    Hz.assign(nz, 0.0f);
-    for (size_t i = 0; i < nx - 1; i++) Hx[i] = (Gx[i + 1] + Gx[i]) / 2.0;
-    Hx[nx - 1] = Gx[nx - 1];
-    for (size_t i = 0; i < nz - 1; i++) Hz[i] = (Gz[i + 1] + Gz[i]) / 2.0;
-    Hz[nz - 1] = Gz[nz - 1];
-  } else if (grid_type == GRID_VMAP) {
-    Hx.assign(nx, 0.0f);
-    Hz.assign(siz_slice, 0.0f);
-    for (size_t i = 0; i < nx - 1; i++) Hx[i] = (Gx[i + 1] + Gx[i]) / 2.0;
-    Hx[nx - 1] = Gx[nx - 1];
-    for (size_t i = 0; i < siz_slice; ++i) Hz[i] = Gz[i];
-    for (size_t k = 0; k < nz - 1; k++) {
-      for (size_t i = 0; i < nx - 1; i++) {
-        size_t indx = i + k * nx;
-        Hz[indx] = (Gz[indx] + Gz[indx + 1] + Gz[indx + nx + 1] +
-                    Gz[indx + nx]) / 4.0;
-      }
-    }
-  } else {
-    Hx.assign(siz_slice, 0.0f);
-    Hz.assign(siz_slice, 0.0f);
-    for (size_t i = 0; i < siz_slice; i++) {
-      Hx[i] = Gx[i];
-      Hz[i] = Gz[i];
-    }
-    for (size_t k = 0; k < nz - 1; k++) {
-      for (size_t i = 0; i < nx - 1; i++) {
-        size_t indx = i + k * nx;
-        Hx[indx] = (Gx[indx] + Gx[indx + 1] + Gx[indx + nx + 1] +
-                    Gx[indx + nx]) / 4.0;
-        Hz[indx] = (Gz[indx] + Gz[indx + 1] + Gz[indx + nx + 1] +
-                    Gz[indx + nx]) / 4.0;
-      }
+  Hx.assign(siz_slice, 0.0f);
+  Hz.assign(siz_slice, 0.0f);
+  for (size_t i = 0; i < siz_slice; i++) {
+    Hx[i] = Gx[i];
+    Hz[i] = Gz[i];
+  }
+  for (size_t k = 0; k < nz - 1; k++) {
+    for (size_t i = 0; i < nx - 1; i++) {
+      size_t indx = i + k * nx;
+      Hx[indx] = (Gx[indx] + Gx[indx + 1] + Gx[indx + nx + 1] +
+                  Gx[indx + nx]) / 4.0;
+      Hz[indx] = (Gz[indx] + Gz[indx + 1] + Gz[indx + nx + 1] +
+                  Gz[indx + nx]) / 4.0;
     }
   }
 }
 
-Mesh2 GenerateHalfMesh(int grid_type, size_t ix, size_t iz, size_t indx,
-                       size_t nx, size_t siz_slice,
+Mesh2 GenerateHalfMesh(size_t ix, size_t indx, size_t nx,
                        const std::vector<float>& Hx,
                        const std::vector<float>& Hz) {
-  (void)iz;
-  (void)siz_slice;
-  Mesh2 M(Point2(Hx[ix - 1], Hz[ix - 1]), Point2(Hx[ix], Hz[ix - 1]),
-          Point2(Hx[ix], Hz[ix]), Point2(Hx[ix - 1], Hz[ix]));
-  if (grid_type == GRID_VMAP) {
-    size_t indx0 = indx - 1 - nx;
-    size_t indx1 = indx - nx;
-    size_t indx2 = indx;
-    size_t indx3 = indx - 1;
-    return Mesh2(Point2(Hx[ix - 1], Hz[indx0]), Point2(Hx[ix], Hz[indx1]),
-                 Point2(Hx[ix], Hz[indx2]), Point2(Hx[ix - 1], Hz[indx3]));
-  } else if (grid_type == GRID_CURV) {
-    size_t indx0 = indx - 1 - nx;
-    size_t indx1 = indx - nx;
-    size_t indx2 = indx;
-    size_t indx3 = indx - 1;
-    return Mesh2(Point2(Hx[indx0], Hz[indx0]), Point2(Hx[indx1], Hz[indx1]),
-                 Point2(Hx[indx2], Hz[indx2]), Point2(Hx[indx3], Hz[indx3]));
-  }
-  return M;
+  size_t indx0 = indx - 1 - nx;
+  size_t indx1 = indx - nx;
+  size_t indx2 = indx;
+  size_t indx3 = indx - 1;
+  return Mesh2(Point2(Hx[indx0], Hz[indx0]), Point2(Hx[indx1], Hz[indx1]),
+               Point2(Hx[indx2], Hz[indx2]), Point2(Hx[indx3], Hz[indx3]));
 }
 
 void MeshSubdivide(const Mesh2& M, Point2* gd) {

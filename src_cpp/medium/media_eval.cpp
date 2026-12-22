@@ -191,7 +191,7 @@ int LayerNumberAtPoint(const Point2& A, int NL, const std::vector<int>& NGz,
   return layer_number_at_point_impl(A, NL, NGz, NX, XVEC, arr.data());
 }
 
-void MarkLayerNumber(int grid_type, const std::vector<float>& Hx,
+void MarkLayerNumber(const std::vector<float>& Hx,
                      const std::vector<float>& Hz, size_t nx, size_t nz,
                      int NL, const std::vector<int>& NGz, int* MaterNum,
                      const GridModel& gm) {
@@ -200,25 +200,9 @@ void MarkLayerNumber(int grid_type, const std::vector<float>& Hx,
   for (int i = 0; i < NX; i++) XVEC[static_cast<size_t>(i)] = gm.MINX + gm.DX * i;
   const float* elev_arr = gm.get("elevation").data();
   size_t siz_slice = nx * nz;
-  if (grid_type == GRID_CART) {
-    for (size_t k = 0; k < nz; k++)
-      for (size_t i = 0; i < nx; i++) {
-        size_t indx = i + k * nx;
-        MaterNum[indx] = layer_number_at_point_impl(
-            Point2(Hx[i], Hz[k]), NL, NGz, NX, XVEC, elev_arr);
-      }
-  } else if (grid_type == GRID_VMAP) {
-    for (size_t k = 0; k < nz; k++)
-      for (size_t i = 0; i < nx; i++) {
-        size_t indx = i + k * nx;
-        MaterNum[indx] = layer_number_at_point_impl(
-            Point2(Hx[i], Hz[indx]), NL, NGz, NX, XVEC, elev_arr);
-      }
-  } else if (grid_type == GRID_CURV) {
-    for (size_t i = 0; i < siz_slice; i++) {
-      MaterNum[i] = layer_number_at_point_impl(
-          Point2(Hx[i], Hz[i]), NL, NGz, NX, XVEC, elev_arr);
-    }
+  for (size_t i = 0; i < siz_slice; i++) {
+    MaterNum[i] = layer_number_at_point_impl(
+        Point2(Hx[i], Hz[i]), NL, NGz, NX, XVEC, elev_arr);
   }
 }
 
