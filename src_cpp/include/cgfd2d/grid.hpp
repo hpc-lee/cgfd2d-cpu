@@ -42,6 +42,8 @@ struct Grid {
   int npx = 1, npz = 1;
   int neigh_x_low = -1, neigh_x_high = -1;
   int neigh_z_low = -1, neigh_z_high = -1;
+  std::vector<int> x_part_starts, x_part_sizes;
+  std::vector<int> z_part_starts, z_part_sizes;
 
   Grid() = default;
 

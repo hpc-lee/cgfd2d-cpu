@@ -114,6 +114,16 @@ Grid read_grid(const py::handle& inputs) {
   g.neigh_x_high = get_int_opt("neigh_x_high", -1);
   g.neigh_z_low = get_int_opt("neigh_z_low", -1);
   g.neigh_z_high = get_int_opt("neigh_z_high", -1);
+  auto get_ivec_opt = [&](const char* name, std::vector<int>& dst) {
+    if (!py::hasattr(inputs, name)) return;
+    py::object obj = py::getattr(inputs, name);
+    if (obj.is_none()) return;
+    dst = obj.cast<std::vector<int>>();
+  };
+  get_ivec_opt("x_part_starts", g.x_part_starts);
+  get_ivec_opt("x_part_sizes", g.x_part_sizes);
+  get_ivec_opt("z_part_starts", g.z_part_starts);
+  get_ivec_opt("z_part_sizes", g.z_part_sizes);
   auto bind_tensor = [&](const char* name, const float** dst) {
     TensorView tv(py::getattr(inputs, name), name);
     check_2d_tensor(tv, g.nz, g.nx, name);
@@ -400,13 +410,13 @@ py::dict simulation_chunk_to_dict(const Simulation& sim,
   out["times"] = vec_to_tensor(chunk.times, {nsteps});
   out["receivers"] = vec_to_tensor(
       chunk.receivers,
-      {static_cast<py::ssize_t>(sim.receivers().size()), ncmp, nsteps});
+      {static_cast<py::ssize_t>(chunk.receiver_count), ncmp, nsteps});
 
   py::list line_list;
   for (size_t ln = 0; ln < chunk.lines.size(); ln++) {
+    py::ssize_t lnr = static_cast<py::ssize_t>(chunk.line_nr[ln]);
     line_list.append(vec_to_tensor(
-        chunk.lines[ln],
-        {static_cast<py::ssize_t>(sim.lines()[ln].nr), ncmp, nsteps}));
+        chunk.lines[ln], {lnr, ncmp, nsteps}));
   }
   out["lines"] = line_list;
 
@@ -420,8 +430,8 @@ py::dict simulation_chunk_to_dict(const Simulation& sim,
         static_cast<py::ssize_t>(sc.times.size());
     d["times"] = vec_to_tensor(sc.times, {nframes});
     std::vector<py::ssize_t> shape = {
-        nframes, static_cast<py::ssize_t>(info.nk),
-        static_cast<py::ssize_t>(info.ni)};
+        nframes, static_cast<py::ssize_t>(sc.nk),
+        static_cast<py::ssize_t>(sc.ni)};
     if (info.out_vel == 1) {
       d["Vx"] = vec_to_tensor(sc.Vx, shape);
       d["Vz"] = vec_to_tensor(sc.Vz, shape);

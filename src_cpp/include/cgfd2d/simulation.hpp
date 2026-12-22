@@ -64,12 +64,18 @@ struct SimulationParams {
 struct ReceiverInfo {
   std::string name;
   int global_index = 0;
+  bool owned = false;
   float x = 0.0f, z = 0.0f;
   float di = 0.0f, dk = 0.0f;
   int i = 0, k = 0;
   std::array<int, 4> indx1d{};
   float lam0 = 0.0f;
   float mu0 = 0.0f;
+};
+
+struct LocalLineSample {
+  int slot = 0;
+  int iptr = 0;
 };
 
 struct LineInfo {
@@ -80,6 +86,9 @@ struct LineInfo {
   std::vector<int> recv_iptr;
   std::vector<float> recv_x;
   std::vector<float> recv_z;
+  // Global physical grid indices (without ghost offset) per global slot.
+  std::vector<int> recv_gi;
+  std::vector<int> recv_gk;
 };
 
 struct SnapshotInfo {
@@ -92,8 +101,17 @@ struct SnapshotInfo {
   int is_acoustic = 0;
 };
 
+struct LocalSnapBlock {
+  int active = 0;
+  int lni = 0, lnk = 0;
+  int out_i0 = 0, out_k0 = 0;
+  int i1 = 0, k1 = 0;  // local array index of first local sample
+  int di = 1, dk = 1;
+};
+
 struct SnapshotChunk {
   int index = 0;
+  int ni = 0, nk = 0;
   std::vector<float> times;
   std::vector<float> Vx, Vz;
   std::vector<float> Txx, Tzz, Txz;
@@ -104,6 +122,8 @@ struct SnapshotChunk {
 struct SimulationChunk {
   int start_step = 0;
   int nsteps = 0;
+  int receiver_count = 0;
+  std::vector<int> line_nr;
   std::vector<float> times;       // one time per chunk step
   std::vector<float> receivers;   // [station][cmp][step]
   std::vector<std::vector<float>> lines; // [line][record][cmp][step]
@@ -141,6 +161,10 @@ class Simulation {
   void init_receivers(const SimulationParams& params);
   void init_lines(const SimulationParams& params);
   void init_snapshots(const SimulationParams& params);
+  void init_output_gather_maps();
+  LocalSnapBlock snap_block_for(const SnapshotInfo& snap, int rank) const;
+  void block_for_rank(int rank, int& gi0, int& gk0, int& ni, int& nk) const;
+  void gather_chunk_outputs();
   Boundary init_boundary(const SimulationParams& params) const;
   void init_wavefield(Boundary&& boundary);
   void init_chunk_storage();
@@ -183,6 +207,14 @@ class Simulation {
   std::vector<float> halo_recv_[4];
   std::vector<size_t> halo_count_;
   bool halo_active_ = false;
+  std::vector<int> owned_receiver_indices_;
+  std::vector<std::vector<LocalLineSample>> local_line_samples_;
+  std::vector<LocalSnapBlock> local_snap_blocks_;
+  std::vector<SnapshotChunk> local_snap_chunks_;
+  std::vector<std::vector<int>> receiver_global_by_rank_;
+  std::vector<std::vector<std::vector<int>>> line_slots_by_rank_;
+  std::vector<std::vector<LocalSnapBlock>> snap_blocks_by_rank_;
+  std::vector<int> gather_line_counts_;
 };
 
 } // namespace cgfd2d
