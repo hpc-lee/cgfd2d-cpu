@@ -186,6 +186,59 @@ class TestGridMedium(unittest.TestCase):
         self.assertTrue(bool((har["kappa"] < ari["kappa"]).any()))
         self.assertTrue(bool((ari["kappa"] != loc["kappa"]).any()))
 
+    def test_har_ari_horizontal_interface_center_analytic(self):
+        # Horizontal interface at z=0 passes through the center of the
+        # half-grid cell around the computation node z=0.  The 9x9 submesh
+        # has 36 subpoints above, 36 below (interface row of 9 subpoints is
+        # excluded), so both media occupy volume fraction 0.5 of the cell.
+        # Above: rho=1500, vp=3000 -> kappa=13.5e9; below: rho=2000,
+        # vp=4000 -> kappa=32.0e9.
+        lines = ["acoustic_isotropic", "2", "2 2", "17 -30 10"]
+        rows = [
+            (50.0, 1500.0, 3000.0),
+            (0.0, 1500.0, 3000.0),
+            (0.0, 2000.0, 4000.0),
+            (-50.0, 2000.0, 4000.0),
+        ]
+        for elev, rho, vp in rows:
+            for _ in range(17):
+                lines.append(f"{elev} {rho} {vp}")
+        gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -30.0)
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "m.md2grd")
+            with open(path, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            ari = build_medium(
+                gd, kind=1, input="grid", grid_file=path,
+                equivalent_method="ari",
+            ).export()
+            har = build_medium(
+                gd, kind=1, input="grid", grid_file=path,
+                equivalent_method="har",
+            ).export()
+        rho_top, vp_top = 1500.0, 3000.0
+        rho_bot, vp_bot = 2000.0, 4000.0
+        kappa_top = rho_top * vp_top * vp_top
+        kappa_bot = rho_bot * vp_bot * vp_bot
+        w_top = w_bot = 0.5
+        kappa_ari = w_top * kappa_top + w_bot * kappa_bot
+        kappa_har = 1.0 / (w_top / kappa_top + w_bot / kappa_bot)
+        rho_mean = w_top * rho_top + w_bot * rho_bot
+        # The interface-centered physical node is z=0 -> physical row 3.
+        for out in (ari, har):
+            torch.testing.assert_close(
+                out["rho"][3], torch.full((11,), rho_mean),
+                rtol=1e-6, atol=1e-6,
+            )
+        torch.testing.assert_close(
+            ari["kappa"][3], torch.full((11,), kappa_ari),
+            rtol=1e-5, atol=1.0,
+        )
+        torch.testing.assert_close(
+            har["kappa"][3], torch.full((11,), kappa_har),
+            rtol=1e-5, atol=1.0,
+        )
+
     def test_har_warns_for_single_layer_grid(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = os.path.join(td, "single.md2grd")
