@@ -94,17 +94,25 @@ class TestMPICornerStation(unittest.TestCase):
                     "export_medium": False,
                 },
             }
-            cfg_dirs = {}
-            for tag in ("serial", "mpi"):
+            runs = (
+                ("serial", False, "stepped"),
+                ("mpi_stepped", True, "stepped"),
+                ("mpi_batch", True, "batch"),
+            )
+            cfg_paths = {}
+            for tag, use_mpi, mode in runs:
                 out_dir = os.path.join(td, tag)
-                cfg_dirs[tag] = out_dir
                 cfg = json.loads(json.dumps(base))
                 cfg["output"]["directory"] = out_dir
                 cfg_path = os.path.join(td, f"{tag}.json")
+                cfg_paths[tag] = cfg_path
                 with open(cfg_path, "w", encoding="utf-8") as f:
                     json.dump(cfg, f)
-                cmd = [sys.executable, "-m", "cgfd2d", cfg_path]
-                if tag == "mpi":
+                cmd = [
+                    sys.executable, "-m", "cgfd2d",
+                    "--mode", mode, cfg_path,
+                ]
+                if use_mpi:
                     cmd = [MPIRUN, "-np", "6"] + cmd
                 proc = subprocess.run(
                     cmd, cwd=REPO, capture_output=True, text=True,
@@ -115,28 +123,31 @@ class TestMPICornerStation(unittest.TestCase):
                     f"{tag} failed:\n{proc.stdout}\n{proc.stderr}",
                 )
             serial_files = glob.glob(
-                os.path.join(cfg_dirs["serial"], "*.stations.nc")
-            )
-            mpi_files = glob.glob(
-                os.path.join(cfg_dirs["mpi"], "*.stations.nc")
+                os.path.join(td, "serial", "*.stations.nc")
             )
             self.assertEqual(len(serial_files), 1)
-            self.assertEqual(len(mpi_files), 1)
-            with Dataset(serial_files[0]) as ds_serial, Dataset(
-                mpi_files[0]
-            ) as ds_mpi:
-                for name in (
-                    "time", "Vx", "Vz", "Txx", "Tzz", "Txz",
-                ):
-                    s = np.asarray(ds_serial.variables[name][:])
-                    p = np.asarray(ds_mpi.variables[name][:])
-                    self.assertTrue(
-                        np.array_equal(s, p),
-                        f"station variable {name} differs: "
-                        f"max diff {float(np.max(np.abs(s - p)))}",
-                    )
-                txx = np.asarray(ds_mpi.variables["Txx"][:])
-                self.assertGreater(float(np.max(np.abs(txx))), 0.0)
+            with Dataset(serial_files[0]) as ds_serial:
+                serial_values = {
+                    name: np.asarray(ds_serial.variables[name][:])
+                    for name in ("time", "Vx", "Vz", "Txx", "Tzz", "Txz")
+                }
+            self.assertGreater(
+                float(np.max(np.abs(serial_values["Txx"]))), 0.0
+            )
+            for tag in ("mpi_stepped", "mpi_batch"):
+                files = glob.glob(
+                    os.path.join(td, tag, "*.stations.nc")
+                )
+                self.assertEqual(len(files), 1)
+                with Dataset(files[0]) as ds:
+                    for name, serial_value in serial_values.items():
+                        value = np.asarray(ds.variables[name][:])
+                        self.assertTrue(
+                            np.array_equal(serial_value, value),
+                            f"{tag} station variable {name} differs: "
+                            f"max diff "
+                            f"{float(np.max(np.abs(serial_value - value)))}",
+                        )
 
 
 if __name__ == "__main__":
