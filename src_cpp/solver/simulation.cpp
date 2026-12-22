@@ -445,9 +445,9 @@ void Simulation::init_chunk_storage() {
   }
   if (halo_active_ && gd_.mpi_size > 1) {
     size_t cand = static_cast<size_t>(ncmp_) * 3u;
-    // Only interior rows/columns are exchanged (see exchange_halo_async_send).
-    size_t cap_x = cand * static_cast<size_t>(gd_.nk);
-    size_t cap_z = cand * static_cast<size_t>(gd_.ni);
+    // Full rows/columns are exchanged (see exchange_halo_async_finish).
+    size_t cap_x = cand * static_cast<size_t>(gd_.nz);
+    size_t cap_z = cand * static_cast<size_t>(gd_.nx);
     size_t cap = cap_x > cap_z ? cap_x : cap_z;
     for (int q = 0; q < 4; q++) {
       halo_send_[q].assign(cap, 0.0f);
@@ -462,54 +462,42 @@ void Simulation::exchange_halo_async_begin() {
   const int ncmp = ncmp_;
   const int gx0 = mpi_neighbor(gd_.neigh_x_low);
   const int gx1 = mpi_neighbor(gd_.neigh_x_high);
-  const int gz0 = mpi_neighbor(gd_.neigh_z_low);
-  const int gz1 = mpi_neighbor(gd_.neigh_z_high);
-  // Corner ghosts are not exchanged; see exchange_halo_async_send.
-  const int xcount = ncmp * gd_.nk * 3;
-  const int zcount = ncmp * 3 * gd_.ni;
+  const int xcount = ncmp * gd_.nz * 3;
   halo_req_count_ = 0;
   auto post_recv = [&](int buf, int src, int count, int tag) {
     if (src == MPI_PROC_NULL) return;
     MPI_Irecv(halo_recv_[buf].data(), count, MPI_FLOAT, src, tag, comm_,
               &halo_req_[halo_req_count_++]);
   };
+  // x-face receives are registered before the stage kernel.  z-face
+  // receives are posted in finish() after the x ghost columns (including
+  // diagonal corner values) have been unpacked.
   post_recv(0, gx0, xcount, 101);  // left ghost <- left neighbor right cols
   post_recv(1, gx1, xcount, 102);  // right ghost <- right neighbor left cols
-  post_recv(2, gz0, zcount, 104);  // bottom ghost <- bottom neighbor top rows
-  post_recv(3, gz1, zcount, 103);  // top ghost <- top neighbor bottom rows
 #endif
 }
 
 void Simulation::exchange_halo_async_send(float* w_level) {
   if (!halo_active_ || gd_.mpi_size <= 1) return;
 #ifdef CGFD2D_HAVE_MPI
-  // Only interior rows are packed for x-face exchange and only interior
-  // columns for z-face exchange.  Consequently the four corner ghost blocks
-  // (x-ghost columns at z-ghost rows and vice versa) are not exchanged and
-  // retain stale/initial values.  This is safe because every finite-
-  // difference operator is axis-aligned: x derivatives only combine x-ghost
-  // values at interior k rows, and z derivatives only combine z-ghost values
-  // at interior i columns; no stencil reads a corner ghost cell.  Skipping
-  // corners also reduces message sizes from 3*nz/3*nx to 3*nk/3*ni per
-  // component.
+  // x faces exchange full z rows so the later z-face exchange can see
+  // updated x-ghost values at interior rows.  z faces are exchanged after
+  // x unpack in finish(); together they populate the diagonal corner ghosts
+  // needed by bilinear station interpolation.
   const int ncmp = ncmp_;
   const int ni1 = gd_.ni1, ni2 = gd_.ni2;
-  const int nk1 = gd_.nk1, nk2 = gd_.nk2;
-  const int ni = gd_.ni, nk = gd_.nk;
+  const int nz = gd_.nz;
   const size_t siz_iz = gd_.siz_iz;
   const size_t siz_icmp = gd_.siz_icmp;
   const int gx0 = mpi_neighbor(gd_.neigh_x_low);
   const int gx1 = mpi_neighbor(gd_.neigh_x_high);
-  const int gz0 = mpi_neighbor(gd_.neigh_z_low);
-  const int gz1 = mpi_neighbor(gd_.neigh_z_high);
-  const int xcount = ncmp * nk * 3;
-  const int zcount = ncmp * 3 * ni;
+  const int xcount = ncmp * nz * 3;
 
   auto pack_x_left = [&](std::vector<float>& buf) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = nk1; k <= nk2; k++) {
+      for (int k = 0; k < nz; k++) {
         const float* p = base + static_cast<size_t>(k) * siz_iz + ni1;
         buf[pos++] = p[0];
         buf[pos++] = p[1];
@@ -521,32 +509,12 @@ void Simulation::exchange_halo_async_send(float* w_level) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = nk1; k <= nk2; k++) {
+      for (int k = 0; k < nz; k++) {
         const float* p = base + static_cast<size_t>(k) * siz_iz +
                          (ni2 - 2);
         buf[pos++] = p[0];
         buf[pos++] = p[1];
         buf[pos++] = p[2];
-      }
-    }
-  };
-  auto pack_z_low = [&](std::vector<float>& buf) {
-    size_t pos = 0;
-    for (int ic = 0; ic < ncmp; ic++) {
-      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int r = 0; r < 3; r++) {
-        const float* row = base + static_cast<size_t>(nk1 + r) * siz_iz;
-        for (int i = ni1; i <= ni2; i++) buf[pos++] = row[i];
-      }
-    }
-  };
-  auto pack_z_high = [&](std::vector<float>& buf) {
-    size_t pos = 0;
-    for (int ic = 0; ic < ncmp; ic++) {
-      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int r = 0; r < 3; r++) {
-        const float* row = base + static_cast<size_t>(nk2 - 2 + r) * siz_iz;
-        for (int i = ni1; i <= ni2; i++) buf[pos++] = row[i];
       }
     }
   };
@@ -559,10 +527,6 @@ void Simulation::exchange_halo_async_send(float* w_level) {
   post_send(0, gx0, xcount, 102);
   if (gx1 != MPI_PROC_NULL) pack_x_right(halo_send_[1]);
   post_send(1, gx1, xcount, 101);
-  if (gz0 != MPI_PROC_NULL) pack_z_low(halo_send_[2]);
-  post_send(2, gz0, zcount, 103);
-  if (gz1 != MPI_PROC_NULL) pack_z_high(halo_send_[3]);
-  post_send(3, gz1, zcount, 104);
 #else
   (void)w_level;
 #endif
@@ -571,12 +535,7 @@ void Simulation::exchange_halo_async_send(float* w_level) {
 void Simulation::exchange_halo_async_finish(float* w_level) {
   if (!halo_active_ || gd_.mpi_size <= 1) return;
 #ifdef CGFD2D_HAVE_MPI
-  if (halo_req_count_ > 0) {
-    MPI_Waitall(halo_req_count_, halo_req_, MPI_STATUSES_IGNORE);
-    halo_req_count_ = 0;
-  }
   const int ncmp = ncmp_;
-  const int ni1 = gd_.ni1, ni2 = gd_.ni2;
   const int nk1 = gd_.nk1, nk2 = gd_.nk2;
   const int nx = gd_.nx, nz = gd_.nz;
   const size_t siz_iz = gd_.siz_iz;
@@ -586,11 +545,17 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
   const int gz0 = mpi_neighbor(gd_.neigh_z_low);
   const int gz1 = mpi_neighbor(gd_.neigh_z_high);
 
+  // Complete the x-face exchange first and unpack all z rows into the x
+  // ghost columns.
+  if (halo_req_count_ > 0) {
+    MPI_Waitall(halo_req_count_, halo_req_, MPI_STATUSES_IGNORE);
+    halo_req_count_ = 0;
+  }
   auto unpack_x_left = [&](const std::vector<float>& buf) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = nk1; k <= nk2; k++) {
+      for (int k = 0; k < nz; k++) {
         float* p = base + static_cast<size_t>(k) * siz_iz;
         p[0] = buf[pos++];
         p[1] = buf[pos++];
@@ -602,7 +567,7 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
-      for (int k = nk1; k <= nk2; k++) {
+      for (int k = 0; k < nz; k++) {
         float* p = base + static_cast<size_t>(k) * siz_iz + (nx - 3);
         p[0] = buf[pos++];
         p[1] = buf[pos++];
@@ -610,13 +575,60 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
       }
     }
   };
+  if (gx0 != MPI_PROC_NULL) unpack_x_left(halo_recv_[0]);
+  if (gx1 != MPI_PROC_NULL) unpack_x_right(halo_recv_[1]);
+
+  // Then exchange z faces across all nx columns (including the just-updated
+  // x ghost columns) so diagonal corner ghosts receive neighbor values.
+  const int zcount = ncmp * 3 * nx;
+  halo_req_count_ = 0;
+  auto post_recv = [&](int buf, int src, int count, int tag) {
+    if (src == MPI_PROC_NULL) return;
+    MPI_Irecv(halo_recv_[buf].data(), count, MPI_FLOAT, src, tag, comm_,
+              &halo_req_[halo_req_count_++]);
+  };
+  auto post_send = [&](int buf, int dest, int count, int tag) {
+    if (dest == MPI_PROC_NULL) return;
+    MPI_Isend(halo_send_[buf].data(), count, MPI_FLOAT, dest, tag, comm_,
+              &halo_req_[halo_req_count_++]);
+  };
+  post_recv(2, gz0, zcount, 104);  // bottom ghost <- bottom neighbor top rows
+  post_recv(3, gz1, zcount, 103);  // top ghost <- top neighbor bottom rows
+  auto pack_z_low = [&](std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int r = 0; r < 3; r++) {
+        const float* row = base + static_cast<size_t>(nk1 + r) * siz_iz;
+        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+      }
+    }
+  };
+  auto pack_z_high = [&](std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int r = 0; r < 3; r++) {
+        const float* row = base + static_cast<size_t>(nk2 - 2 + r) * siz_iz;
+        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+      }
+    }
+  };
+  if (gz0 != MPI_PROC_NULL) pack_z_low(halo_send_[2]);
+  post_send(2, gz0, zcount, 103);
+  if (gz1 != MPI_PROC_NULL) pack_z_high(halo_send_[3]);
+  post_send(3, gz1, zcount, 104);
+  if (halo_req_count_ > 0) {
+    MPI_Waitall(halo_req_count_, halo_req_, MPI_STATUSES_IGNORE);
+    halo_req_count_ = 0;
+  }
   auto unpack_z_low = [&](const std::vector<float>& buf) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         float* row = base + static_cast<size_t>(r) * siz_iz;
-        for (int i = ni1; i <= ni2; i++) row[i] = buf[pos++];
+        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
       }
     }
   };
@@ -626,12 +638,10 @@ void Simulation::exchange_halo_async_finish(float* w_level) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         float* row = base + static_cast<size_t>(nz - 3 + r) * siz_iz;
-        for (int i = ni1; i <= ni2; i++) row[i] = buf[pos++];
+        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
       }
     }
   };
-  if (gx0 != MPI_PROC_NULL) unpack_x_left(halo_recv_[0]);
-  if (gx1 != MPI_PROC_NULL) unpack_x_right(halo_recv_[1]);
   if (gz0 != MPI_PROC_NULL) unpack_z_low(halo_recv_[2]);
   if (gz1 != MPI_PROC_NULL) unpack_z_high(halo_recv_[3]);
 #else

@@ -214,15 +214,18 @@ Preparation and localization are local:
   processes enable the free surface.
 
 Time stepping exchanges all wavefield components after each RK stage using
-nonblocking `MPI_Irecv`/`MPI_Isend`: receives are registered before the stage
-kernel, sends are packed/posted after the wavefield update, independent
-end-level/PML work runs while messages are in flight, and `MPI_Waitall` +
-ghost unpacking completes the exchange before the next stage. Only interior
-rows are packed for x faces and only interior columns for z faces; the four
-corner ghost blocks are deliberately not exchanged because the operators are
-axis-aligned and never read corner ghosts. PML auxiliary arrays remain local
-because they depend only on local point updates. The final-level exchange is
-posted after ABLEXP damping and overlapped with the final PML update.
+nonblocking `MPI_Irecv`/`MPI_Isend`. The x-face exchange is registered before
+the stage kernel and posts full z rows after the wavefield update;
+end-level/PML work runs while x messages are in flight, then `MPI_Waitall` +
+x-ghost unpacking completes the x phase. The z-face exchange follows
+sequentially: full x columns are packed (including the just-updated x ghost
+columns), exchanged, and unpacked into the z ghost rows. This sequential
+order populates all four diagonal corner ghost blocks, which are read by
+bilinear station interpolation for stations in an interior process corner
+cell; finite-difference operators themselves are axis-aligned and do not use
+corner ghosts. PML auxiliary arrays remain local because they depend only on
+local point updates. The final-level exchange is posted after ABLEXP damping
+and overlapped with the final PML update.
 
 Stations, receiver lines, and snapshots are sampled on local owned
 blocks/points and gathered to rank 0 with `MPI_Gatherv`; rank 0 writes output

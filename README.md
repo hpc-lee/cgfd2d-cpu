@@ -210,11 +210,13 @@ Localization and I/O in parallel runs:
   together with `depth_from_surface: true` is rejected with an error; use
   absolute indices with `depth_from_surface: false`.
 - Each RK stage exchanges the full wavefield halo, all wavefield components,
-  with nonblocking `MPI_Irecv`/`MPI_Isend` calls overlapped with wavefield
-  update/boundary work. Only interior rows (x exchange) and interior columns
-  (z exchange) are packed; corner ghost cells are never exchanged or read
-  because all finite-difference operators are axis-aligned. PML/ABLEXP
-  profile geometry is reduced over global side extents so curvilinear
+  using nonblocking MPI calls. The x-face phase (full z rows) is posted
+  before the stage kernel and overlapped with wavefield update/boundary work;
+  after its wait/unpack, the z-face phase exchanges full x columns including
+  the updated x ghost columns. This populates the four diagonal corner ghost
+  blocks, which are required by bilinear station interpolation in a process
+  corner cell (finite-difference stencils themselves are axis-aligned). PML/
+  ABLEXP profile geometry is reduced over global side extents so curvilinear
   boundaries match serial.
 - Stations, receiver lines, and snapshots are sampled on the owning blocks
   and gathered to rank 0; output files have the same names, dimensions,
@@ -236,11 +238,11 @@ Measured b01 wall times on this machine (OpenMPI 4.1.5, 96 logical CPUs):
 
 | MPI processes | b01 wall time (s) | solve time (s) |
 |---|---|---|
-| 1 | 40.6 | 38.3 |
-| 2 | 22.5 | 20.1 |
-| 4 | 14.5 | 11.8 |
-| 8 | 12.4 | 9.6 |
-| 16 | 9.3 | 6.2 |
+| 1 | 40.9 | 38.5 |
+| 2 | 22.4 | 20.0 |
+| 4 | 14.7 | 11.9 |
+| 8 | 12.3 | 9.6 |
+| 16 | 9.1 | 6.2 |
 
 For b01, 1/2/4/8/16-process outputs and for b03 (curvilinear imported grid)
 2/4/8-process outputs are bitwise identical to serial outputs in all output
@@ -358,15 +360,16 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 85 tests cover configuration validation and unknown-key warnings, CLI
+The 89 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
 parsers and the standalone media converter, source/station I/O, station/line
 NetCDF output, media policy consistency, end-to-end solver runs, MPI
-partition/local-preparation/localization tests, and plotting/gather helpers.
-Tests use temporary synthetic fixtures and do not depend on any external
-benchmark data.
+partition/local-preparation/localization tests, a 6-process MPI corner-cell
+station regression test (skipped when `mpirun`/mpi4py are unavailable),
+compiled-extension freshness checking, and plotting/gather helpers. Tests use
+temporary synthetic fixtures and do not depend on any external benchmark data.
 
 Numerical comparisons against stored reference outputs are maintained by
 developers under `dev/benchmark/` (development-only; not required to install,
