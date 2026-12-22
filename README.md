@@ -25,13 +25,16 @@ through runnable examples under `example/`.
   - `elastic_aniso` (including TTI Bond rotation)
   - `elastic_viscoelastic_iso` (GMB and Graves Qs attenuation)
 - Media input methods: `code` (built-in), `import` (NetCDF on the
-  computation grid), and `grid` (`.md2grd` regular-grid table). Layered
-  `.md2lay` files are converted to `.md2grd` before a run with the standalone
-  `cgfd2d-prepare-medium` torch tool; the simulation itself accepts only
-  `code`, `import`, or `grid`.
-- Grid media use pointwise local (`loc`) interpolation only; the former
-  `har`, `ari`, and `tti` equivalent methods and layer metadata have been
-  removed.
+  computation grid), and `grid` (`.md2grd` layered regular-grid table).
+  Layered `.md2lay` files are converted to `.md2grd` before a run with the
+  standalone `cgfd2d-prepare-medium` torch tool; the simulation itself
+  accepts only `code`, `import`, or `grid`.
+- Grid-media equivalent methods: `loc` (pointwise interpolation), `har`
+  (harmonic averaging), and `ari` (arithmetic averaging), implemented in
+  C++. `har`/`ari` subdivide computation cells crossing an interface between
+  layers into 81 subpoints and average the non-interface values. The `tti`
+  equivalent method has been removed; TTI media types remain supported as
+  parameter formats.
 - Sources: analytic wavelets (Ricker, Ricker derivative, Gaussian, Gaussian
   derivative) and discrete source time functions, with force and moment
   mechanisms.
@@ -157,11 +160,14 @@ Outputs are written to the directory specified by `output.directory` in the conf
 - **Station `.json`**: `coordinate_type`, `depth_from_surface`, and a
   `stations` list of `{"name", "x", "z"}` entries. See
   `docs/configuration.md` for the schema.
-- **Grid media `.md2grd`**: regular-grid table with header `media_type`,
-  number of rows `NI`, `NX MINX DX`, followed by `NI * NX` entries of
-  `elevation` and properties ordered by row (top to bottom) then column; rows
-  and columns are linearly interpolated. See `docs/configuration.md` for the
-  full format and interpolation rules.
+- **Grid media `.md2grd`**: layered regular-grid table with header
+  `media_type`, layer count `NL`, `NGz` per layer, `NX MINX DX`, followed by
+  `NI * NX` entries of `elevation` and properties ordered by layer/row (top
+  to bottom) then column; adjacent layers repeat the interface elevation
+  row. Rows and columns are linearly interpolated; `har`/`ari` use the
+  layer interface rows. A layer in the file is a writing convention, not a
+  geological classification. See `docs/configuration.md` for the full format
+  and interpolation rules.
 - **Layer media `.md2lay` (converter input only)**: legacy interface
   description with `x elevation prop prop_grad prop_pow ...`; it is converted
   to `.md2grd` by the standalone script described below and is not read by
@@ -192,11 +198,12 @@ python3 -m cgfd2d.prepare_medium regular model.bin model.md2grd \
 ```
 
 After installation the same tool is available as
-`cgfd2d-prepare-medium`. The output is a simplified `.md2grd` table
-(`media_type`, `NI`, `NX MINX DX`, then `NI * NX` `elevation` + property
-entries); there is no layer count or `NGz` list. The converter writes one
-row per vertical sample height (regular-grid input) or samples each layer
-vertically to the chosen density with exact interface rows (layer input).
+`cgfd2d-prepare-medium`. The output keeps the layered `.md2grd` table
+(`media_type`, `NL`, `NGz` list, `NX MINX DX`, then `NI * NX` `elevation` +
+property entries). Layer input produces one grid layer per `.md2lay` layer
+with exact interface rows; regular-grid input writes each adjacent pair of
+vertical sample heights as one two-row layer, so every input height becomes
+an interface row for `har`/`ari`.
 Use `python3 -m cgfd2d.prepare_medium --help` or the subcommand help for all
 options. Full details of the format, sampling-density choice, and output
 mapping are in [`docs/configuration.md`](docs/configuration.md).
@@ -252,7 +259,7 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 63 tests cover configuration validation and unknown-key warnings, CLI
+The 66 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file

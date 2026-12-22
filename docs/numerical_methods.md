@@ -189,8 +189,11 @@ extension lets the tests call the compiled policy formulas directly instead
 of duplicating them in Python; it is not used by the simulation or CLI and is
 not part of the user-facing simulation interface.
 
-Grid media (`.md2grd`) are simplified regular tables without layer metadata
-and use only pointwise local interpolation (`loc`) in C++ (`media_eval.cpp`,
-`media_grid.cpp`). The former `har`, `ari`, and `tti` equivalent methods were
-removed; layer descriptions are converted externally by
+Grid media (`.md2grd`) are layered regular tables. Pointwise evaluation
+(`loc`) and harmonic/arithmetic cell averaging (`har`/`ari`) are implemented
+in C++ (`media_eval.cpp`, `media_grid.cpp`); `har`/`ari` subdivide cells
+crossing an interface between the repeated-elevation boundary rows into
+81 subpoints and average the non-interface values. The `tti` equivalent
+method was removed; TTI media types remain supported as parameter formats.
+Layer descriptions are converted externally to `.md2grd` by
 `cgfd2d/prepare_medium.py`.
