@@ -192,10 +192,7 @@ struct AnisoEquivPolicy {
 
 template <typename Policy, bool Harmonic>
 void run_grid_equiv(Medium& md, const Grid& g, const GridModel& gm,
-                    int media_type) {
-  GridEquivContext ctx(gm, media_type);
-  fill_local_grid(ctx, md, g, media_type);
-  if (gm.NL < 2) return;
+                    int media_type, GridEquivContext& ctx) {
   float acc[7] = {0.0f};
   run_grid_submesh(
       g.nx, g.nz, gm.NL, gm, g.x2d, g.z2d,
@@ -211,63 +208,49 @@ void run_grid_equiv(Medium& md, const Grid& g, const GridModel& gm,
       });
 }
 
-} // namespace
-
-void grid_loc_medium(Medium& md, const Grid& g, const GridModel& gm,
-                     int media_type) {
-  GridEquivContext ctx(gm, media_type);
-  fill_local_grid(ctx, md, g, media_type);
-}
-
-void grid_equiv_har_medium(Medium& md, const Grid& g, const GridModel& gm,
-                           int media_type) {
+template <bool Harmonic>
+void dispatch_grid_equiv(Medium& md, const Grid& g, const GridModel& gm,
+                         int media_type, GridEquivContext& ctx) {
   switch (md.kind) {
     case MediumKind::AcousticIso:
-      run_grid_equiv<AcousticEquivPolicy, true>(md, g, gm, media_type);
+      run_grid_equiv<AcousticEquivPolicy, Harmonic>(
+          md, g, gm, media_type, ctx);
       break;
     case MediumKind::ElasticIso:
-      run_grid_equiv<IsoEquivPolicy, true>(md, g, gm, media_type);
+      run_grid_equiv<IsoEquivPolicy, Harmonic>(md, g, gm, media_type, ctx);
       break;
     case MediumKind::ElasticVti:
-      run_grid_equiv<VtiEquivPolicy, true>(md, g, gm, media_type);
+      run_grid_equiv<VtiEquivPolicy, Harmonic>(md, g, gm, media_type, ctx);
       break;
     case MediumKind::ElasticAniso:
       if (media_type == ELASTIC_ISOTROPIC) {
-        run_grid_equiv<IsoEquivPolicy, true>(md, g, gm, media_type);
+        run_grid_equiv<IsoEquivPolicy, Harmonic>(
+            md, g, gm, media_type, ctx);
       } else if (is_vti_format(media_type)) {
-        run_grid_equiv<VtiEquivPolicy, true>(md, g, gm, media_type);
+        run_grid_equiv<VtiEquivPolicy, Harmonic>(
+            md, g, gm, media_type, ctx);
       } else {
-        run_grid_equiv<AnisoEquivPolicy, true>(md, g, gm, media_type);
+        run_grid_equiv<AnisoEquivPolicy, Harmonic>(
+            md, g, gm, media_type, ctx);
       }
       break;
     default:
-      throw std::runtime_error("har method not supported for this medium");
+      throw std::runtime_error(
+          "equivalent method not supported for this medium");
   }
 }
 
-void grid_equiv_ari_medium(Medium& md, const Grid& g, const GridModel& gm,
-                           int media_type) {
-  switch (md.kind) {
-    case MediumKind::AcousticIso:
-      run_grid_equiv<AcousticEquivPolicy, false>(md, g, gm, media_type);
-      break;
-    case MediumKind::ElasticIso:
-      run_grid_equiv<IsoEquivPolicy, false>(md, g, gm, media_type);
-      break;
-    case MediumKind::ElasticVti:
-      run_grid_equiv<VtiEquivPolicy, false>(md, g, gm, media_type);
-      break;
-    case MediumKind::ElasticAniso:
-      if (media_type == ELASTIC_ISOTROPIC) {
-        run_grid_equiv<IsoEquivPolicy, false>(md, g, gm, media_type);
-      } else if (is_vti_format(media_type)) {
-        run_grid_equiv<VtiEquivPolicy, false>(md, g, gm, media_type);
-      } else {
-        run_grid_equiv<AnisoEquivPolicy, false>(md, g, gm, media_type);
-      }
-      break;
-    default:
-      throw std::runtime_error("ari method not supported for this medium");
+} // namespace
+
+void run_grid_equiv_for(Medium& md, const Grid& g, const GridModel& gm,
+                        int media_type, GridEquivKind method) {
+  GridEquivContext ctx(gm, media_type);
+  fill_local_grid(ctx, md, g, media_type);
+  if (method == GridEquivKind::Loc || gm.NL < 2) return;
+  if (method == GridEquivKind::Har) {
+    dispatch_grid_equiv<true>(md, g, gm, media_type, ctx);
+  } else {
+    dispatch_grid_equiv<false>(md, g, gm, media_type, ctx);
   }
 }
 
@@ -299,18 +282,20 @@ void Medium::build_grid_medium(const Grid& g, const GridModel& gm,
       throw std::runtime_error("grid media_type is not supported for aniso");
     }
   }
+  media_detail::GridEquivKind equiv_kind;
   if (method == "loc") {
-    media_detail::grid_loc_medium(*this, g, gm, mt);
+    equiv_kind = media_detail::GridEquivKind::Loc;
   } else if (method == "har") {
-    media_detail::grid_equiv_har_medium(*this, g, gm, mt);
+    equiv_kind = media_detail::GridEquivKind::Har;
   } else if (method == "ari") {
-    media_detail::grid_equiv_ari_medium(*this, g, gm, mt);
+    equiv_kind = media_detail::GridEquivKind::Ari;
   } else if (method == "tti") {
     throw std::runtime_error(
         "equivalent_method 'tti' has been removed; use loc, har, or ari");
   } else {
     throw std::runtime_error("Unknown equivalent_method: " + method);
   }
+  media_detail::run_grid_equiv_for(*this, g, gm, mt, equiv_kind);
   if (kind == MediumKind::ElasticAniso &&
       (method == "loc" || method == "har" || method == "ari")) {
     if (mt == ELASTIC_ISOTROPIC) {

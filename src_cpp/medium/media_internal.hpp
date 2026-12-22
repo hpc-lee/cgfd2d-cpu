@@ -129,12 +129,9 @@ void store_iso_results(Medium& md, size_t indx, float lam, float mu,
                        float rho);
 void convert_point_var_to_medium(Medium& md, size_t indx, const float* var,
                                  int media_type);
-void grid_loc_medium(Medium& md, const Grid& g, const GridModel& gm,
-                     int media_type);
-void grid_equiv_har_medium(Medium& md, const Grid& g, const GridModel& gm,
-                           int media_type);
-void grid_equiv_ari_medium(Medium& md, const Grid& g, const GridModel& gm,
-                           int media_type);
+enum class GridEquivKind { Loc, Har, Ari };
+void run_grid_equiv_for(Medium& md, const Grid& g, const GridModel& gm,
+                        int media_type, GridEquivKind method);
 
 template <typename PointEval, typename Finalize>
 void run_grid_submesh(size_t nx, size_t nz, int NL, const GridModel& gm,
