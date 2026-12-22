@@ -14,6 +14,7 @@ from .schema import (
     MEDIUM_KEYS,
     METRIC_KEYS,
     OUTPUT_KEYS,
+    PARALLEL_KEYS,
     RECEIVER_LINE_KEYS,
     SNAPSHOT_KEYS,
     SOURCE_KEYS,
@@ -28,6 +29,7 @@ from .sections import (
     parse_medium,
     parse_metric,
     parse_output,
+    parse_parallel,
     parse_receiver_lines,
     parse_snapshots,
     parse_source_section,
@@ -74,6 +76,7 @@ def _warn_unknown_keys(raw: Dict[str, Any]) -> None:
     check_keys(raw.get("source"), "config.source", SOURCE_KEYS)
     check_keys(raw.get("stations"), "config.stations", STATIONS_KEYS)
     check_keys(raw.get("output"), "config.output", OUTPUT_KEYS)
+    check_keys(raw.get("parallel"), "config.parallel", PARALLEL_KEYS)
     for i, item in enumerate(raw.get("receiver_lines", []) or []):
         check_keys(item, f"config.receiver_lines[{i}]", RECEIVER_LINE_KEYS)
     for i, item in enumerate(raw.get("snapshots", []) or []):
@@ -112,6 +115,9 @@ def parse_config(raw: Dict[str, Any]) -> SimulationConfig:
     receiver_lines = parse_receiver_lines(raw.get("receiver_lines"))
     snapshots = parse_snapshots(raw.get("snapshots"))
     output = parse_output(raw["output"])
+    parallel = (
+        parse_parallel(raw["parallel"]) if "parallel" in raw else None
+    )
 
     return SimulationConfig(
         grid=grid,
@@ -124,6 +130,7 @@ def parse_config(raw: Dict[str, Any]) -> SimulationConfig:
         receiver_lines=receiver_lines,
         snapshots=snapshots,
         output=output,
+        parallel=parallel,
     )
 
 

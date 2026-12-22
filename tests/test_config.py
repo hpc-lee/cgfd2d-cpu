@@ -157,6 +157,23 @@ class TestConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.parse_config(raw)
 
+    def test_parallel_process_grid(self):
+        raw = _minimal_raw()
+        raw["parallel"] = {"process_grid": [2, 2]}
+        cfg = config.parse_config(raw)
+        self.assertEqual(cfg.parallel.process_grid, (2, 2))
+
+        raw = _minimal_raw()
+        raw["parallel"] = {}
+        with self.assertRaises(ValueError):
+            config.parse_config(raw)
+
+        for grid in ([0, 2], [2], [2, 2, 1], "2x2"):
+            raw = _minimal_raw()
+            raw["parallel"] = {"process_grid": grid}
+            with self.assertRaises(ValueError):
+                config.parse_config(raw)
+
     def test_keep_three_digits(self):
         dt = np.float32(0.003064)
         self.assertEqual(_keep_three_digits(dt), float(np.float32(0.00306)))

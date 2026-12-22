@@ -242,15 +242,16 @@ mpirun -np 4 python3 -m cgfd2d config.json
 ```
 
 Each process still runs single-threaded. Without `mpirun`, behavior is
-unchanged (serial path, no MPI initialization). Under `mpirun`, the domain
-is split in x and z over an `npx x npz` Cartesian process grid whose
-factorization is selected to minimize halo seam length among valid
-decompositions. The partition follows the reference `gd_info_set` rule: the
-effective point count includes both PML sides, the average and remainder
-(lower process coordinates receive the remainder) are formed, physical
-boundary processes subtract their PML layers, each local block has at least
-6 points and at least its PML layer count, and each block carries 3 ghost
-layers on every side.
+unchanged (serial path, no MPI initialization). Under `mpirun`, the x/z
+process split is configured explicitly in the JSON file via
+`parallel.process_grid = [npx, npz]` (for example `[2, 2]` with
+`mpirun -np 4`); there is no automatic factorization selection and the
+product must equal the MPI process count. The partition follows the
+reference `gd_info_set` rule: the effective point count includes both PML
+sides, the average and remainder (lower process coordinates receive the
+remainder) are formed, physical boundary processes subtract their PML
+layers, each local block has at least 6 points and at least its PML layer
+count, and each block carries 3 ghost layers on every side.
 
 Localization and I/O in parallel runs:
 
@@ -429,14 +430,15 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 98 tests cover configuration validation and unknown-key warnings, CLI
+The 99 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
 parsers and the standalone media converter, source/station I/O, station/line
 NetCDF output, media policy consistency, end-to-end solver runs, MPI
 partition/local-preparation/localization tests, operator interface and
-operator-order/chunk and Python/C++ interface-contract tests, Python
+operator-order/chunk and Python/C++ interface-contract tests, manual
+process-grid validation, Python
 boundary/GMB coefficient tests, a
 6-process MPI corner-cell station regression test on the 801x401 grid
 (skipped when `mpirun`/mpi4py are unavailable), compiled-extension freshness

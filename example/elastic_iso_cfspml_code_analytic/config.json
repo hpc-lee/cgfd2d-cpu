@@ -112,5 +112,11 @@
     "export_grid": true,
     "export_metric": true,
     "export_medium": true
+  },
+  "parallel": {
+    "process_grid": [
+      1,
+      1
+    ]
   }
 }

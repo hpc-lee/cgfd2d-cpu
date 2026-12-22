@@ -176,10 +176,9 @@ The complete configuration reference is in
 
 Serial execution without `mpirun` is the default and initializes no MPI.
 With `mpirun -np N python3 -m cgfd2d config.json`, each process runs
-single-threaded on a 2D Cartesian process grid of `npx x npz = N` processes.
-The factorization is chosen among valid decompositions to minimize the halo
-seam length `(npx-1)*nk + (npz-1)*ni` (ties prefer a more square process
-grid).
+single-threaded on the 2D Cartesian process grid explicitly configured by
+`parallel.process_grid = [npx, npz]` in the JSON configuration; `npx * npz`
+must equal `N` and no automatic factorization selection is performed.
 
 Each axis is partitioned by the reference `gd_info_set` rule: the effective
 count `total + pml_low + pml_high` is divided by the process count, the

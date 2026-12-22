@@ -35,7 +35,9 @@ class TestMPICornerStation(unittest.TestCase):
         # both a right and a top neighbor; its top-right cell needs the
         # diagonal neighbor's corner value for bilinear station sampling.
         ni, nk = 801, 401
-        part = make_partition((ni, nk), 6, boundaries=None)
+        part = make_partition(
+            (ni, nk), 6, boundaries=None, process_grid=(3, 2)
+        )
         corner_proc = None
         for ix in range(part.npx):
             for iz in range(part.npz):
@@ -96,6 +98,7 @@ class TestMPICornerStation(unittest.TestCase):
                 "medium": {"type": "elastic_iso", "input": "code"},
                 "source": {"file": source_path},
                 "stations": {"file": station_path},
+                "parallel": {"process_grid": [3, 2]},
                 "receiver_lines": [],
                 "snapshots": [],
                 "output": {

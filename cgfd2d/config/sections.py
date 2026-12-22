@@ -12,6 +12,7 @@ from .models import (
     MediumConfig,
     MetricConfig,
     OutputConfig,
+    ParallelConfig,
     ReceiverLineConfig,
     SnapshotConfig,
     TimeConfig,
@@ -148,6 +149,21 @@ def parse_metric(section: Any) -> MetricConfig:
         _required(data, "directory", "metric"), "metric.directory"
     )
     return MetricConfig(type=metric_type, directory=directory)
+
+
+def parse_parallel(section: Any) -> ParallelConfig:
+    data = _expect_dict(section, "parallel")
+    if "process_grid" not in data:
+        raise ValueError("parallel.process_grid: required field is missing")
+    process_grid = _pair(
+        data["process_grid"], "parallel.process_grid", "int"
+    )
+    if process_grid[0] <= 0 or process_grid[1] <= 0:
+        raise ValueError(
+            "parallel.process_grid: elements must be > 0, got "
+            f"{process_grid}"
+        )
+    return ParallelConfig(process_grid=process_grid)
 
 
 def parse_time(section: Any) -> TimeConfig:

@@ -32,6 +32,7 @@ TOP_LEVEL_KEYS = (
     "receiver_lines",
     "snapshots",
     "output",
+    "parallel",
 )
 GRID_KEYS = ("shape", "type", "origin", "spacing", "directory")
 METRIC_KEYS = ("type", "directory")
@@ -74,6 +75,7 @@ SNAPSHOT_KEYS = (
     "save_stress",
     "save_strain",
 )
+PARALLEL_KEYS = ("process_grid",)
 OUTPUT_KEYS = (
     "directory",
     "grid_directory",

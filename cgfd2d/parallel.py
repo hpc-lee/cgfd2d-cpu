@@ -183,15 +183,16 @@ def make_partition(shape: Tuple[int, int], nprocs: int,
     else:
         pml_x, pml_z = pml_layers_from_boundaries(boundaries)
     if process_grid is None:
-        npx, npz = select_process_grid(ni, nk, nprocs, pml_x, pml_z,
-                                       nghosts=nghosts)
-    else:
-        npx, npz = int(process_grid[0]), int(process_grid[1])
-        if npx <= 0 or npz <= 0 or npx * npz != nprocs:
-            raise ValueError(
-                f"process grid {process_grid} must be positive and multiply "
-                f"to {nprocs}"
-            )
+        raise ValueError(
+            "process_grid must be configured explicitly via "
+            "parallel.process_grid"
+        )
+    npx, npz = int(process_grid[0]), int(process_grid[1])
+    if npx <= 0 or npz <= 0 or npx * npz != nprocs:
+        raise ValueError(
+            f"process grid {process_grid} must be positive and multiply "
+            f"to {nprocs}"
+        )
     xpart = _axis_partition(ni, pml_x[0], pml_x[1], npx, nghosts=nghosts)
     zpart = _axis_partition(nk, pml_z[0], pml_z[1], npz, nghosts=nghosts)
     return Partition(
@@ -202,39 +203,6 @@ def make_partition(shape: Tuple[int, int], nprocs: int,
         x=xpart,
         z=zpart,
     )
-
-
-def select_process_grid(ni: int, nk: int, nprocs: int,
-                        pml_x: Tuple[int, int] = (0, 0),
-                        pml_z: Tuple[int, int] = (0, 0),
-                        nghosts: int = NGHOSTS) -> Tuple[int, int]:
-    """Choose the valid factorization with the smallest halo seam length.
-
-    Among valid ``npx * npz = nprocs`` choices, the one minimizing
-    ``(npx-1)*nk + (npz-1)*ni`` is selected; ties prefer a more square
-    process grid and then the larger x factor.  A factorization is valid only
-    if the axis partition constraints hold for both axes.
-    """
-    best = None
-    for npx in range(1, nprocs + 1):
-        if nprocs % npx != 0:
-            continue
-        npz = nprocs // npx
-        try:
-            _axis_partition(ni, pml_x[0], pml_x[1], npx, nghosts=nghosts)
-            _axis_partition(nk, pml_z[0], pml_z[1], npz, nghosts=nghosts)
-        except ValueError:
-            continue
-        seams = (npx - 1) * nk + (npz - 1) * ni
-        score = (seams, abs(npx - npz), -npx)
-        if best is None or score < best[0]:
-            best = (score, (npx, npz))
-    if best is None:
-        raise ValueError(
-            f"cannot decompose grid ({ni},{nk}) over {nprocs} processes "
-            f"with PML layers x={pml_x}, z={pml_z}"
-        )
-    return best[1]
 
 
 # Launcher-specific environment markers only; scheduler allocation variables
@@ -291,8 +259,21 @@ class ParallelContext:
 
         world = MPI.COMM_WORLD
         size = world.Get_size()
+        if cfg.parallel is None:
+            raise ValueError(
+                "parallel.process_grid must be set in configuration when "
+                "running under MPI"
+            )
+        process_grid = cfg.parallel.process_grid
+        if process_grid[0] * process_grid[1] != size:
+            raise ValueError(
+                f"parallel.process_grid {list(process_grid)} product "
+                f"{process_grid[0] * process_grid[1]} does not match "
+                f"MPI process count {size}"
+            )
         partition = make_partition(
             cfg.grid.shape, size, cfg.boundaries,
+            process_grid=process_grid,
         )
         cart = world.Create_cart(
             [partition.npx, partition.npz],

@@ -14,6 +14,7 @@ stations        optional  station JSON file
 receiver_lines  optional  receiver-line sample definitions
 snapshots       optional  snapshot output definitions
 output          required  output directory and export switches
+parallel        optional  manual MPI process grid (required under mpirun)
 ```
 
 Unknown keys produce a warning listing the recognized keys for that object.
@@ -60,6 +61,23 @@ The solver runs exactly `steps` time steps and writes one post-step sample
 per step, starting at `t0 + dt` and ending at `t0 + steps * dt`. When `dt` is
 omitted, the solver chooses `dt` from the stability limit and sets
 `steps = round(duration / dt)`.
+
+## `parallel`
+
+Optional for serial runs and required under `mpirun`. The process grid is
+configured manually; there is no automatic factorization selection.
+
+| Key | Type | Description |
+|---|---|---|
+| `process_grid` | `[int, int]` | `[npx, npz]`: number of process blocks in x and z. Both must be `> 0`; under MPI their product must equal the MPI process count. |
+
+Example for `mpirun -np 4` with a 2x2 decomposition:
+
+```json
+"parallel": {
+  "process_grid": [2, 2]
+}
+```
 
 ## `boundaries`
 

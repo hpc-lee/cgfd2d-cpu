@@ -12,7 +12,6 @@ from cgfd2d.parallel import (
     make_partition,
     mpi_launched,
     pml_layers_from_boundaries,
-    select_process_grid,
 )
 
 
@@ -62,8 +61,13 @@ class TestAxisPartition(unittest.TestCase):
 
     def test_coverage_and_no_overlap(self):
         boundaries = _pml_boundaries(x=(20, 20), z=(20, 0))
-        for nprocs in (1, 2, 4, 8, 16):
-            part = make_partition((801, 401), nprocs, boundaries=boundaries)
+        grids = {1: (1, 1), 2: (2, 1), 4: (2, 2),
+                 8: (4, 2), 16: (4, 4)}
+        for nprocs, grid in grids.items():
+            part = make_partition(
+                (801, 401), nprocs, boundaries=boundaries,
+                process_grid=grid,
+            )
             for axis in (part.x, part.z):
                 covered = []
                 for start, size in zip(axis.starts, axis.sizes):
@@ -83,12 +87,15 @@ class TestAxisPartition(unittest.TestCase):
                     self.assertEqual(part.owner(gi0 + ni - 1, gk0 + nk - 1),
                                      rank)
 
-    def test_b01_expected_process_grids_and_sizes(self):
+    def test_b01_manual_process_grids_and_sizes(self):
         boundaries = _pml_boundaries(x=(20, 20), z=(20, 0))
         expected_grids = {1: (1, 1), 2: (2, 1), 4: (2, 2),
                           8: (4, 2), 16: (4, 4)}
         for nprocs, grid in expected_grids.items():
-            part = make_partition((801, 401), nprocs, boundaries=boundaries)
+            part = make_partition(
+                (801, 401), nprocs, boundaries=boundaries,
+                process_grid=grid,
+            )
             self.assertEqual((part.npx, part.npz), grid)
             # z axis: effective 401 + 20 = 421; verify low process PML trim.
             total_x = sum(part.x.sizes)
@@ -124,7 +131,7 @@ class TestAxisPartition(unittest.TestCase):
             make_partition((5, 20), 1, boundaries=boundaries,
                            process_grid=(1, 1))
         with self.assertRaises(ValueError):
-            select_process_grid(5, 20, 2)
+            make_partition((20, 20), 4, boundaries=None)
         with self.assertRaises(ValueError):
             make_partition((20, 20), 4, boundaries=None,
                            process_grid=(3, 1))

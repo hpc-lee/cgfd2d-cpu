@@ -171,6 +171,11 @@ class SourceConfig:
 
 
 @dataclass
+class ParallelConfig:
+    process_grid: Tuple[int, int]
+
+
+@dataclass
 class SimulationConfig:
     grid: GridConfig
     metric: MetricConfig
@@ -182,6 +187,7 @@ class SimulationConfig:
     receiver_lines: List[ReceiverLineConfig]
     snapshots: List[SnapshotConfig]
     output: OutputConfig
+    parallel: Optional[ParallelConfig] = None
 
     def summary(self) -> str:
         dt = f"{self.time.dt:g}" if self.time.dt is not None else "auto"
