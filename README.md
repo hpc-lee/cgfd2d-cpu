@@ -136,31 +136,33 @@ Simulation station/source files no longer accept
 `depth_from_surface: true`; they must contain absolute physical `z`
 coordinates (with `depth_from_surface: false`) or absolute grid indices.
 
-The standalone script `cgfd2d.prepare_physical_coordinates` converts or
-validates physical grid points using only the grid description and one
-points file.  Its `--z-type {depth,physical}` flag distinguishes whether the
-input `z` column is depth below the grid top surface or already an absolute
-physical coordinate.  In `depth` mode it converts `z` with the same FP32
-surface-row algorithm as the solver; in both modes it checks that every
-resulting physical point is inside the grid domain and fails with an error
-listing any point outside.  Example:
+The standalone script `cgfd2d.prepare_physical_coordinates` reads one
+grid-point file containing combined station/source points.  Each line has
+`x z z_type`, where `z_type` is `1`/`true`/`depth`/`d`/
+`depth_from_surface` if `z` is depth below the grid top surface, or
+`0`/`false`/`physical`/`p` if `z` is already a physical coordinate:
 
 ```bash
 cat > points.txt <<'EOF'
-3000 10
-4000 100
+3000 10 1
+4000 -500 0
 EOF
-python3 -m cgfd2d.prepare_physical_coordinates --grid config.json \
-  --z-type depth points.txt > physical.txt
+python3 -m cgfd2d.prepare_physical_coordinates \
+  --grid config.json points.txt --outside-out outside_points.txt
 ```
 
-Each input line is `x z` (whitespace or comma separated; blank lines and
-`#` comments are ignored), output lines are physical `x z` with FP32 `z`
-written to stdout, and omitting the points argument or using `-` reads
-stdin.  `--grid` accepts either a full simulation configuration JSON (using
-its `grid` section) or a grid-only JSON object (with `shape`, `type`, and
-`origin`/`spacing` or `directory`).  The tool handles physical points only;
-it does not process grid-index points or source/station JSON files.
+The script converts every depth point to absolute physical `z` using the
+same FP32 surface-row algorithm as the solver, keeps physical points as-is,
+and checks every resulting physical point against the grid domain.  It
+prints the depth-converted physical points (`x z`) to stdout and prints plus
+saves all out-of-grid points to `outside_points.txt` (or the path given by
+`--outside-out`; out-of-grid points are also listed on stderr).  Input
+comments start with `#`, blank lines are ignored, and omitting the points
+argument or using `-` reads stdin.  `--grid` accepts either a full
+simulation configuration JSON (using its `grid` section) or a grid-only JSON
+object (with `shape`, `type`, and `origin`/`spacing` or `directory`).  The
+tool handles physical points only; it does not process grid-index points or
+source/station JSON files.
 
 The Python package does not import NumPy; netCDF4 arrays are converted
 immediately to torch tensors at the I/O boundary.  Grid-media `loc`/`har`/`ari`
@@ -461,7 +463,7 @@ cgfd2d/                 Python package
   boundary.py           Python CFSPML/ABLEXP/free-surface coefficient setup
   gmb.py                Python GMB viscoelastic coefficient setup
   prepare_medium.py     standalone torch converter for .md2lay/.bin -> .md2grd
-  prepare_physical_coordinates.py      standalone depth-point converter and grid-domain check
+  prepare_physical_coordinates.py      point-file depth conversion + grid check
 src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers
   medium/               media container, pointwise grid evaluation, parameter conversion

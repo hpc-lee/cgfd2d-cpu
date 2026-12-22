@@ -460,24 +460,23 @@ arrays. Each sample array must have exactly `stf.nt` values.
 
 `is_coord` and `is_depth` are derived from `coordinate_type` and
 `depth_from_surface`; the simulation requires `is_depth == 0`.  To convert
-or validate physical points, run the standalone script, which takes one
-points file plus a flag that says whether its `z` column is depth below the
-grid top surface or already physical:
+and check a combined set of physical points (for example station and source
+positions), run the standalone script with one point file:
 
 ```bash
-python3 -m cgfd2d.prepare_physical_coordinates --grid <grid-or-config-json> \
-  --z-type depth points.txt > physical.txt
+python3 -m cgfd2d.prepare_physical_coordinates \
+  --grid <grid-or-config-json> points.txt --outside-out outside_points.txt
 ```
 
-Input defaults to stdin and output to stdout; lines are `x z` (whitespace
-or comma separated, blank/`#` lines ignored) and output lines are physical
-`x z`.  For `--z-type depth`, the script converts using the grid top surface
-row (`depth_to_axis_values`); for `--z-type physical`, it keeps `z`
-unchanged.  In both cases it rejects any physical point outside the grid
-domain, reporting the offending input line(s).  The resulting `x z` values
-can be written directly into absolute-coordinate source/station JSON files;
-this tool handles physical points only, not grid-index points or
-source/station JSON files.
+Each input line is `x z z_type` (`1`/`true`/`depth`/`d`/
+`depth_from_surface` or `0`/`false`/`physical`/`p`; blank/`#` lines are
+ignored).  Depth points are converted to absolute physical `z` using the
+grid top surface row (`depth_to_axis_values`); physical points stay
+unchanged.  Every resulting physical point is checked against the grid
+domain.  Converted depth points are printed to stdout as `x z`; out-of-grid
+points are printed to stderr and saved in resolved physical coordinates to
+`--outside-out` (default `outside_points.txt`).  The tool handles physical
+points only, not grid-index points or source/station JSON files.
 ### Layer media `.md2lay` (converter input only)
 
 The simulation no longer parses this format; it is read only by

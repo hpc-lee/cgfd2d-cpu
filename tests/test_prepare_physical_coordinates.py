@@ -44,20 +44,22 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             for x, depth in points
         ]
 
-    def test_converts_one_points_file_with_depth_flag(self):
+    def test_converts_depth_points_and_ignores_physical_in_stdout(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
             points_path = os.path.join(td, "points.txt")
+            outside_path = os.path.join(td, "outside.txt")
             points = [(3000.0, 10.0), (4500.0, 20.0)]
             with open(points_path, "w", encoding="utf-8") as f:
-                f.write("# x depth\n")
-                f.write(f"{points[0][0]} {points[0][1]}\n")
-                f.write(f"{points[1][0]}, {points[1][1]}\n")
+                f.write("# x z z_type\n")
+                f.write(f"{points[0][0]} {points[0][1]} 1\n")
+                f.write("4200 -50 physical\n")
+                f.write(f"{points[1][0]}, {points[1][1]}, depth\n")
             out = io.StringIO()
             with mock.patch("sys.stdout", out):
                 rc = main([
-                    "--grid", grid_path,
-                    "--z-type", "depth", points_path,
+                    "--grid", grid_path, points_path,
+                    "--outside-out", outside_path,
                 ])
             self.assertEqual(rc, 0)
             lines = [line.split() for line in out.getvalue().splitlines()
@@ -69,27 +71,53 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             ):
                 self.assertEqual(f32(float(x_tok)), f32(x_in))
                 self.assertEqual(f32(float(z_tok)), f32(z_expected))
+            with open(outside_path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "")
 
-    def test_checks_already_physical_points(self):
+    def test_outside_points_are_printed_and_saved(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
+            points_path = os.path.join(td, "points.txt")
+            outside_path = os.path.join(td, "outside.txt")
+            with open(points_path, "w", encoding="utf-8") as f:
+                f.write("4000 5000 1\n")
+                f.write("-100 -10 0\n")
             out = io.StringIO()
-            with mock.patch("sys.stdin", io.StringIO("4000 -100\n")), \
-                    mock.patch("sys.stdout", out):
-                rc = main(["--grid", grid_path, "--z-type", "physical"])
+            err = io.StringIO()
+            with mock.patch("sys.stdout", out), \
+                    mock.patch("sys.stderr", err):
+                rc = main([
+                    "--grid", grid_path, points_path,
+                    "--outside-out", outside_path,
+                ])
             self.assertEqual(rc, 0)
-            x_tok, z_tok = out.getvalue().split()
-            self.assertEqual(f32(float(x_tok)), 4000.0)
-            self.assertEqual(f32(float(z_tok)), -100.0)
+            # The depth point is converted and printed even when out of grid.
+            lines = [line.split() for line in out.getvalue().splitlines()
+                     if line.strip()]
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(f32(float(lines[0][0])), 4000.0)
+            self.assertEqual(f32(float(lines[0][1])), -5000.0)
+            # Out-of-grid points are saved in resolved physical coordinates.
+            with open(outside_path, encoding="utf-8") as f:
+                saved = [line.split() for line in f if line.strip()]
+            self.assertEqual(len(saved), 2)
+            self.assertEqual(f32(float(saved[0][0])), 4000.0)
+            self.assertEqual(f32(float(saved[0][1])), -5000.0)
+            self.assertEqual(f32(float(saved[1][0])), -100.0)
+            self.assertEqual(f32(float(saved[1][1])), -10.0)
+            self.assertIn("outside grid line 1", err.getvalue())
+            self.assertIn("outside grid line 2", err.getvalue())
 
     def test_reads_stdin_and_writes_stdout(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
+            outside_path = os.path.join(td, "outside.txt")
             out = io.StringIO()
-            with mock.patch("sys.stdin", io.StringIO("4000 100\n")), \
+            with mock.patch("sys.stdin", io.StringIO("4000 100 true\n")), \
                     mock.patch("sys.stdout", out):
                 rc = main([
-                    "--grid", grid_path, "--z-type", "depth",
+                    "--grid", grid_path,
+                    "--outside-out", outside_path,
                 ])
             self.assertEqual(rc, 0)
             self.assertEqual(len(out.getvalue().strip().splitlines()), 1)
@@ -100,24 +128,15 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 f32(self._expected_z([(4000.0, 100.0)])[0]),
             )
 
-    def test_point_outside_grid_is_rejected(self):
-        with tempfile.TemporaryDirectory() as td:
-            grid_path = self._grid_path(td)
-            with mock.patch("sys.stdin", io.StringIO("4000 5000\n")):
-                self.assertEqual(
-                    main([
-                        "--grid", grid_path, "--z-type", "depth",
-                    ]),
-                    1,
-                )
-
     def test_invalid_point_line_is_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
+            outside_path = os.path.join(td, "outside.txt")
             with mock.patch("sys.stdin", io.StringIO("3000\n")):
                 self.assertEqual(
                     main([
-                        "--grid", grid_path, "--z-type", "depth",
+                        "--grid", grid_path,
+                        "--outside-out", outside_path,
                     ]),
                     1,
                 )

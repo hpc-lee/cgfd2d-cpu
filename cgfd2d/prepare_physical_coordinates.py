@@ -1,34 +1,33 @@
-"""Convert or validate physical grid points from one points file.
+"""Convert depth points and validate a combined station/source point file.
 
 Purpose
 -------
-This standalone preprocessing tool accepts:
+This standalone preprocessing tool reads one grid description (``--grid``)
+and one grid-point file containing 2D station/source points.  Each non-empty
+line of the point file has three fields::
 
-* one grid description (``--grid``), either a full simulation configuration
-  JSON with a ``grid`` section or a grid-only JSON object;
-* one points file (optional positional argument, or stdin) whose lines
-  contain ``x z`` pairs;
-* one ``--z-type {depth,physical}`` flag that says how the input ``z`` column
-  must be interpreted:
+    x z z_type
 
-  - ``depth``: ``z`` is depth below the grid top surface; it is converted to
-    the absolute physical z using the same FP32 surface-row algorithm as the
-    solver (``grid.depth_to_axis_values``);
-  - ``physical``: ``z`` is already an absolute physical z coordinate and is
-    kept unchanged.
+where ``z_type`` says whether that point's second value is depth below the
+grid top surface or an absolute physical z coordinate.  Accepted markers are
+``1``/``true``/``depth``/``d``/``depth_from_surface`` for depth and
+``0``/``false``/``physical``/``p`` for physical coordinates.
 
-For every point, after resolving the physical ``(x, z)`` coordinate, the
-tool checks whether that physical point lies inside the grid domain (using
-``grid.coord_to_local_index`` on the complete grid).  If any point is
-outside the grid, the tool fails with an error listing the offending input
-line numbers and physical coordinates.  Otherwise it writes one line
-``x z`` per valid point to stdout, with FP32-precision ``z`` values.
+For every point the tool:
 
-Input format: one ``x z`` pair per non-empty line (whitespace or comma
-separated; lines starting with ``#`` are comments).  Omitting the points
-argument or passing ``-`` reads stdin.  Grid-index points and source/station
-JSON files are intentionally not handled by this tool; it only processes
-physical point coordinates.
+1. converts depth points to absolute physical z using the same FP32
+   surface-row interpolation as the solver (``grid.depth_to_axis_values``);
+   points already marked physical keep their z unchanged;
+2. checks the resulting physical ``(x, z)`` coordinate against the grid
+   domain (``grid.coord_to_local_index``);
+3. prints the converted depth points as physical ``x z`` lines to stdout;
+4. prints and saves every out-of-grid point (in physical coordinates) to the
+   ``--outside-out`` file (default ``outside_points.txt``).
+
+The point file argument defaults to stdin when omitted or set to ``-``.
+Input comments start with ``#`` and blank lines are ignored.  This tool only
+handles physical point coordinates; grid-index points and source/station
+JSON files are not processed here.
 """
 
 from __future__ import annotations
@@ -36,12 +35,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Any, Optional, Sequence, TextIO, Tuple
+from typing import Any, List, Optional, Sequence, TextIO, Tuple
 
 from . import grid as grid_mod
 from .config.sections import parse_grid
 from .io import netcdf as io_netcdf
 from .numeric import f32
+
+_DEPTH_FLAGS = {"1", "true", "depth", "d", "depth_from_surface"}
+_PHYSICAL_FLAGS = {"0", "false", "physical", "p"}
 
 
 def _load_json(path: str) -> Any:
@@ -60,7 +62,7 @@ def _load_json(path: str) -> Any:
 
 
 def load_grid_config(path: str):
-    """Read the grid section used to build the surface coordinates."""
+    """Read the grid section used to build the surface and domain geometry."""
     raw = _load_json(path)
     if not isinstance(raw, dict):
         raise ValueError(f"{path}: expected a JSON object")
@@ -69,7 +71,7 @@ def load_grid_config(path: str):
 
 
 def _build_grid(grid_cfg) -> grid_mod.Grid:
-    # Build the full grid only for surface interpolation and domain checks.
+    # Build the full grid for surface interpolation and domain containment.
     ni, nk = grid_cfg.shape
     if grid_cfg.type == "cartesian":
         dx, dz = grid_cfg.spacing
@@ -86,7 +88,7 @@ def _build_grid(grid_cfg) -> grid_mod.Grid:
 
 def _surface_row(grid: grid_mod.Grid) -> Tuple[Any, Any, float, float]:
     # Top interior row: x coordinates and surface elevations z(x), plus the
-    # bounds used by the existing depth-to-axis interpolation routine.
+    # bounds expected by the existing depth-to-axis interpolation routine.
     xs = grid.x[grid.nk2, grid.ni1:grid.ni2 + 1]
     zs = grid.z[grid.nk2, grid.ni1:grid.ni2 + 1]
     return xs, zs, float(grid.xmin), float(grid.xmax)
@@ -96,31 +98,43 @@ def _fmt_f32(value: float) -> str:
     return format(float(f32(value)), ".9g")
 
 
-def prepare_points_text(grid_path: str, text: str, z_type: str) -> str:
-    """Resolve input ``x z`` lines to physical coordinates and validate them.
+def _is_depth_flag(token: str, line_no: int) -> bool:
+    key = token.strip().lower()
+    if key in _DEPTH_FLAGS:
+        return True
+    if key in _PHYSICAL_FLAGS:
+        return False
+    raise ValueError(
+        f"points line {line_no}: z-type field {token!r} is invalid; use "
+        "1/true/depth or 0/false/physical"
+    )
 
-    ``z_type == 'depth'`` converts z from depth-below-surface to absolute
-    physical z; ``z_type == 'physical'`` keeps z unchanged.  Every resolved
-    physical point is then checked to be inside the grid domain.  Returns
-    the physical ``x z`` output text or raises ValueError listing all points
-    outside the grid.
+
+def prepare_points(
+    grid_path: str, text: str
+) -> Tuple[List[str], List[Tuple[int, float, float]]]:
+    """Convert depth points and collect out-of-grid physical points.
+
+    Returns ``(converted_lines, outside_points)`` where ``converted_lines``
+    are physical ``x z`` strings for depth-converted input points and
+    ``outside_points`` are ``(line_no, x, z)`` resolved physical points that
+    lie outside the grid.
     """
-    if z_type not in ("depth", "physical"):
-        raise ValueError("z_type must be 'depth' or 'physical'")
     grid_cfg = load_grid_config(grid_path)
     grid = _build_grid(grid_cfg)
     xs, zs, xmin, xmax = _surface_row(grid)
-    out = []
-    outside = []
-    # Parse one point per line; blank lines and # comments are ignored.
+    converted: List[str] = []
+    outside: List[Tuple[int, float, float]] = []
+    # Parse one point per line: x z z_type.  Empty lines and # comments skip.
     for line_no, raw_line in enumerate(text.splitlines(), 1):
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
         tokens = line.replace(",", " ").split()
-        if len(tokens) != 2:
+        if len(tokens) != 3:
             raise ValueError(
-                f"points line {line_no}: expected 'x z', got {raw_line!r}"
+                f"points line {line_no}: expected 'x z z_type', got "
+                f"{raw_line!r}"
             )
         try:
             x = float(tokens[0])
@@ -129,28 +143,24 @@ def prepare_points_text(grid_path: str, text: str, z_type: str) -> str:
             raise ValueError(
                 f"points line {line_no}: expected numeric x and z"
             ) from exc
-        # Resolve physical z according to the explicit z_type switch.
-        if z_type == "depth":
+        is_depth = _is_depth_flag(tokens[2], line_no)
+        if is_depth:
+            # Convert depth below the top surface to absolute physical z.
             z = grid_mod.depth_to_axis_values(
                 xs, zs, xmin, xmax, x, zin
             )
+            converted.append(f"{tokens[0]} {_fmt_f32(z)}")
         else:
+            # Already an absolute physical z coordinate.
             z = zin
-        # Check the physical point against the grid domain; collect all
-        # failures so the user sees every offending input line at once.
+        # Every point (converted depth or supplied physical) must lie inside
+        # the grid domain; collect all failures for one combined report.
         inside, _, _, _, _ = grid_mod.coord_to_local_index(
             grid, x, z, local_claim=False
         )
         if not inside:
-            outside.append(
-                f"line {line_no}: ({_fmt_f32(x)}, {_fmt_f32(z)})"
-            )
-        out.append(f"{tokens[0]} {_fmt_f32(z)}")
-    if outside:
-        raise ValueError(
-            "physical point(s) outside grid: " + "; ".join(outside)
-        )
-    return "\n".join(out) + ("\n" if out else "")
+            outside.append((line_no, x, z))
+    return converted, outside
 
 
 def _open_input(path: Optional[str]) -> Tuple[TextIO, bool]:
@@ -163,9 +173,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cgfd2d-prepare-physical-coordinates",
         description=(
-            "Convert or validate physical 'x z' points from one points "
-            "file; --z-type selects whether the input z is depth below the "
-            "grid top surface or already physical."
+            "Read one station/source point file with 'x z z_type' lines. "
+            "Convert depth points to absolute physical z, check every "
+            "physical point against the grid domain, print converted depth "
+            "points to stdout, and save out-of-grid points to a file."
         ),
     )
     parser.add_argument(
@@ -176,17 +187,17 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "--z-type", required=True, choices=("depth", "physical"),
+        "points", nargs="?", default="-",
         help=(
-            "interpretation of the input z column: 'depth' below the grid "
-            "top surface or already 'physical'"
+            "one grid-point file with 'x z z_type' lines (z_type is "
+            "1/true/depth or 0/false/physical); omit or use '-' for stdin"
         ),
     )
     parser.add_argument(
-        "points", nargs="?", default="-",
+        "--outside-out", default="outside_points.txt",
         help=(
-            "input points file with one 'x z' pair per line; omit or use "
-            "'-' to read stdin"
+            "file for out-of-grid physical points in 'x z' format "
+            "(default: outside_points.txt)"
         ),
     )
     return parser
@@ -198,12 +209,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     in_fp = None
     close_in = False
     try:
-        # Read the single points input (file or stdin), process/validate,
-        # and emit physical x z lines to stdout.
+        # Read one point file (or stdin), convert/check all points, print the
+        # depth-converted physical points, and save out-of-grid points.
         in_fp, close_in = _open_input(args.points)
         text = in_fp.read()
-        out_text = prepare_points_text(args.grid, text, args.z_type)
-        sys.stdout.write(out_text)
+        converted, outside = prepare_points(args.grid, text)
+        if converted:
+            sys.stdout.write("\n".join(converted) + "\n")
+        with open(args.outside_out, "w", encoding="utf-8") as out_fp:
+            for _, x, z in outside:
+                out_fp.write(f"{_fmt_f32(x)} {_fmt_f32(z)}\n")
+        # Also print out-of-grid points so they are visible in the terminal;
+        # keep stdout clean for the converted depth points.
+        for line_no, x, z in outside:
+            print(
+                f"outside grid line {line_no}: "
+                f"({_fmt_f32(x)}, {_fmt_f32(z)})",
+                file=sys.stderr,
+            )
+        if outside:
+            print(
+                f"saved {len(outside)} outside-grid point(s) to "
+                f"{args.outside_out}",
+                file=sys.stderr,
+            )
     except Exception as exc:
         print(
             f"cgfd2d-prepare-physical-coordinates: error: {exc}",
