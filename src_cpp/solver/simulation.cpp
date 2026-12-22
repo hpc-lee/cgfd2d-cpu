@@ -888,6 +888,87 @@ void Simulation::gather_chunk_outputs() {
 #endif
 }
 
+void Simulation::onestage(int it, int istage) {
+  if (it < 0 || it >= steps_) {
+    throw std::runtime_error("onestage step index out of range");
+  }
+  if (istage < 0 || istage >= fd_.num_rk_stages) {
+    throw std::runtime_error("onestage RK stage index out of range");
+  }
+  int ipair = it % fd_.num_of_pairs;
+  float* w_cur = (istage == 0) ? w_pre_ : w_tmp_;
+  src_.set_time(it, istage);
+  const FdOp& fdx_op = fd_.pair_fdx_op[ipair][istage][0];
+  const FdOp* fdz_ops = fd_.pair_fdz_op[ipair][istage];
+  ctx_->onestage(w_cur, fdx_op, fdz_ops, istage);
+}
+
+void Simulation::rk_combine(float coef_a, float coef_b, int stage_kind) {
+  float* w_pre = w_pre_;
+  float* w_rhs = w_rhs_;
+  float* w_end = w_end_;
+  detail::RunContext& ctx = *ctx_;
+  const size_t siz_icmp = siz_icmp_;
+  const size_t siz_ilevel = siz_ilevel_;
+  const int ncmp = ncmp_;
+
+  if (stage_kind == 0) {
+    // First RK stage: initialise both the intermediate and end levels.
+    for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
+      w_tmp[iptr] = w_pre[iptr] + coef_a * w_rhs[iptr];
+    }
+    for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
+      w_end[iptr] = w_pre[iptr] + coef_b * w_rhs[iptr];
+    }
+    update_pml_tmp_rk<false>(ctx, coef_a, coef_b);
+  } else if (stage_kind == 1) {
+    // Middle RK stage: update intermediate and accumulate end level.
+    for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
+      w_tmp[iptr] = w_pre[iptr] + coef_a * w_rhs[iptr];
+    }
+    for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
+      w_end[iptr] += coef_b * w_rhs[iptr];
+    }
+    update_pml_tmp_rk<true>(ctx, coef_a, coef_b);
+  } else if (stage_kind == 2) {
+    // Final RK stage: accumulate end level, Graves attenuation, final PML.
+    for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
+      w_end[iptr] += coef_b * w_rhs[iptr];
+    }
+    if (md_.kind == MediumKind::ViscoelasticIso &&
+        md_.visco_kind == ViscoKind::Graves) {
+      constexpr float kPi = static_cast<float>(PI_D);
+      float coef = -(kPi * md_.visco_Qs_freq * dt_);
+      for (int icmp = 0; icmp < ncmp; icmp++) {
+        float* var = w_end + static_cast<size_t>(icmp) * siz_icmp;
+        for (int k = gd_.nk1; k <= gd_.nk2; k++) {
+          for (int i = gd_.ni1; i <= gd_.ni2; i++) {
+            size_t iptr = static_cast<size_t>(i) +
+                          static_cast<size_t>(k) * gd_.siz_iz;
+            float Qatt = expf(coef / ctx.Qs[iptr]);
+            var[iptr] *= Qatt;
+          }
+        }
+      }
+    }
+    update_pml_end_rk(ctx, coef_b);
+  } else {
+    throw std::runtime_error("rk_combine invalid stage_kind");
+  }
+}
+
+std::vector<float> Simulation::debug_wavefield(int level) const {
+  const float* p = nullptr;
+  switch (level) {
+    case 0: p = w_pre_; break;
+    case 1: p = w_tmp_; break;
+    case 2: p = w_rhs_; break;
+    case 3: p = w_end_; break;
+    default: throw std::runtime_error("debug_wavefield invalid level");
+  }
+  return std::vector<float>(p, p + siz_ilevel_);
+}
+
 const SimulationChunk& Simulation::run_chunk(int max_steps) {
   SimulationChunk& chunk = chunk_;
   const int start = step_cursor_;
@@ -951,84 +1032,40 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
   const float dt = dt_;
   const float t0 = t0_;
   const size_t siz_icmp = siz_icmp_;
-  const size_t siz_ilevel = siz_ilevel_;
 
   for (int local = 0; local < n; local++) {
     const int it = start + local;
     float t_cur = it * dt + t0;
     float t_end = t_cur + dt;
     chunk.times[local] = t_end;
-    int ipair = it % fd_.num_of_pairs;
 
     for (int istage = 0; istage < fd_.num_rk_stages; istage++) {
-      float* w_cur;
-      if (istage == 0) {
-        w_cur = w_pre;
-      } else {
-        w_cur = w_tmp;
-      }
-
       // Register nonblocking halo receives first so they can progress while
       // the stage computes and updates the wavefield.
       exchange_halo_async_begin();
-      src_.set_time(it, istage);
-
-      const FdOp& fdx_op = fd_.pair_fdx_op[ipair][istage][0];
-      const FdOp* fdz_ops = fd_.pair_fdz_op[ipair][istage];
-      ctx.onestage(w_cur, fdx_op, fdz_ops, istage);
+      onestage(it, istage);
 
       if (istage == 0) {
         float coef_a = fd_.rk_a[istage] * dt;
         float coef_b = fd_.rk_b[istage] * dt;
-        for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
-          w_tmp[iptr] = w_pre[iptr] + coef_a * w_rhs[iptr];
-        }
-        exchange_halo_async_send(w_tmp);
-        for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
-          w_end[iptr] = w_pre[iptr] + coef_b * w_rhs[iptr];
-        }
-        update_pml_tmp_rk<false>(ctx, coef_a, coef_b);
-        exchange_halo_async_finish(w_tmp);
+        rk_combine(coef_a, coef_b, 0);
+        exchange_halo_async_send(w_tmp_);
+        exchange_halo_async_finish(w_tmp_);
       } else if (istage < fd_.num_rk_stages - 1) {
         float coef_a = fd_.rk_a[istage] * dt;
         float coef_b = fd_.rk_b[istage] * dt;
-        for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
-          w_tmp[iptr] = w_pre[iptr] + coef_a * w_rhs[iptr];
-        }
-        exchange_halo_async_send(w_tmp);
-        for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
-          w_end[iptr] += coef_b * w_rhs[iptr];
-        }
-        update_pml_tmp_rk<true>(ctx, coef_a, coef_b);
-        exchange_halo_async_finish(w_tmp);
+        rk_combine(coef_a, coef_b, 1);
+        exchange_halo_async_send(w_tmp_);
+        exchange_halo_async_finish(w_tmp_);
       } else {
         float coef_b = fd_.rk_b[istage] * dt;
-        for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
-          w_end[iptr] += coef_b * w_rhs[iptr];
-        }
-        if (md_.kind == MediumKind::ViscoelasticIso &&
-            md_.visco_kind == ViscoKind::Graves) {
-          constexpr float kPi = static_cast<float>(PI_D);
-          float coef = -(kPi * md_.visco_Qs_freq * dt);
-          for (int icmp = 0; icmp < ncmp; icmp++) {
-            float* var = w_end + static_cast<size_t>(icmp) * siz_icmp;
-            for (int k = gd_.nk1; k <= gd_.nk2; k++) {
-              for (int i = gd_.ni1; i <= gd_.ni2; i++) {
-                size_t iptr = static_cast<size_t>(i) +
-                              static_cast<size_t>(k) * gd_.siz_iz;
-                float Qatt = expf(coef / ctx.Qs[iptr]);
-                var[iptr] *= Qatt;
-              }
-            }
-          }
-        }
+        rk_combine(0.0f, coef_b, 2);
         // Boundary damping must be applied before publishing final ghosts.
         if (ctx.bdry.is_enable_ablexp == 1) {
-          ctx.bdry.apply_ablexp(w_end, ncmp, siz_icmp);
+          ctx.bdry.apply_ablexp(w_end_, ncmp, siz_icmp);
         }
-        exchange_halo_async_send(w_end);
-        update_pml_end_rk(ctx, coef_b);
-        exchange_halo_async_finish(w_end);
+        exchange_halo_async_send(w_end_);
+        exchange_halo_async_finish(w_end_);
       }
     }
 
@@ -1149,6 +1186,9 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
     float* tmp_swap = w_pre;
     w_pre = w_end;
     w_end = tmp_swap;
+    // Keep operator-visible member pointers in sync across steps.
+    w_pre_ = w_pre;
+    w_end_ = w_end;
 
     if (ctx.bdry.is_enable_pml == 1) {
       for (int idim = 0; idim < 2; idim++) {
@@ -1165,7 +1205,6 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
   }
 
   w_pre_ = w_pre;
-  w_tmp_ = w_tmp;
   w_rhs_ = w_rhs;
   w_end_ = w_end;
   step_cursor_ = start + n;

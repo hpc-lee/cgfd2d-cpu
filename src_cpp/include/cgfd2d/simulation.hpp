@@ -154,7 +154,14 @@ class Simulation {
   const std::vector<LineInfo>& lines() const { return lines_; }
   const std::vector<SnapshotInfo>& snapshots() const { return snapshots_; }
 
+  // Time-stepping operators (no internal time/step loop).  Wavefields are
+  // owned by Simulation; Python passes only integers/coefficients.
+  void onestage(int it, int istage);
+  void rk_combine(float coef_a, float coef_b, int stage_kind);
+
   const SimulationChunk& run_chunk(int max_steps);
+  // Test-only copy of one level (0=pre, 1=tmp, 2=rhs, 3=end).
+  std::vector<float> debug_wavefield(int level) const;
 
  private:
   void init_medium_metadata();
