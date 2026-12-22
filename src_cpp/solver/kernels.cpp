@@ -602,7 +602,6 @@ void visco_gmb_attenuation(RunContext& ctx, float* __restrict__ w_cur) {
   const Grid& g = ctx.gd;
   const int ni1 = g.ni1, ni2 = g.ni2, nk1 = g.nk1, nk2 = g.nk2;
   const size_t siz_iz = g.siz_iz;
-  const size_t siz_icmp = ctx.siz_icmp;
   const int nmaxwell = ctx.md.nmaxwell;
   const WavefieldView view = ctx.wavefield(w_cur);
   float* hTxx = view.rhs_txx;
