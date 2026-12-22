@@ -9,35 +9,12 @@ the C++ Medium container via set_gmb_coeffs.
 from __future__ import annotations
 
 import math
-import struct
 
 import torch
 
+from .numeric import f32, f32_add, f32_div, f32_mul, f32_sub
+
 PI_D = 3.14159265358979323846264338327950288419716939937510
-EXPONENT_F32 = torch.float32
-
-
-def _f32(value: float) -> float:
-    try:
-        return struct.unpack("<f", struct.pack("<f", float(value)))[0]
-    except (OverflowError, struct.error) as exc:
-        raise ValueError(f"float32 overflow: {value}") from exc
-
-
-def _add(a: float, b: float) -> float:
-    return _f32(float(a) + float(b))
-
-
-def _sub(a: float, b: float) -> float:
-    return _f32(float(a) - float(b))
-
-
-def _mul(a: float, b: float) -> float:
-    return _f32(float(a) * float(b))
-
-
-def _div(a: float, b: float) -> float:
-    return _f32(float(a) / float(b))
 
 
 def _ls_mat_inv(matrix, inverse, n):
@@ -61,18 +38,18 @@ def _ls_mat_inv(matrix, inverse, n):
                 inverse[j][i] = tmp
         tmp = matrix[k][k]
         for j2 in range(n):
-            matrix[k][j2] = _div(matrix[k][j2], tmp)
-            inverse[k][j2] = _div(inverse[k][j2], tmp)
+            matrix[k][j2] = f32_div(matrix[k][j2], tmp)
+            inverse[k][j2] = f32_div(inverse[k][j2], tmp)
         for i in range(n):
             tmp = matrix[i][k]
             for j2 in range(n):
                 if i == k:
                     break
-                matrix[i][j2] = _sub(
-                    matrix[i][j2], _mul(matrix[k][j2], tmp)
+                matrix[i][j2] = f32_sub(
+                    matrix[i][j2], f32_mul(matrix[k][j2], tmp)
                 )
-                inverse[i][j2] = _sub(
-                    inverse[i][j2], _mul(inverse[k][j2], tmp)
+                inverse[i][j2] = f32_sub(
+                    inverse[i][j2], f32_mul(inverse[k][j2], tmp)
                 )
 
 
@@ -86,7 +63,7 @@ def _visco_ls(input_m, d: float, m: int, n: int):
         for j in range(n):
             val = 0.0
             for k in range(m):
-                val = _add(val, _mul(trans[i][k], input_m[k][j]))
+                val = f32_add(val, f32_mul(trans[i][k], input_m[k][j]))
             multi[i][j] = val
     _ls_mat_inv(multi, inver, n)
     prod = [[0.0] * m for _ in range(n)]
@@ -94,13 +71,13 @@ def _visco_ls(input_m, d: float, m: int, n: int):
         for j in range(m):
             val = 0.0
             for k in range(n):
-                val = _add(val, _mul(inver[i][k], trans[k][j]))
+                val = f32_add(val, f32_mul(inver[i][k], trans[k][j]))
             prod[i][j] = val
     out = []
     for i in range(n):
         total = 0.0
         for j in range(m):
-            total = _add(total, _mul(prod[i][j], d))
+            total = f32_add(total, f32_mul(prod[i][j], d))
         out.append(total)
     return out
 
@@ -117,14 +94,14 @@ def compute_gmb_coefficients(md, freq: float, fmin: float, fmax: float):
     nz = len(lam_old)
     nx = len(lam_old[0])
     kmax = 2 * nmaxwell - 1
-    wr = _f32(2.0 * PI_D * _f32(freq))
-    wmin = _f32(2.0 * PI_D * _f32(fmin))
-    wmax = _f32(2.0 * PI_D * _f32(fmax))
-    wratio = _div(wmax, wmin)
+    wr = f32(2.0 * PI_D * f32(freq))
+    wmin = f32(2.0 * PI_D * f32(fmin))
+    wmax = f32(2.0 * PI_D * f32(fmax))
+    wratio = f32_div(wmax, wmin)
     wk = []
     for k in range(kmax):
-        expo = _div(float(k), float(kmax - 1))
-        wk.append(_f32(float(wmin) * math.pow(float(wratio), float(expo))))
+        expo = f32_div(float(k), float(kmax - 1))
+        wk.append(f32(float(wmin) * math.pow(float(wratio), float(expo))))
     wl = [wk[2 * n] for n in range(nmaxwell)]
 
     lam_new = [[0.0] * nx for _ in range(nz)]
@@ -135,10 +112,10 @@ def compute_gmb_coefficients(md, freq: float, fmin: float, fmax: float):
     # Precompute frequency-dependent terms shared by every grid point.
     wl2 = [math.pow(float(wl[n]), 2.0) for n in range(nmaxwell)]
     wk2 = [math.pow(float(wk[m]), 2.0) for m in range(kmax)]
-    prod_f = [[_mul(wl[n], wk[m]) for n in range(nmaxwell)]
+    prod_f = [[f32_mul(wl[n], wk[m]) for n in range(nmaxwell)]
               for m in range(kmax)]
     den = [[wl2[n] + wk2[m] for n in range(nmaxwell)] for m in range(kmax)]
-    ratio_r = [_div(wr, wl[n]) for n in range(nmaxwell)]
+    ratio_r = [f32_div(wr, wl[n]) for n in range(nmaxwell)]
     denom_r = [1.0 + math.pow(float(ratio_r[n]), 2.0)
                for n in range(nmaxwell)]
 
@@ -146,18 +123,18 @@ def compute_gmb_coefficients(md, freq: float, fmin: float, fmax: float):
     gs = [[0.0] * nmaxwell for _ in range(kmax)]
     for k in range(nz):
         for i in range(nx):
-            QP1 = _f32(1.0 / float(qp_old[k][i]))
-            QS1 = _f32(1.0 / float(qs_old[k][i]))
-            lam = _f32(lam_old[k][i])
-            muu = _f32(mu_old[k][i])
+            QP1 = f32(1.0 / float(qp_old[k][i]))
+            QS1 = f32(1.0 / float(qs_old[k][i]))
+            lam = f32(lam_old[k][i])
+            muu = f32(mu_old[k][i])
             for m in range(kmax):
                 for n in range(nmaxwell):
                     num_p = (float(prod_f[m][n]) +
                              wl2[n] * float(QP1)) / den[m][n]
                     num_s = (float(prod_f[m][n]) +
                              wl2[n] * float(QS1)) / den[m][n]
-                    gp[m][n] = _f32(num_p)
-                    gs[m][n] = _f32(num_s)
+                    gp[m][n] = f32(num_p)
+                    gs[m][n] = f32(num_s)
             yp = _visco_ls(gp, QP1, kmax, nmaxwell)
             ys = _visco_ls(gs, QS1, kmax, nmaxwell)
 
@@ -165,52 +142,52 @@ def compute_gmb_coefficients(md, freq: float, fmin: float, fmax: float):
             thetatmp = 0.0
             for n in range(nmaxwell):
                 term = float(yp[n]) / denom_r[n]
-                thetatmp = _f32(float(thetatmp) + term)
-            theta1 = _sub(1.0, thetatmp)
+                thetatmp = f32(float(thetatmp) + term)
+            theta1 = f32_sub(1.0, thetatmp)
             thetatmp = 0.0
             for n in range(nmaxwell):
                 # prod_f = YP[n] * wr / wl[n] in FP32
-                prod_r = _div(_mul(yp[n], wr), wl[n])
+                prod_r = f32_div(f32_mul(yp[n], wr), wl[n])
                 term = float(prod_r) / denom_r[n]
-                thetatmp = _f32(float(thetatmp) + term)
+                thetatmp = f32(float(thetatmp) + term)
             theta2 = thetatmp
-            R = _f32(math.sqrt(
+            R = f32(math.sqrt(
                 math.pow(float(theta1), 2.0) +
                 math.pow(float(theta2), 2.0)
             ))
-            num_k = _mul(_add(lam, _mul(2.0, muu)), _add(R, theta1))
-            kappa_l = _f32(float(num_k) /
+            num_k = f32_mul(f32_add(lam, f32_mul(2.0, muu)), f32_add(R, theta1))
+            kappa_l = f32(float(num_k) /
                            (2.0 * math.pow(float(R), 2.0)))
 
             # S branch
             thetatmp = 0.0
             for n in range(nmaxwell):
                 term = float(ys[n]) / denom_r[n]
-                thetatmp = _f32(float(thetatmp) + term)
-            theta1 = _sub(1.0, thetatmp)
+                thetatmp = f32(float(thetatmp) + term)
+            theta1 = f32_sub(1.0, thetatmp)
             thetatmp = 0.0
             for n in range(nmaxwell):
-                prod_r = _div(_mul(ys[n], wr), wl[n])
+                prod_r = f32_div(f32_mul(ys[n], wr), wl[n])
                 term = float(prod_r) / denom_r[n]
-                thetatmp = _f32(float(thetatmp) + term)
+                thetatmp = f32(float(thetatmp) + term)
             theta2 = thetatmp
-            R = _f32(math.sqrt(
+            R = f32(math.sqrt(
                 math.pow(float(theta1), 2.0) +
                 math.pow(float(theta2), 2.0)
             ))
-            num_m = _mul(muu, _add(R, theta1))
-            muunrelax = _f32(float(num_m) /
+            num_m = f32_mul(muu, f32_add(R, theta1))
+            muunrelax = f32(float(num_m) /
                              (2.0 * math.pow(float(R), 2.0)))
 
             mu_v = muunrelax
-            lam_v = _sub(kappa_l, _mul(2.0, muunrelax))
+            lam_v = f32_sub(kappa_l, f32_mul(2.0, muunrelax))
             lam_new[k][i] = lam_v
             mu_new[k][i] = mu_v
-            ratio_coef = _div(_mul(2.0, mu_v), lam_v)
+            ratio_coef = f32_div(f32_mul(2.0, mu_v), lam_v)
             for n in range(nmaxwell):
-                ylam_v = _sub(
-                    _mul(_add(1.0, ratio_coef), yp[n]),
-                    _mul(ratio_coef, ys[n]),
+                ylam_v = f32_sub(
+                    f32_mul(f32_add(1.0, ratio_coef), yp[n]),
+                    f32_mul(ratio_coef, ys[n]),
                 )
                 ymu_v = ys[n]
                 ylam_all[n][k][i] = ylam_v

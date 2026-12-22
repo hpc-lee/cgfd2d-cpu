@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import math
-import struct
 from typing import Any, Dict, List
 
 import torch
 
+from ..numeric import f32, f32_add, f32_div, f32_mul, f32_sub
 from .text import iter_media_tokens
 
 MEDIA_TYPE_CODES = {
@@ -75,17 +75,6 @@ def medium_component_names(kind: int, visco_kind: int = 0,
     return names
 
 
-def _f32_scalar(value: float) -> float:
-    try:
-        return struct.unpack("<f", struct.pack("<f", value))[0]
-    except (OverflowError, struct.error) as exc:
-        raise ValueError(f"Error: invalid number '{value}'") from exc
-
-
-def _f32_op(a: float, b: float, op) -> float:
-    return _f32_scalar(op(float(a), float(b)))
-
-
 def _parse_int_token(tok: str, path: str, what: str) -> int:
     if "_" in tok:
         raise ValueError(
@@ -111,7 +100,7 @@ def _parse_float_token(tok: str, path: str, what: str) -> float:
             f"Error: invalid number '{tok}' in {path} ({what})"
         ) from exc
     try:
-        return _f32_scalar(value)
+        return f32(value)
     except ValueError as exc:
         raise ValueError(
             f"Error: invalid number '{tok}' in {path} ({what})"
@@ -175,20 +164,20 @@ def read_grid_media_file(path: str, xmin_req: float, xmax_req: float,
     if DX <= 0.0:
         raise ValueError("Error: grid media DX must be > 0!")
 
-    xmin_req = _f32_scalar(float(xmin_req))
-    xmax_req = _f32_scalar(float(xmax_req))
-    global_xmin = _f32_scalar(float(global_xmin))
-    global_xmax = _f32_scalar(float(global_xmax))
-    diff0 = _f32_op(xmin_req, MINX, lambda a, b: a - b)
-    ratio0 = _f32_op(diff0, DX, lambda a, b: a / b)
+    xmin_req = f32(float(xmin_req))
+    xmax_req = f32(float(xmax_req))
+    global_xmin = f32(float(global_xmin))
+    global_xmax = f32(float(global_xmax))
+    diff0 = f32_sub(xmin_req, MINX)
+    ratio0 = f32_div(diff0, DX)
     ix0 = int(ratio0)
-    diff1 = _f32_op(xmax_req, MINX, lambda a, b: a - b)
-    ratio1 = _f32_op(diff1, DX, lambda a, b: a / b)
+    diff1 = f32_sub(xmax_req, MINX)
+    ratio1 = f32_div(diff1, DX)
     ix1 = int(math.ceil(ratio1))
     nx = ix1 - ix0 + 1
-    minx = _f32_op(
-        _f32_op(_f32_scalar(float(ix0)), DX, lambda a, b: a * b),
-        MINX, lambda a, b: a + b,
+    minx = f32_add(
+        f32_mul(f32(float(ix0)), DX),
+        MINX,
     )
     if ix0 < 0 or ix1 >= NX or nx <= 0:
         raise ValueError(
@@ -197,12 +186,12 @@ def read_grid_media_file(path: str, xmin_req: float, xmax_req: float,
         )
     ix0_glob = ix0
     if global_xmax > global_xmin:
-        gdiff0 = _f32_op(global_xmin, MINX, lambda a, b: a - b)
-        gr0 = _f32_op(gdiff0, DX, lambda a, b: a / b)
+        gdiff0 = f32_sub(global_xmin, MINX)
+        gr0 = f32_div(gdiff0, DX)
         ix0_glob = int(gr0)
-    minx_glob = _f32_op(
-        _f32_op(_f32_scalar(float(ix0_glob)), DX, lambda a, b: a * b),
-        MINX, lambda a, b: a + b,
+    minx_glob = f32_add(
+        f32_mul(f32(float(ix0_glob)), DX),
+        MINX,
     )
     field_names = list(GRID_FIELDS[media_type])
     ncol = len(field_names)

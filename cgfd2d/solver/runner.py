@@ -60,12 +60,9 @@ def run_rk_stage(sim, fd_tables, dt: float, it: int, istage: int) -> None:
     coef_b = f32(float(dt32) * float(fd_tables.rk_b[istage]))
     sim.exchange_halo_begin()
     sim.onestage(it, istage)
-    if stage_kind == STAGE_FIRST:
+    if stage_kind in (STAGE_FIRST, STAGE_MIDDLE):
         coef_a = f32(float(dt32) * float(fd_tables.rk_a[istage]))
-        sim.rk_combine(coef_a, coef_b, STAGE_FIRST)
-    elif stage_kind == STAGE_MIDDLE:
-        coef_a = f32(float(dt32) * float(fd_tables.rk_a[istage]))
-        sim.rk_combine(coef_a, coef_b, STAGE_MIDDLE)
+        sim.rk_combine(coef_a, coef_b, stage_kind)
     else:
         sim.rk_combine(0.0, coef_b, STAGE_FINAL)
         sim.apply_ablexp()
@@ -82,42 +79,19 @@ def run_time_step(sim, fd_tables, dt: float, it: int) -> None:
     sim.rotate_levels()
 
 
-def _run_simulation(cfg: SimulationConfig, verbose: int,
-                    parallel: Optional[ParallelContext],
-                    mode: str = "stepped") -> Dict[str, Any]:
-    if mode not in ("stepped", "batch"):
-        raise ValueError(
-            "solver orchestration mode must be 'stepped' or 'batch'"
-        )
-    torch.set_num_threads(1)
-    t_start = time.perf_counter()
-    is_root = parallel is None or parallel.rank == 0
-    set_log_enabled(is_root)
-    log_info(f"running: {cfg.summary()}", verbose)
-    if parallel is not None and not is_root:
-        warnings.simplefilter("ignore")
-    ni, nk = cfg.grid.shape
-
-    # Check input modes and reject unsupported index+depth at startup.
+def _load_input_records(cfg: SimulationConfig):
+    """Parse source/station files and validate index-depth combinations."""
     src_cfg = source_io.parse_source_file(cfg.source_file)
     stations = (
         parse_station_file(cfg.station_file) if cfg.station_file else []
     )
     validate_depth_inputs(stations, src_cfg)
+    return src_cfg, stations
 
-    gd = prepare_grid(cfg, verbose=verbose, parallel=parallel)
-    stations, src_cfg = convert_depth_inputs(
-        cfg, stations, src_cfg, gd, parallel
-    )
-    fd_tables = fd_mod.build_fd_tables()
-    prepare_metric(cfg, gd, fd_tables=fd_tables, verbose=verbose,
-                   parallel=parallel)
-    inputs = SolverInputs.from_grid_and_fd(gd, fd_tables)
-    md = prepare_medium(cfg, inputs, verbose=verbose, parallel=parallel)
 
-    dt, t0, steps = resolve_time(cfg, inputs, md, verbose=verbose,
-                                 parallel=parallel)
-
+def _localize_sources(gd, src_cfg, ni: int, nk: int, parallel,
+                      t0: float, dt: float, fd_tables):
+    """Localize sources and build injection arrays for this rank."""
     if int(src_cfg.is_coord) == 0:
         src_locs = source_mod.localize_sources_index(src_cfg, (ni, nk))
     else:
@@ -141,18 +115,58 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
         idx for idx, inside in enumerate(src_locs["inside"])
         if inside == 1
     ]
-    located_src_count = len(located_indices)
-    src_si = [src_locs["si"][idx] for idx in located_indices]
-    src_sk = [src_locs["sk"][idx] for idx in located_indices]
-    src_sxi = [src_locs["sx_inc"][idx] for idx in located_indices]
-    src_szi = [src_locs["sz_inc"][idx] for idx in located_indices]
-    src_it = [
-        source_mod.source_time_range(
-            src_cfg.sources[idx], float(t0), float(dt), src_data.max_nt
-        )
-        for idx in located_indices
-    ]
+    return {
+        "data": src_data,
+        "skipped": skipped_sources,
+        "located_indices": located_indices,
+        "si": [src_locs["si"][idx] for idx in located_indices],
+        "sk": [src_locs["sk"][idx] for idx in located_indices],
+        "sx_inc": [src_locs["sx_inc"][idx] for idx in located_indices],
+        "sz_inc": [src_locs["sz_inc"][idx] for idx in located_indices],
+        "it": [
+            source_mod.source_time_range(
+                src_cfg.sources[idx], float(t0), float(dt),
+                src_data.max_nt,
+            )
+            for idx in located_indices
+        ],
+    }
 
+
+def _log_source_localization(cfg: SimulationConfig, src_cfg,
+                             source_info, verbose: int) -> None:
+    skipped_sources = source_info["skipped"]
+    located_indices = source_info["located_indices"]
+    if skipped_sources:
+        warnings.warn(
+            "source(s) outside calculation area skipped: "
+            + ", ".join(str(idx) for idx in skipped_sources),
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    log_detail(
+        f"source: file={cfg.source_file}, event={src_cfg.evtnm}, "
+        f"requested={src_cfg.in_num_source}, located={len(located_indices)}, "
+        f"skipped={len(skipped_sources)}, stf_given={src_cfg.stf_given}",
+        verbose,
+    )
+    log_detail("src located results:", verbose)
+    for idx in range(len(located_indices)):
+        extra = (
+            f", it=[{source_info['it'][idx][0]},"
+            f"{source_info['it'][idx][1]}]"
+        )
+        log_detail(
+            f"-- {idx}: indx=({source_info['si'][idx]},"
+            f"{source_info['sk'][idx]}), "
+            f"inc=({source_info['sx_inc'][idx]:.6f},"
+            f"{source_info['sz_inc'][idx]:.6f}){extra}",
+            verbose,
+        )
+
+
+def _claim_stations(gd, stations, ni: int, nk: int, parallel):
+    """Resolve station locations and merge unique claims across ranks."""
     local_st = grid_mod.resolve_stations(
         gd, stations, local_claim=True, global_shape=(ni, nk)
     )
@@ -175,46 +189,13 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     skipped_stations = [
         st["name"] for st in stations if st["name"] not in claimed
     ]
-    station_res = {
+    return {
         "stations": located_stations,
         "skipped": skipped_stations,
     }
 
-    inputs.source = src_data.to_dict()
-    if skipped_sources:
-        warnings.warn(
-            "source(s) outside calculation area skipped: "
-            + ", ".join(str(idx) for idx in skipped_sources),
-            RuntimeWarning,
-            stacklevel=2,
-        )
-    log_detail(
-        f"source: file={cfg.source_file}, event={src_cfg.evtnm}, "
-        f"requested={src_cfg.in_num_source}, located={located_src_count}, "
-        f"skipped={len(skipped_sources)}, stf_given={src_cfg.stf_given}",
-        verbose,
-    )
-    log_detail("src located results:", verbose)
-    for idx in range(located_src_count):
-        extra = ""
-        if src_it[idx] is not None:
-            extra = (
-                f", it=[{src_it[idx][0]},{src_it[idx][1]}]"
-            )
-        log_detail(
-            f"-- {idx}: indx=({src_si[idx]},{src_sk[idx]}), "
-            f"inc=({src_sxi[idx]:.6f},{src_szi[idx]:.6f}){extra}",
-            verbose,
-        )
 
-    skipped_stations = list(station_res["skipped"])
-    if skipped_stations:
-        warnings.warn(
-            "station(s) outside calculation area skipped: "
-            + ", ".join(skipped_stations),
-            RuntimeWarning,
-            stacklevel=2,
-        )
+def _warn_receiver_lines(cfg: SimulationConfig, ni: int, nk: int) -> None:
     for line in cfg.receiver_lines:
         outside = 0
         for ipt in range(line.count):
@@ -239,6 +220,87 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
                 stacklevel=2,
             )
 
+
+def _prepare_boundary_data(cfg: SimulationConfig, inputs, md, dt: float,
+                           parallel):
+    boundary_params = (
+        local_boundary_dict(cfg.boundaries, parallel.physical)
+        if parallel is not None else cfg.boundaries.to_dict()
+    )
+    boundary_data = prepare_boundary(
+        boundary_params, inputs, md, float(dt), parallel=parallel
+    )
+    return boundary_params, boundary_data
+
+
+def _run_solver_chunks(sim, cfg: SimulationConfig, fd_tables, dt: float,
+                       steps: int, mode: str, writers) -> None:
+    try:
+        chunk_steps = int(cfg.output.chunk_steps)
+        for start in range(0, int(steps), chunk_steps):
+            n = min(chunk_steps, int(steps) - start)
+            if mode == "stepped":
+                for it in range(start, start + n):
+                    run_time_step(sim, fd_tables, float(dt), it)
+                chunk = sim.finish_chunk()
+            else:
+                chunk = sim.run_chunk(n)
+            if writers is not None:
+                writers.write(chunk)
+    finally:
+        if writers is not None:
+            writers.close()
+
+
+def _run_simulation(cfg: SimulationConfig, verbose: int,
+                    parallel: Optional[ParallelContext],
+                    mode: str = "stepped") -> Dict[str, Any]:
+    if mode not in ("stepped", "batch"):
+        raise ValueError(
+            "solver orchestration mode must be 'stepped' or 'batch'"
+        )
+    torch.set_num_threads(1)
+    t_start = time.perf_counter()
+    is_root = parallel is None or parallel.rank == 0
+    set_log_enabled(is_root)
+    log_info(f"running: {cfg.summary()}", verbose)
+    if parallel is not None and not is_root:
+        warnings.simplefilter("ignore")
+    ni, nk = cfg.grid.shape
+
+    # Check input modes and reject unsupported index+depth at startup.
+    src_cfg, stations = _load_input_records(cfg)
+
+    gd = prepare_grid(cfg, verbose=verbose, parallel=parallel)
+    stations, src_cfg = convert_depth_inputs(
+        cfg, stations, src_cfg, gd, parallel
+    )
+    fd_tables = fd_mod.build_fd_tables()
+    prepare_metric(cfg, gd, fd_tables=fd_tables, verbose=verbose,
+                   parallel=parallel)
+    inputs = SolverInputs.from_grid_and_fd(gd, fd_tables)
+    md = prepare_medium(cfg, inputs, verbose=verbose, parallel=parallel)
+
+    dt, t0, steps = resolve_time(cfg, inputs, md, verbose=verbose,
+                                 parallel=parallel)
+
+    source_info = _localize_sources(
+        gd, src_cfg, ni, nk, parallel, t0, dt, fd_tables
+    )
+    station_res = _claim_stations(gd, stations, ni, nk, parallel)
+    inputs.source = source_info["data"].to_dict()
+    _log_source_localization(cfg, src_cfg, source_info, verbose)
+
+    skipped_stations = list(station_res["skipped"])
+    if skipped_stations:
+        warnings.warn(
+            "station(s) outside calculation area skipped: "
+            + ", ".join(skipped_stations),
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    _warn_receiver_lines(cfg, ni, nk)
+
     log_detail(
         f"outputs: station_file={cfg.station_file or '<none>'}, "
         f"stations={len(stations)}, located={len(station_res['stations'])}, "
@@ -246,12 +308,8 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
         f"snapshots={len(cfg.snapshots)}",
         verbose,
     )
-    boundary_params = (
-        local_boundary_dict(cfg.boundaries, parallel.physical)
-        if parallel is not None else cfg.boundaries.to_dict()
-    )
-    boundary_data = prepare_boundary(
-        boundary_params, inputs, md, float(dt), parallel=parallel
+    boundary_params, boundary_data = _prepare_boundary_data(
+        cfg, inputs, md, float(dt), parallel
     )
     params = {
         "dt": float(dt),
@@ -282,21 +340,7 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     writers = OutputWriters(cfg, meta, src_cfg) if is_root else None
     t_preprocess = time.perf_counter() - t_start
     t_solve = time.perf_counter()
-    try:
-        chunk_steps = int(cfg.output.chunk_steps)
-        for start in range(0, int(steps), chunk_steps):
-            n = min(chunk_steps, int(steps) - start)
-            if mode == "stepped":
-                for it in range(start, start + n):
-                    run_time_step(sim, fd_tables, float(dt), it)
-                chunk = sim.finish_chunk()
-            else:
-                chunk = sim.run_chunk(n)
-            if writers is not None:
-                writers.write(chunk)
-    finally:
-        if writers is not None:
-            writers.close()
+    _run_solver_chunks(sim, cfg, fd_tables, dt, steps, mode, writers)
     t_solve = time.perf_counter() - t_solve
     result["timings"] = {
         "preprocess": t_preprocess,

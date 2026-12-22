@@ -18,6 +18,7 @@ from cgfd2d.config.models import (
 )
 from cgfd2d.solver.inputs import SolverInputs
 from cgfd2d.boundary import prepare_boundary
+from cgfd2d.solver.runner import run_time_step
 
 
 def _make_simulation(steps=2, chunk_steps=2, outputs=False,
@@ -136,7 +137,6 @@ class TestOperatorInterface(unittest.TestCase):
             steps=steps, chunk_steps=chunk_steps, outputs=True
         )
         dt = f32(0.001)
-        nstages = fd.num_rk_stages
 
         def compare(a, b, path="root"):
             if isinstance(a, torch.Tensor):
@@ -159,29 +159,9 @@ class TestOperatorInterface(unittest.TestCase):
             n = min(chunk_steps, steps - start)
             # Batch path
             batch_chunk = sim_batch.run_chunk(n)
-            # Python orchestration path
+            # Python orchestration path via the documented reference helper.
             for it in range(start, start + n):
-                for istage in range(nstages):
-                    sim_step.exchange_halo_begin()
-                    sim_step.onestage(it, istage)
-                    kind = 0 if istage == 0 else (
-                        2 if istage == nstages - 1 else 1
-                    )
-                    coef_b = f32(float(fd.rk_b[istage]) * dt)
-                    if kind == 0:
-                        coef_a = f32(float(fd.rk_a[istage]) * dt)
-                        sim_step.rk_combine(coef_a, coef_b, 0)
-                    elif kind == 1:
-                        coef_a = f32(float(fd.rk_a[istage]) * dt)
-                        sim_step.rk_combine(coef_a, coef_b, 1)
-                    else:
-                        sim_step.rk_combine(0.0, coef_b, 2)
-                        sim_step.apply_ablexp()
-                    sim_step.exchange_halo_send(kind)
-                    sim_step.exchange_halo_finish(kind)
-                sim_step.sample_step(it)
-                sim_step.zero_edge()
-                sim_step.rotate_levels()
+                run_time_step(sim_step, fd, dt, it)
             step_chunk = sim_step.finish_chunk()
             compare(batch_chunk, step_chunk)
             start += n

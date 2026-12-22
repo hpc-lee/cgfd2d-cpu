@@ -335,9 +335,6 @@ void Medium::prepare_for_time_stepping() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// GMB coefficient fitting (md_vis_GMB_cal_Y / md_visco_LS / mat_inv)
-// ---------------------------------------------------------------------------
 DtEstimate Medium::estimate_dtmax(const Grid& g, float CFL) const {
   DtEstimate est;
   float dtmax_local = 1.0e10f;

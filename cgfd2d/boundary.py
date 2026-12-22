@@ -12,6 +12,8 @@ from typing import Any, Dict
 
 import torch
 
+from .numeric import f32, f32_add, f32_div, f32_mul, f32_sub
+
 _SIDE_NAMES = (
     ("x_left", "x_right"),
     ("z_bottom", "z_top"),
@@ -22,38 +24,6 @@ def _t(value) -> torch.Tensor:
     return torch.tensor(float(value), dtype=torch.float32)
 
 
-def _f32(value) -> float:
-    return float(_t(value).item())
-
-
-def _f32_op(a, b, fn) -> float:
-    return float(fn(_t(a), _t(b)).item())
-
-
-def _fadd(a, b):
-    return _f32_op(a, b, lambda x, y: x + y)
-
-
-def _fsub(a, b):
-    return _f32_op(a, b, lambda x, y: x - y)
-
-
-def _fmul(a, b):
-    return _f32_op(a, b, lambda x, y: x * y)
-
-
-def _fdiv(a, b):
-    return _f32_op(a, b, lambda x, y: x / y)
-
-
-def _fpow2(a):
-    return _fmul(a, a)
-
-
-def _fexp(a):
-    return float(torch.exp(_t(a)).item())
-
-
 def _side(boundary_params, idim, iside):
     d = boundary_params[_SIDE_NAMES[idim][iside]]
     return (
@@ -61,9 +31,9 @@ def _side(boundary_params, idim, iside):
         int(d["ablexp"]),
         int(d["free_surf"]),
         int(d["num_layers"]),
-        _f32(d["alpha_max"]),
-        _f32(d["beta_max"]),
-        _f32(d["ref_vel"]),
+        f32(d["alpha_max"]),
+        f32(d["beta_max"]),
+        f32(d["ref_vel"]),
     )
 
 
@@ -110,11 +80,11 @@ def _geom_len(xs, zs, qni1, qni2, qnk1, qnk2, idim, active,
         L = float(parallel.comm.allreduce(float(L), op=MPI.SUM))
         num = int(parallel.comm.allreduce(int(num), op=MPI.SUM))
     if num > 0:
-        dh = _f32(L / float(num))
+        dh = f32(L / float(num))
         if idim == 0:
-            L0 = _fmul(dh, float(qni2 - qni1))
+            L0 = f32_mul(dh, float(qni2 - qni1))
         else:
-            L0 = _fmul(dh, float(qnk2 - qnk1))
+            L0 = f32_mul(dh, float(qnk2 - qnk1))
     else:
         dh = 0.0
         L0 = 0.0
@@ -126,52 +96,52 @@ def _pml_R(num_lay):
         10.0,
         -((math.log10(float(num_lay)) - 1.0) / math.log10(2.0) + 4.0),
     )
-    return _f32(val)
+    return f32(val)
 
 
 def _pml_dmax(L, Vp, Rpp):
-    conspd = _f32(2.0)
+    conspd = f32(2.0)
     val = (
         -float(Vp) / (2.0 * float(L)) * math.log(float(Rpp))
         * (float(conspd) + 1.0)
     )
-    return _f32(val)
+    return f32(val)
 
 
 def _pml_d(x, L, dmax):
     if x < 0.0:
         return 0.0
-    ratio = _fdiv(x, L)
-    val = float(dmax) * math.pow(ratio, float(_f32(2.0)))
-    return _f32(val)
+    ratio = f32_div(x, L)
+    val = float(dmax) * math.pow(ratio, float(f32(2.0)))
+    return f32(val)
 
 
 def _pml_a(x, L, amax):
     if x < 0.0:
         return 0.0
-    ratio = _fdiv(x, L)
-    val = float(amax) * (1.0 - math.pow(ratio, float(_f32(1.0))))
-    return _f32(val)
+    ratio = f32_div(x, L)
+    val = float(amax) * (1.0 - math.pow(ratio, float(f32(1.0))))
+    return f32(val)
 
 
 def _pml_b(x, L, bmax):
     if x < 0.0:
         return 1.0
-    ratio = _fdiv(x, L)
+    ratio = f32_div(x, L)
     val = 1.0 + (float(bmax) - 1.0) * math.pow(
-        ratio, float(_f32(2.0))
+        ratio, float(f32(2.0))
     )
-    return _f32(val)
+    return f32(val)
 
 
 def _ablexp_alpha(vel, dt, num_lay, dh):
-    length = _fmul(float(num_lay), dh)
-    num_step = int(_fdiv(_fdiv(length, vel), dt))
+    length = f32_mul(float(num_lay), dh)
+    num_step = int(f32_div(f32_div(length, vel), dt))
     total = 0.0
     for n in range(num_step):
-        base = _fdiv(_fmul(_fmul(float(n), dt), vel), length)
-        total = _fadd(total, _fpow2(base))
-    return _f32(0.6 / float(total))
+        base = f32_div(f32_mul(f32_mul(float(n), dt), vel), length)
+        total = f32_add(total, f32_mul(base, base))
+    return f32(0.6 / float(total))
 
 
 def _ablexp_masks(indices, vel, dt, num_lay, dh):
@@ -179,8 +149,8 @@ def _ablexp_masks(indices, vel, dt, num_lay, dh):
     alpha = _ablexp_alpha(vel, dt, num_lay, dh)
     vals = []
     for i in indices:
-        ratio = _fdiv(float(i), float(num_lay))
-        vals.append(_f32(math.exp(float(_fmul(-alpha, _fpow2(ratio))))))
+        ratio = f32_div(float(i), float(num_lay))
+        vals.append(f32(math.exp(float(f32_mul(-alpha, f32_mul(ratio, ratio))))))
     return torch.tensor(vals, dtype=torch.float32)
 
 
@@ -287,7 +257,7 @@ def _free_surface_matrix(inputs, md, nx):
 def prepare_boundary(boundary_params: Dict[str, Any], inputs, md, dt: float,
                      parallel=None):
     """Compute all boundary coefficient arrays for one Simulation."""
-    dt = _f32(dt)
+    dt = f32(dt)
     sides = {}
     is_enable_free = 0
     is_enable_ablexp = 0
@@ -358,21 +328,21 @@ def prepare_boundary(boundary_params: Dict[str, Any], inputs, md, dt: float,
                         xs, zs, p_ni1, p_ni2, p_nk1, p_nk2, idim, True,
                         parallel,
                     )
-                num_lay = _f32(float(npoints - 1))
+                num_lay = f32(float(npoints - 1))
                 Rpp = _pml_R(num_lay)
                 dmax = _pml_dmax(L0, ref_vel, Rpp)
                 a_list = [0.0] * npoints
                 b_list = [0.0] * npoints
                 d_list = [0.0] * npoints
                 for n in range(npoints):
-                    L = _fmul(float(n), dh)
+                    L = f32_mul(float(n), dh)
                     idx = npoints - 1 - n if iside == 0 else n
                     d_list[idx] = _pml_d(L, L0, dmax)
                     a_list[idx] = _pml_a(L, L0, amax)
                     b_list[idx] = _pml_b(L, L0, bmax)
-                    d_list[idx] = _fdiv(d_list[idx], b_list[idx])
-                    a_list[idx] = _fadd(a_list[idx], d_list[idx])
-                    b_list[idx] = _f32(1.0 / float(b_list[idx]))
+                    d_list[idx] = f32_div(d_list[idx], b_list[idx])
+                    a_list[idx] = f32_add(a_list[idx], d_list[idx])
+                    b_list[idx] = f32(1.0 / float(b_list[idx]))
                 A = torch.tensor(a_list, dtype=torch.float32)
                 B = torch.tensor(b_list, dtype=torch.float32)
                 D = torch.tensor(d_list, dtype=torch.float32)
