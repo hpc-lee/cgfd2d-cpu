@@ -40,10 +40,24 @@ void update_pml_rk(detail::RunContext& ctx, float coef_a, float coef_b) {
   }
 }
 
+int mpi_neighbor(int n) {
+#ifdef CGFD2D_HAVE_MPI
+  return (n < 0) ? MPI_PROC_NULL : n;
+#else
+  (void)n;
+  return -1;
+#endif
+}
+
 } // namespace
 
+#ifdef CGFD2D_HAVE_MPI
 Simulation::Simulation(Grid gd, Medium& md, Source src,
-                       const SimulationParams& params)
+                       const SimulationParams& params, MPI_Comm comm)
+#else
+Simulation::Simulation(Grid gd, Medium& md, Source src,
+                       const SimulationParams& params, int comm)
+#endif
     : gd_(gd),
       md_(md),
       src_(src),
@@ -52,6 +66,12 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
       t0_(params.t0),
       fd_(params.fd),
       chunk_steps_(params.chunk_steps) {
+#ifdef CGFD2D_HAVE_MPI
+  comm_ = comm;
+#else
+  (void)comm;
+#endif
+  halo_active_ = gd_.mpi_size > 1;
   if (chunk_steps_ < 1) {
     throw std::runtime_error("chunk_steps must be >= 1");
   }
@@ -74,20 +94,32 @@ void Simulation::init_medium_metadata() {
 }
 
 void Simulation::init_receivers(const SimulationParams& params) {
-  // Setup receivers
-  for (const StationLocation& loc : params.stations) {
+  // Setup receivers owned by this local grid block.  Station i/k are global
+  // grid-array indices; convert to local array indices only after ownership.
+  for (size_t gi_st = 0; gi_st < params.stations.size(); gi_st++) {
+    const StationLocation& loc = params.stations[gi_st];
+    int gphy_i = loc.i - gd_.ni1;
+    int gphy_k = loc.k - gd_.nk1;
+    bool owned = (gphy_i >= gd_.gi0 &&
+                  gphy_i < gd_.gi0 + gd_.ni &&
+                  gphy_k >= gd_.gk0 &&
+                  gphy_k < gd_.gk0 + gd_.nk);
+    if (!owned) continue;
     ReceiverInfo one;
     one.name = loc.name;
+    one.global_index = static_cast<int>(gi_st);
     one.x = loc.x;
     one.z = loc.z;
     one.i = loc.i;
     one.k = loc.k;
     one.di = loc.di;
     one.dk = loc.dk;
-    one.indx1d[0] = loc.i + loc.k * static_cast<int>(gd_.siz_iz);
-    one.indx1d[1] = loc.i + 1 + loc.k * static_cast<int>(gd_.siz_iz);
-    one.indx1d[2] = loc.i + (loc.k + 1) * static_cast<int>(gd_.siz_iz);
-    one.indx1d[3] = loc.i + 1 + (loc.k + 1) * static_cast<int>(gd_.siz_iz);
+    int li = loc.i - gd_.gi0;
+    int lk = loc.k - gd_.gk0;
+    one.indx1d[0] = li + lk * static_cast<int>(gd_.siz_iz);
+    one.indx1d[1] = li + 1 + lk * static_cast<int>(gd_.siz_iz);
+    one.indx1d[2] = li + (lk + 1) * static_cast<int>(gd_.siz_iz);
+    one.indx1d[3] = li + 1 + (lk + 1) * static_cast<int>(gd_.siz_iz);
     detail::medium_receiver_stiffness(md_, one.indx1d[0], one.lam0,
                                       one.mu0);
     receivers_.push_back(std::move(one));
@@ -250,7 +282,167 @@ void Simulation::init_chunk_storage() {
       sc.Exz.reserve(cap);
     }
   }
+  if (halo_active_ && gd_.mpi_size > 1) {
+    size_t cand = static_cast<size_t>(ncmp_) * 3u;
+    size_t cap_x = cand * static_cast<size_t>(gd_.nz);
+    size_t cap_z = cand * static_cast<size_t>(gd_.nx);
+    size_t cap = cap_x > cap_z ? cap_x : cap_z;
+    for (int q = 0; q < 4; q++) {
+      halo_send_[q].assign(cap, 0.0f);
+      halo_recv_[q].assign(cap, 0.0f);
+    }
+  }
 }
+
+void Simulation::exchange_halo_sync(float* w_level) {
+  if (!halo_active_ || gd_.mpi_size <= 1) return;
+#ifdef CGFD2D_HAVE_MPI
+  const int ncmp = ncmp_;
+  const int ni1 = gd_.ni1, ni2 = gd_.ni2;
+  const int nk1 = gd_.nk1, nk2 = gd_.nk2;
+  const int nx = gd_.nx, nz = gd_.nz;
+  const size_t siz_iz = gd_.siz_iz;
+  const size_t siz_icmp = gd_.siz_icmp;
+  const int gx0 = mpi_neighbor(gd_.neigh_x_low);
+  const int gx1 = mpi_neighbor(gd_.neigh_x_high);
+  const int gz0 = mpi_neighbor(gd_.neigh_z_low);
+  const int gz1 = mpi_neighbor(gd_.neigh_z_high);
+  constexpr int tag = 101;
+  const int tag_x = 102;
+
+  auto pack_x_left = [&](std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int k = 0; k < nz; k++) {
+        const float* p = base + static_cast<size_t>(k) * siz_iz + ni1;
+        buf[pos++] = p[0];
+        buf[pos++] = p[1];
+        buf[pos++] = p[2];
+      }
+    }
+  };
+  auto unpack_x_left = [&](const std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int k = 0; k < nz; k++) {
+        float* p = base + static_cast<size_t>(k) * siz_iz;
+        p[0] = buf[pos++];
+        p[1] = buf[pos++];
+        p[2] = buf[pos++];
+      }
+    }
+  };
+  auto pack_x_right = [&](std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int k = 0; k < nz; k++) {
+        const float* p = base + static_cast<size_t>(k) * siz_iz +
+                         (ni2 - 2);
+        buf[pos++] = p[0];
+        buf[pos++] = p[1];
+        buf[pos++] = p[2];
+      }
+    }
+  };
+  auto unpack_x_right = [&](const std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int k = 0; k < nz; k++) {
+        float* p = base + static_cast<size_t>(k) * siz_iz + (nx - 3);
+        p[0] = buf[pos++];
+        p[1] = buf[pos++];
+        p[2] = buf[pos++];
+      }
+    }
+  };
+  auto pack_z_low = [&](std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int r = 0; r < 3; r++) {
+        const float* row = base + static_cast<size_t>(nk1 + r) * siz_iz;
+        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+      }
+    }
+  };
+  auto unpack_z_low = [&](const std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int r = 0; r < 3; r++) {
+        float* row = base + static_cast<size_t>(r) * siz_iz;
+        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
+      }
+    }
+  };
+  auto pack_z_high = [&](std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int r = 0; r < 3; r++) {
+        const float* row = base + static_cast<size_t>(nk2 - 2 + r) * siz_iz;
+        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+      }
+    }
+  };
+  auto unpack_z_high = [&](const std::vector<float>& buf) {
+    size_t pos = 0;
+    for (int ic = 0; ic < ncmp; ic++) {
+      float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
+      for (int r = 0; r < 3; r++) {
+        float* row = base + static_cast<size_t>(nz - 3 + r) * siz_iz;
+        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
+      }
+    }
+  };
+
+  const int xcount = ncmp * nz * 3;
+  const int zcount = ncmp * 3 * nx;
+  std::vector<float>& sx = halo_send_[0];
+  std::vector<float>& rx = halo_recv_[1];
+  // x call 1: send left interior columns to x_low; recv from x_high into
+  // right ghosts.
+  if (gx0 != MPI_PROC_NULL) pack_x_left(sx);
+  MPI_Sendrecv(sx.data(), xcount, MPI_FLOAT, gx0, tag_x,
+               rx.data(), xcount, MPI_FLOAT, gx1, tag_x, comm_,
+               MPI_STATUS_IGNORE);
+  if (gx1 != MPI_PROC_NULL) unpack_x_right(rx);
+  // x call 2: send right interior columns to x_high; recv from x_low into
+  // left ghosts.
+  std::vector<float>& sx2 = halo_send_[1];
+  std::vector<float>& rx2 = halo_recv_[0];
+  if (gx1 != MPI_PROC_NULL) pack_x_right(sx2);
+  MPI_Sendrecv(sx2.data(), xcount, MPI_FLOAT, gx1, tag,
+               rx2.data(), xcount, MPI_FLOAT, gx0, tag, comm_,
+               MPI_STATUS_IGNORE);
+  if (gx0 != MPI_PROC_NULL) unpack_x_left(rx2);
+  // z call 1: send bottom interior rows to z_low; recv from z_high into
+  // top ghost rows.
+  std::vector<float>& sz = halo_send_[2];
+  std::vector<float>& rz = halo_recv_[3];
+  if (gz0 != MPI_PROC_NULL) pack_z_low(sz);
+  MPI_Sendrecv(sz.data(), zcount, MPI_FLOAT, gz0, tag_x + 1,
+               rz.data(), zcount, MPI_FLOAT, gz1, tag_x + 1, comm_,
+               MPI_STATUS_IGNORE);
+  if (gz1 != MPI_PROC_NULL) unpack_z_high(rz);
+  // z call 2: send top interior rows to z_high; recv from z_low into
+  // bottom ghost rows.
+  std::vector<float>& sz2 = halo_send_[3];
+  std::vector<float>& rz2 = halo_recv_[2];
+  if (gz1 != MPI_PROC_NULL) pack_z_high(sz2);
+  MPI_Sendrecv(sz2.data(), zcount, MPI_FLOAT, gz1, tag,
+               rz2.data(), zcount, MPI_FLOAT, gz0, tag, comm_,
+               MPI_STATUS_IGNORE);
+  if (gz0 != MPI_PROC_NULL) unpack_z_low(rz2);
+#endif
+}
+
+void Simulation::exchange_halo_async_begin(float*) {}
+void Simulation::exchange_halo_async_finish(float*) {}
 
 Simulation::~Simulation() = default;
 
@@ -334,6 +526,7 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_end[iptr] = w_pre[iptr] + coef_b * w_rhs[iptr];
         }
+        if (fd_.num_rk_stages > 1) exchange_halo_sync(w_tmp);
       } else if (istage < fd_.num_rk_stages - 1) {
         float coef_a = fd_.rk_a[istage] * dt;
         float coef_b = fd_.rk_b[istage] * dt;
@@ -344,6 +537,7 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_end[iptr] += coef_b * w_rhs[iptr];
         }
+        exchange_halo_sync(w_tmp);
       } else {
         float coef_b = fd_.rk_b[istage] * dt;
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
@@ -373,6 +567,8 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
     if (ctx.bdry.is_enable_ablexp == 1) {
       ctx.bdry.apply_ablexp(w_end, ncmp, siz_icmp);
     }
+    // Publish the final level ghosts (after boundary damping) for neighbors.
+    exchange_halo_sync(w_end);
 
     // Receiver sampling
     for (size_t ir = 0; ir < receivers_.size(); ir++) {

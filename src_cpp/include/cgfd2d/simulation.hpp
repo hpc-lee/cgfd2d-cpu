@@ -13,6 +13,10 @@
 #include "cgfd2d/medium.hpp"
 #include "cgfd2d/source.hpp"
 
+#ifdef CGFD2D_HAVE_MPI
+#include <mpi.h>
+#endif
+
 namespace cgfd2d {
 
 namespace detail {
@@ -59,6 +63,7 @@ struct SimulationParams {
 
 struct ReceiverInfo {
   std::string name;
+  int global_index = 0;
   float x = 0.0f, z = 0.0f;
   float di = 0.0f, dk = 0.0f;
   int i = 0, k = 0;
@@ -107,8 +112,13 @@ struct SimulationChunk {
 
 class Simulation {
  public:
+#ifdef CGFD2D_HAVE_MPI
   Simulation(Grid gd, Medium& md, Source src,
-             const SimulationParams& params);
+             const SimulationParams& params, MPI_Comm comm = MPI_COMM_NULL);
+#else
+  Simulation(Grid gd, Medium& md, Source src,
+             const SimulationParams& params, int comm = 0);
+#endif
   ~Simulation();
 
   Simulation(const Simulation&) = delete;
@@ -134,6 +144,9 @@ class Simulation {
   Boundary init_boundary(const SimulationParams& params) const;
   void init_wavefield(Boundary&& boundary);
   void init_chunk_storage();
+  void exchange_halo_sync(float* w_level);
+  void exchange_halo_async_begin(float* w_level);
+  void exchange_halo_async_finish(float* w_level);
 
   Grid gd_;
   Medium& md_;
@@ -161,6 +174,15 @@ class Simulation {
   size_t siz_icmp_ = 0;
   size_t siz_ilevel_ = 0;
   SimulationChunk chunk_;
+#ifdef CGFD2D_HAVE_MPI
+  MPI_Comm comm_ = MPI_COMM_NULL;
+  MPI_Request halo_req_[4] = {MPI_REQUEST_NULL, MPI_REQUEST_NULL,
+                              MPI_REQUEST_NULL, MPI_REQUEST_NULL};
+#endif
+  std::vector<float> halo_send_[4];
+  std::vector<float> halo_recv_[4];
+  std::vector<size_t> halo_count_;
+  bool halo_active_ = false;
 };
 
 } // namespace cgfd2d

@@ -98,7 +98,7 @@ class TestAxisPartition(unittest.TestCase):
         )
         self.assertEqual(
             part.neighbors(0, 0),
-            {"x_low": None, "x_high": 1, "z_low": None, "z_high": 2},
+            {"x_low": None, "x_high": 2, "z_low": None, "z_high": 1},
         )
         self.assertEqual(
             part.neighbors(1, 0),
@@ -110,7 +110,7 @@ class TestAxisPartition(unittest.TestCase):
         )
         self.assertEqual(
             part.neighbors(1, 1),
-            {"x_low": 2, "x_high": None, "z_low": 1, "z_high": None},
+            {"x_low": 1, "x_high": None, "z_low": 2, "z_high": None},
         )
 
     def test_constraints_raise(self):

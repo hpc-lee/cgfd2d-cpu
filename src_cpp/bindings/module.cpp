@@ -9,6 +9,10 @@
 #include "converters.hpp"
 #include "../solver/media_policy.hpp"
 
+#if defined(CGFD2D_HAVE_MPI) && defined(CGFD2D_HAVE_MPI4PY)
+#include <mpi4py/mpi4py.h>
+#endif
+
 using namespace cgfd2d;
 using namespace cgfd2d::bindings;
 
@@ -141,15 +145,42 @@ PYBIND11_MODULE(_core, m) {
 
   py::class_<Simulation>(m, "Simulation")
       .def(py::init([](const py::object& inputs, Medium& md,
-                       const py::dict& params) {
+                       const py::dict& params, const py::object& comm_obj) {
              Grid g = read_grid(inputs);
              Source src = parse_source_data(
                  py::getattr(inputs, "source").cast<py::dict>());
              SimulationParams p = parse_params(params);
              p.fd = parse_fd_scheme(py::getattr(inputs, "fd"));
+#ifdef CGFD2D_HAVE_MPI
+             MPI_Comm comm = MPI_COMM_NULL;
+             if (!comm_obj.is_none()) {
+#ifdef CGFD2D_HAVE_MPI4PY
+               static bool mpi4py_ready = false;
+               if (!mpi4py_ready) {
+                 if (import_mpi4py() != 0) throw py::error_already_set();
+                 mpi4py_ready = true;
+               }
+               MPI_Comm* handle = PyMPIComm_Get(comm_obj.ptr());
+               if (handle == nullptr) {
+                 throw std::runtime_error("invalid MPI communicator object");
+               }
+               comm = *handle;
+#else
+               throw std::runtime_error(
+                   "MPI communicator passed but mpi4py support was not built");
+#endif
+             }
+             return std::make_unique<Simulation>(g, md, src, p, comm);
+#else
+             if (!comm_obj.is_none()) {
+               throw std::runtime_error(
+                   "MPI communicator passed but MPI support was not built");
+             }
              return std::make_unique<Simulation>(g, md, src, p);
+#endif
            }),
            py::arg("inputs"), py::arg("medium"), py::arg("params"),
+           py::arg("comm") = py::none(),
            py::keep_alive<1, 2>(), py::keep_alive<1, 3>())
       .def("metadata",
            [](const Simulation& s) {

@@ -155,7 +155,10 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
         verbose,
     )
     log_info("start solver ...", verbose)
-    sim = _core.Simulation(inputs, md, params)
+    if parallel is not None:
+        sim = _core.Simulation(inputs, md, params, parallel.comm)
+    else:
+        sim = _core.Simulation(inputs, md, params)
     meta = sim.metadata()
     result = dict(meta)
     result["active_snapshots"] = len(meta["snapshots"])

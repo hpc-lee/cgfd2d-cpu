@@ -122,12 +122,14 @@ class Partition:
         return self.npx * self.npz
 
     def rank(self, ix: int, iz: int) -> int:
-        return ix + self.npx * iz
+        # MPI Cartesian (row-major) ordering for dims [npx, npz]: the last
+        # dimension varies fastest.
+        return ix * self.npz + iz
 
     def coords(self, rank: int) -> Tuple[int, int]:
         if not 0 <= rank < self.nprocs:
             raise ValueError(f"rank {rank} outside [0,{self.nprocs})")
-        return rank % self.npx, rank // self.npx
+        return rank // self.npz, rank % self.npz
 
     def block(self, ix: int, iz: int) -> Tuple[int, int, int, int]:
         xi0, xni = self.x.local(ix)
