@@ -443,7 +443,9 @@ def convert_regular_grid(input_path: str, output_path: str,
     descending order.  Each adjacent pair of vertical sample heights is
     written as one layer with two rows: the upper height and properties, then
     the lower height and properties.  Adjacent layers repeat the boundary
-    height row.
+    height row.  Consequently every input sample height acts as an interface
+    for har/ari: uniform media are unaffected, while graded media get one
+    extra per-cell averaging pass.
     """
     if media_type not in MEDIA_TYPE_CODES:
         raise ValueError(f"Error: unsupported media_type={media_type}")
@@ -515,6 +517,13 @@ def _build_parser() -> argparse.ArgumentParser:
             "Convert a layered (.md2lay) or regular Cartesian-grid medium "
             "into a simulate-ready .md2grd regular-grid table."
         ),
+        epilog=(
+            "For regular Cartesian-grid input every adjacent pair of "
+            "vertical sample heights is written as an interface (one "
+            "two-row layer). The simulation's har/ari methods average cells "
+            "crossed by these rows; this has no effect on uniform media but "
+            "adds one extra per-cell averaging pass for graded media."
+        ),
     )
     sub = parser.add_subparsers(dest="mode", required=True)
 
@@ -554,7 +563,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     regular = sub.add_parser(
-        "regular", help="convert a raw regular Cartesian-grid binary"
+        "regular",
+        help="convert a raw regular Cartesian-grid binary",
+        description=(
+            "Convert a raw regular Cartesian-grid binary medium to .md2grd. "
+            "Each adjacent pair of vertical sample heights becomes one layer "
+            "with two rows (upper height/properties and lower height/"
+            "properties), so every sample height is treated as an interface "
+            "by har/ari. Uniform media are unaffected; graded media receive "
+            "an extra per-cell averaging pass."
+        ),
     )
     regular.add_argument("input", help="input binary property array")
     regular.add_argument("output", help="output .md2grd file")

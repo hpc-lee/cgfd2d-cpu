@@ -249,9 +249,14 @@ height with its properties, then the lower height with its properties. Thus
 `NL = nz - 1`, every `NGz[i] = 2`, and adjacent layers repeat the shared
 boundary height row. This mechanical conversion lets `har` and `ari` treat
 every input sample height as an interface between rows; no manual geological
-layer partition is needed. Because all interfaces produced this way are
-horizontal (the elevation is constant across columns), `tti`-style angle
-averaging would not be meaningful (and `tti` is removed).
+layer partition is needed. Consequently, for regular-grid input every
+adjacent pair of sample heights is treated as an interface: `har`/`ari`
+subdivide and average every computation cell crossed by these rows. For a
+uniform medium this has no effect; for a vertically graded medium it adds one
+extra per-cell averaging pass compared with `loc` (and can slightly smooth
+gradients). Because all interfaces produced this way are horizontal (the
+elevation is constant across columns), `tti`-style angle averaging would not
+be meaningful (and `tti` is removed).
 
 ### `.md2grd` table format
 
