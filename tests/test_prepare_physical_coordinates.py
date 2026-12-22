@@ -48,7 +48,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
             points_path = os.path.join(td, "points.txt")
-            outside_path = os.path.join(td, "outside.txt")
+            log_path = os.path.join(td, "run.log")
             converted_path = os.path.join(td, "converted.txt")
             points = [(3000.0, 10.0), (4500.0, 20.0)]
             with open(points_path, "w", encoding="utf-8") as f:
@@ -61,7 +61,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 rc = main([
                     "--grid", grid_path, points_path,
                     "--converted-out", converted_path,
-                    "--outside-out", outside_path,
+                    "--log-out", log_path,
                 ])
             self.assertEqual(rc, 0)
             lines = [line.split() for line in out.getvalue().splitlines()
@@ -75,7 +75,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 self.assertEqual(idx_tok, idx)
                 self.assertEqual(f32(float(x_tok)), f32(x_in))
                 self.assertEqual(f32(float(z_tok)), f32(z_expected))
-            with open(outside_path, encoding="utf-8") as f:
+            with open(log_path, encoding="utf-8") as f:
                 self.assertEqual(f.read(), "")
             with open(converted_path, encoding="utf-8") as f:
                 saved_converted = [
@@ -87,7 +87,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
             points_path = os.path.join(td, "points.txt")
-            outside_path = os.path.join(td, "outside.txt")
+            log_path = os.path.join(td, "run.log")
             converted_path = os.path.join(td, "converted.txt")
             with open(points_path, "w", encoding="utf-8") as f:
                 f.write("4000 5000 1\n")
@@ -99,7 +99,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 rc = main([
                     "--grid", grid_path, points_path,
                     "--converted-out", converted_path,
-                    "--outside-out", outside_path,
+                    "--log-out", log_path,
                 ])
             self.assertEqual(rc, 0)
             # The depth point is converted and printed even when out of grid.
@@ -109,16 +109,14 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             self.assertEqual(lines[0][0], "1")
             self.assertEqual(f32(float(lines[0][1])), 4000.0)
             self.assertEqual(f32(float(lines[0][2])), -5000.0)
-            # Out-of-grid points are saved with 1-based point index.
-            with open(outside_path, encoding="utf-8") as f:
-                saved = [line.split() for line in f if line.strip()]
-            self.assertEqual(len(saved), 2)
-            self.assertEqual(saved[0][0], "1")
-            self.assertEqual(f32(float(saved[0][1])), 4000.0)
-            self.assertEqual(f32(float(saved[0][2])), -5000.0)
-            self.assertEqual(saved[1][0], "2")
-            self.assertEqual(f32(float(saved[1][1])), -100.0)
-            self.assertEqual(f32(float(saved[1][2])), -10.0)
+            # Out-of-grid diagnostics go to the log file and stderr.
+            with open(log_path, encoding="utf-8") as f:
+                log_text = f.read()
+            self.assertIn("outside grid point 1 (line 1): (4000, -5000)",
+                          log_text)
+            self.assertIn("outside grid point 2 (line 2): (-100, -10)",
+                          log_text)
+            self.assertIn("outside grid points: 2", log_text)
             self.assertIn("outside grid point 1", err.getvalue())
             self.assertIn("outside grid point 2", err.getvalue())
             with open(converted_path, encoding="utf-8") as f:
@@ -128,7 +126,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
     def test_reads_stdin_and_writes_stdout(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
-            outside_path = os.path.join(td, "outside.txt")
+            log_path = os.path.join(td, "run.log")
             converted_path = os.path.join(td, "converted.txt")
             out = io.StringIO()
             with mock.patch("sys.stdin", io.StringIO("4000 100 1\n")), \
@@ -136,7 +134,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 rc = main([
                     "--grid", grid_path,
                     "--converted-out", converted_path,
-                    "--outside-out", outside_path,
+                    "--log-out", log_path,
                 ])
             self.assertEqual(rc, 0)
             self.assertEqual(len(out.getvalue().strip().splitlines()), 1)
@@ -151,14 +149,14 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
     def test_invalid_point_line_is_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             grid_path = self._grid_path(td)
-            outside_path = os.path.join(td, "outside.txt")
+            log_path = os.path.join(td, "run.log")
             converted_path = os.path.join(td, "converted.txt")
             with mock.patch("sys.stdin", io.StringIO("3000\n")):
                 self.assertEqual(
                     main([
                         "--grid", grid_path,
                         "--converted-out", converted_path,
-                        "--outside-out", outside_path,
+                        "--log-out", log_path,
                     ]),
                     1,
                 )

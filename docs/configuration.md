@@ -466,18 +466,22 @@ positions), run the standalone script with one point file:
 ```bash
 python3 -m cgfd2d.prepare_physical_coordinates \
   --grid <grid-or-config-json> points.txt \
-  --converted-out converted_points.dat --outside-out bad_points.dat
+  --converted-out converted_points.dat \
+  --log-out prepare_physical_coordinates.log
 ```
 
 Each input line is `x z flag` (`1` = depth, `0` = physical; blank/`#` lines
 are ignored).  Depth points are converted to absolute physical `z` using the
 grid top surface row (`depth_to_axis_values`); physical points stay
 unchanged.  Every resulting physical point is checked against the grid
-domain.  Two output files are written with `point_index x z` lines (1-based
-point ordinal, comments/blank lines ignored): depth-converted physical
-points go to `--converted-out` (default `converted_points.dat`, also printed
-to stdout), and out-of-grid physical points go to `--outside-out` (default
-`bad_points.dat`, also printed to stderr with source line numbers).  The tool handles physical
+domain.  Depth-converted physical points go to `--converted-out` (default
+`converted_points.dat`) as `point_index x z` lines and are also printed to
+stdout.  Out-of-grid diagnostics go to `--log-out` (default
+`prepare_physical_coordinates.log`) and are also printed to stderr; each
+message includes the 1-based point ordinal, source line number, and resolved
+physical `(x, z)` coordinates.  `point_index` counts actual input points
+only, ignoring comments and blank lines; no separate bad-points data file is
+written.  The tool handles physical
 points only, not grid-index points or source/station JSON files.
 ### Layer media `.md2lay` (converter input only)
 

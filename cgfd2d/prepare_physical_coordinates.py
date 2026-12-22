@@ -21,9 +21,9 @@ For every point the tool:
 3. writes the converted depth points as ``point_index x z`` lines to the
    ``--converted-out`` file (default ``converted_points.dat``) and also
    prints them to stdout;
-4. writes every out-of-grid point as ``point_index x z`` (resolved physical
-   coordinates) to the ``--outside-out`` file (default ``bad_points.dat``)
-   and also prints each one to stderr.
+4. writes out-of-grid diagnostics to the ``--log-out`` log file (default
+   ``prepare_physical_coordinates.log``) and prints the same messages to
+   stderr (no separate bad-points data file is written).
 
 The point file argument defaults to stdin when omitted or set to ``-``.
 Input comments start with ``#`` and blank lines are ignored.  This tool only
@@ -204,10 +204,10 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "--outside-out", default="bad_points.dat",
+        "--log-out", default="prepare_physical_coordinates.log",
         help=(
-            "file for out-of-grid physical points as 'point_index x z' "
-            "(default: bad_points.dat)"
+            "log file for out-of-grid point messages (default: "
+            "prepare_physical_coordinates.log)"
         ),
     )
     return parser
@@ -229,25 +229,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 conv_fp.write(line + "\n")
         if converted:
             sys.stdout.write("\n".join(converted) + "\n")
-        with open(args.outside_out, "w", encoding="utf-8") as out_fp:
-            for point_index, _, x, z in outside:
-                out_fp.write(
-                    f"{point_index} {_fmt_f32(x)} {_fmt_f32(z)}\n"
-                )
-        # Also print out-of-grid points so they are visible in the terminal;
-        # keep stdout clean for the converted depth points.
+        log_lines = []
         for point_index, line_no, x, z in outside:
-            print(
+            log_lines.append(
                 f"outside grid point {point_index} (line {line_no}): "
-                f"({_fmt_f32(x)}, {_fmt_f32(z)})",
-                file=sys.stderr,
+                f"({_fmt_f32(x)}, {_fmt_f32(z)})"
             )
         if outside:
-            print(
-                f"saved {len(outside)} outside-grid point(s) to "
-                f"{args.outside_out}",
-                file=sys.stderr,
+            log_lines.append(
+                f"outside grid points: {len(outside)}"
             )
+        with open(args.log_out, "w", encoding="utf-8") as log_fp:
+            for line in log_lines:
+                log_fp.write(line + "\n")
+        # Also print the same log messages to the terminal.
+        for line in log_lines:
+            print(line, file=sys.stderr)
     except Exception as exc:
         print(
             f"cgfd2d-prepare-physical-coordinates: error: {exc}",
