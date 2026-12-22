@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import filecmp
 import io
 import json
 import os
@@ -506,48 +505,6 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
             self.assertGreater(np.max(np.abs(trace)), 0.0)
 
 
-class TestOrchestrationModes(unittest.TestCase):
-    def test_stepped_and_batch_outputs_bitwise_equal(self):
-        with tempfile.TemporaryDirectory() as td:
-            source_path = os.path.join(td, "source.json")
-            station_path = os.path.join(td, "station.json")
-            _write_source(source_path)
-            _write_station(station_path, 180.0, -50.0)
-            outputs = {}
-            for mode in ("batch", "stepped"):
-                out_dir = os.path.join(td, mode)
-                outputs[mode] = out_dir
-                raw = _base_raw(
-                    td, source_path, station_path, out_dir,
-                    steps=7,
-                )
-                raw["output"]["chunk_steps"] = 3
-                raw["receiver_lines"] = [{
-                    "name": "line", "start": [4, 8],
-                    "increment": [3, 0], "count": 4,
-                }]
-                raw["snapshots"] = [{
-                    "name": "snap", "start": [2, 2],
-                    "count": [12, 9], "increment": [1, 1],
-                    "time_start": 1, "time_increment": 2,
-                    "save_velocity": True, "save_stress": True,
-                    "save_strain": True,
-                }]
-                cfg = config.parse_config(raw)
-                solver.run_simulation(cfg, mode=mode)
-            names_batch = sorted(os.listdir(outputs["batch"]))
-            names_step = sorted(os.listdir(outputs["stepped"]))
-            self.assertEqual(names_batch, names_step)
-            self.assertGreater(len(names_step), 0)
-            for name in names_step:
-                self.assertTrue(
-                    filecmp.cmp(
-                        os.path.join(outputs["batch"], name),
-                        os.path.join(outputs["stepped"], name),
-                        shallow=False,
-                    ),
-                    f"output differs: {name}",
-                )
 
 
 if __name__ == "__main__":

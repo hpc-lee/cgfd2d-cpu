@@ -28,15 +28,6 @@ def main(argv=None) -> int:
             ">1000 diagnostics)"
         ),
     )
-    parser.add_argument(
-        "--mode",
-        choices=("stepped", "batch"),
-        default="stepped",
-        help=(
-            "Time-step orchestration mode: Python stepped loop (default) or "
-            "C++ batch run_chunk path (serial grids; MPI uses the Python loop)"
-        ),
-    )
     args = parser.parse_args(argv)
     if not args.config:
         parser.error("the following arguments are required: config")
@@ -46,7 +37,7 @@ def main(argv=None) -> int:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1
     try:
-        run_simulation(cfg, verbose=args.verbose, mode=args.mode)
+        run_simulation(cfg, verbose=args.verbose)
     except Exception as exc:
         print(f"cgfd2d: error: {exc}", file=sys.stderr)
         return 1

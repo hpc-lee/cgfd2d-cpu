@@ -104,12 +104,11 @@ class TestMPICornerStation(unittest.TestCase):
                 },
             }
             runs = (
-                ("serial", False, "stepped"),
-                ("mpi_stepped", True, "stepped"),
-                ("mpi_batch", True, "batch"),
+                ("serial", False),
+                ("mpi", True),
             )
             cfg_paths = {}
-            for tag, use_mpi, mode in runs:
+            for tag, use_mpi in runs:
                 out_dir = os.path.join(td, tag)
                 cfg = json.loads(json.dumps(base))
                 cfg["output"]["directory"] = out_dir
@@ -117,10 +116,7 @@ class TestMPICornerStation(unittest.TestCase):
                 cfg_paths[tag] = cfg_path
                 with open(cfg_path, "w", encoding="utf-8") as f:
                     json.dump(cfg, f)
-                cmd = [
-                    sys.executable, "-m", "cgfd2d",
-                    "--mode", mode, cfg_path,
-                ]
+                cmd = [sys.executable, "-m", "cgfd2d", cfg_path]
                 if use_mpi:
                     cmd = [MPIRUN, "-np", "6"] + cmd
                 proc = subprocess.run(
@@ -143,7 +139,7 @@ class TestMPICornerStation(unittest.TestCase):
             self.assertGreater(
                 float(np.max(np.abs(serial_values["Txx"]))), 0.0
             )
-            for tag in ("mpi_stepped", "mpi_batch"):
+            for tag in ("mpi",):
                 files = glob.glob(
                     os.path.join(td, tag, "*.stations.nc")
                 )

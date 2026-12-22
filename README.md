@@ -92,7 +92,7 @@ implemented in C++.  The split is:
 | Imported medium NetCDF reading (MPI local slice + ghost symmetry) | Python (`netCDF4`, torch) | `io/netcdf.py` | One-time I/O; serial installs need no system NetCDF C library |
 | Boundary coefficients (CFSPML profiles, ABLEXP masks, free-surface matrices) | Python (torch, mpi4py geometry reductions) | `boundary.py` | One-time setup; MPI reductions use the existing communicator |
 | GMB viscoelastic relaxation coefficients (`lambda`, `mu`, `Ylam/Ymu`, `wl`) | Python | `gmb.py` | One-time material setup; no time-step coupling |
-| Time-step / RK-stage / output-loop orchestration | Python | `solver/runner.py` (`run_rk_stage`, `run_time_step`) | Keeps control flow easy to inspect and modify; `--mode batch` retains the C++ batch path for serial runs and uses the same Python loop under MPI |
+| Time-step / RK-stage / output-loop orchestration | Python | `solver/runner.py` (`run_rk_stage`, `run_time_step`) | Keeps control flow easy to inspect and modify |
 | MPI halo transport and output gathering (`Irecv/Isend/Gatherv`) | Python (`mpi4py`) | `solver/distributed.py` | All MPI communication is issued from Python; preallocated torch buffers avoid extra copies |
 | Wavefield halo slab pack/unpack | C++ | `solver/simulation.cpp` | Zero-copy access to the C++-owned wavefield called by the Python halo helper |
 | Medium container; per-point `loc`/`har`/`ari` grid evaluation; Thomsen/Bond parameter-to-stiffness conversion; formula media | C++ | `medium/` | Evaluated per grid point; large loops belong in C++ |
@@ -119,9 +119,8 @@ The C++ public interface has these callables/constructors:
   `.rk_combine(coef_a, coef_b, stage_kind)`, `.apply_ablexp()`,
   `.zero_edge()`, `.rotate_levels()`, `.sample_step(it)`, `.finish_chunk()`;
   halo access is provided by `.halo_plan()` and the zero-copy pack/unpack
-  methods `.halo_pack_x/unpack_x/pack_z/unpack_z(stage_kind, buffers)`; the
-  batch wrapper `.run_chunk(n)` is serial-only (distributed runs use the
-  Python orchestration loop)
+  methods `.halo_pack_x/unpack_x/pack_z/unpack_z(stage_kind, buffers)`
+  (time stepping always uses the Python orchestration loop)
 - `_debug_wavefield(...)` (test-only copy of one internal wavefield level)
 - `_policy_rates(...)` (test-only pointwise constitutive-consistency helper;
   retained in the compiled extension so tests exercise the same policy code as
@@ -221,8 +220,8 @@ documents its files and exact command sequence.
 CLI usage (after `pip install .`, the `cgfd2d` command is also available):
 
 ```bash
-python3 -m cgfd2d <config.json> [--verbose LEVEL] [--mode stepped|batch]
-cgfd2d <config.json> [--verbose LEVEL] [--mode stepped|batch]
+python3 -m cgfd2d <config.json> [--verbose LEVEL]
+cgfd2d <config.json> [--verbose LEVEL]
 ```
 
 A run prints a one-line summary before solving and progress messages during
@@ -437,7 +436,7 @@ invariance, FP32 strain conversion, grid/metric/media setup, media file
 parsers and the standalone media converter, source/station I/O, station/line
 NetCDF output, media policy consistency, end-to-end solver runs, MPI
 partition/local-preparation/localization tests, operator interface and
-stepped-vs-batch bitwise tests, Python boundary/GMB coefficient tests, a
+operator-order/chunk tests, Python boundary/GMB coefficient tests, a
 6-process MPI corner-cell station regression test on the 801x401 grid
 (skipped when `mpirun`/mpi4py are unavailable), compiled-extension freshness
 checking, and plotting/gather helpers. Tests use

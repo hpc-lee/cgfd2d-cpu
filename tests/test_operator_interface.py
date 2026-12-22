@@ -128,43 +128,19 @@ class TestOperatorInterface(unittest.TestCase):
                 self.assertTrue(torch.equal(tmp, tmp_before))
                 self.assertTrue(torch.equal(end, end_before + coef_b * rhs))
 
-    def test_python_stepped_matches_batch_and_rotate_levels(self):
+    def test_python_stepped_chunk_sequence(self):
         steps, chunk_steps = 7, 3
-        sim_batch, fd, _ = _make_simulation(
-            steps=steps, chunk_steps=chunk_steps, outputs=True
-        )
-        sim_step, _, _ = _make_simulation(
+        sim, fd, _ = _make_simulation(
             steps=steps, chunk_steps=chunk_steps, outputs=True
         )
         dt = f32(0.001)
-
-        def compare(a, b, path="root"):
-            if isinstance(a, torch.Tensor):
-                self.assertTrue(
-                    torch.equal(a, b), f"tensor mismatch at {path}"
-                )
-            elif isinstance(a, dict):
-                self.assertEqual(set(a), set(b), path)
-                for key in a:
-                    compare(a[key], b[key], f"{path}.{key}")
-            elif isinstance(a, (list, tuple)):
-                self.assertEqual(len(a), len(b), path)
-                for i, (x, y) in enumerate(zip(a, b)):
-                    compare(x, y, f"{path}[{i}]")
-            else:
-                self.assertEqual(a, b, path)
-
-        start = 0
-        while start < steps:
+        for start in range(0, steps, chunk_steps):
             n = min(chunk_steps, steps - start)
-            # Batch path
-            batch_chunk = sim_batch.run_chunk(n)
-            # Python orchestration path via the documented reference helper.
             for it in range(start, start + n):
-                run_time_step(sim_step, fd, dt, it)
-            step_chunk = sim_step.finish_chunk()
-            compare(batch_chunk, step_chunk)
-            start += n
+                run_time_step(sim, fd, dt, it)
+            chunk = sim.finish_chunk()
+            self.assertEqual(chunk["start_step"], start)
+            self.assertEqual(chunk["nsteps"], n)
 
     def test_rotate_levels_swaps_pre_and_end(self):
         sim, fd, _ = _make_simulation()

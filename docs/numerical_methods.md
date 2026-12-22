@@ -232,11 +232,9 @@ operators.  The operator call order is part of the interface contract:
 6. after the last RK stage: `sample_step(it)`, `zero_edge()`,
    `rotate_levels()`; `finish_chunk()` gathers and returns the output chunk.
 
-`run_rk_stage` / `run_time_step` in `runner.py` are the reference Python
-helpers implementing this order; `Simulation.run_chunk(n)` is the optional
-batch wrapper using the same operators for serial grids.  Under MPI both
-`--mode stepped` and `--mode batch` use the Python loop with
-`HaloExchange`; all paths produce bitwise identical outputs.
+`run_rk_stage` / `run_time_step` in `runner.py` are the Python
+helpers implementing this order; time stepping always uses this Python
+loop (serial and MPI, with `HaloExchange` for distributed runs).
 
 Time stepping exchanges all wavefield components after each RK stage using
 nonblocking `mpi4py` calls; the C++ extension has no MPI dependency and only
@@ -289,8 +287,7 @@ contiguous, float32 (or int32 for index tables). The C++ module exposes
 `Simulation(inputs, medium, params)`, its stepping operators
 (`onestage`, `rk_combine`, `apply_ablexp`, `zero_edge`, `rotate_levels`,
 `sample_step`, `finish_chunk`), the halo accessors (`halo_plan`,
-`halo_pack_x/unpack_x/pack_z/unpack_z`), `Simulation.run_chunk` (serial
-batch wrapper), and `metadata`,
+`halo_pack_x/unpack_x/pack_z/unpack_z`), and `metadata`,
 plus `Medium.raw_component/set_gmb_coeffs/nmaxwell` for Python GMB setup and
 the test-only helpers `_debug_wavefield`, `_policy_rates`, and `_media_tables`. `_policy_rates` exists only for
 `tests/test_media_policy_consistency.py`: keeping it in the production

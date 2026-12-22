@@ -241,22 +241,17 @@ def _prepare_boundary_data(cfg: SimulationConfig, inputs, md, dt: float,
 
 
 def _run_solver_chunks(sim, cfg: SimulationConfig, fd_tables, dt: float,
-                       steps: int, mode: str, writers, parallel,
-                       meta) -> None:
+                       steps: int, writers, parallel, meta) -> None:
     try:
         chunk_steps = int(cfg.output.chunk_steps)
         halo = HaloExchange(sim, parallel)
         if not halo.active:
             halo = None
-        distributed = parallel is not None and parallel.size > 1
         for start in range(0, int(steps), chunk_steps):
             n = min(chunk_steps, int(steps) - start)
-            if mode == "stepped" or distributed:
-                for it in range(start, start + n):
-                    run_time_step(sim, fd_tables, float(dt), it, halo=halo)
-                local_chunk = sim.finish_chunk()
-            else:
-                local_chunk = sim.run_chunk(n)
+            for it in range(start, start + n):
+                run_time_step(sim, fd_tables, float(dt), it, halo=halo)
+            local_chunk = sim.finish_chunk()
             chunk = gather_chunk_outputs(local_chunk, parallel, meta)
             if writers is not None and chunk is not None:
                 writers.write(chunk)
@@ -266,12 +261,7 @@ def _run_solver_chunks(sim, cfg: SimulationConfig, fd_tables, dt: float,
 
 
 def _run_simulation(cfg: SimulationConfig, verbose: int,
-                    parallel: Optional[ParallelContext],
-                    mode: str = "stepped") -> Dict[str, Any]:
-    if mode not in ("stepped", "batch"):
-        raise ValueError(
-            "solver orchestration mode must be 'stepped' or 'batch'"
-        )
+                    parallel: Optional[ParallelContext]) -> Dict[str, Any]:
     torch.set_num_threads(1)
     t_start = time.perf_counter()
     is_root = parallel is None or parallel.rank == 0
@@ -281,7 +271,7 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
         warnings.simplefilter("ignore")
     ni, nk = cfg.grid.shape
 
-    # Check input modes and reject unsupported index+depth at startup.
+    # Parse and validate source/station inputs before grid setup.
     src_cfg, stations = _load_input_records(cfg)
 
     gd = prepare_grid(cfg, verbose=verbose, parallel=parallel)
@@ -348,7 +338,7 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     t_preprocess = time.perf_counter() - t_start
     t_solve = time.perf_counter()
     _run_solver_chunks(
-        sim, cfg, fd_tables, dt, steps, mode, writers, parallel, meta
+        sim, cfg, fd_tables, dt, steps, writers, parallel, meta
     )
     t_solve = time.perf_counter() - t_solve
     result["timings"] = {
@@ -379,7 +369,6 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     return result
 
 
-def run_simulation(cfg: SimulationConfig, verbose: int = 1,
-                   mode: str = "stepped") -> Dict[str, Any]:
+def run_simulation(cfg: SimulationConfig, verbose: int = 1) -> Dict[str, Any]:
     parallel = ParallelContext.create(cfg)
-    return _run_simulation(cfg, verbose, parallel, mode)
+    return _run_simulation(cfg, verbose, parallel)

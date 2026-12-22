@@ -174,7 +174,6 @@ class Simulation {
   void sample_step(int it);
   const SimulationChunk& finish_chunk();
 
-  const SimulationChunk& run_chunk(int max_steps);
   // Test-only copy of one level (0=pre, 1=tmp, 2=rhs, 3=end).
   std::vector<float> debug_wavefield(int level) const;
 

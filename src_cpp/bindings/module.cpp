@@ -300,13 +300,7 @@ PYBIND11_MODULE(_core, m) {
              return vec_to_tensor(
                  v, {static_cast<py::ssize_t>(v.size())});
            },
-           py::arg("level") = 0)
-      .def("run_chunk",
-           [](Simulation& s, int max_steps) {
-             const SimulationChunk& chunk = s.run_chunk(max_steps);
-             return simulation_chunk_to_dict(s, chunk);
-           },
-           py::arg("max_steps"));
+           py::arg("level") = 0);
 
   m.def("_policy_rates", &policy_rates, py::arg("medium_kind"),
         py::arg("coeffs"), py::arg("packed"),
