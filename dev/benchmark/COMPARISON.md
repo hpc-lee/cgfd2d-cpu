@@ -1,6 +1,6 @@
 # Numerical Comparison (cgfd2d vs Reference Solution)
 
-- Generated: 2026-12-22 04:16:55 UTC
+- Generated: 2026-12-22 05:19:35 UTC
 - Reference root: `/data/lihl/code/CGFD2D-elastic/benchmark/output`
 - Candidate root: `dev/benchmark/output`
 - Precision: FP32 single precision end-to-end
@@ -28,58 +28,58 @@
 | p2_acoustic_grid_har | 19 | 7.899238e-07 | 5.839460e-07 | PASS | PASS |
 | p2_acoustic_grid_loc | 19 | 6.804570e-07 | 5.333160e-07 | PASS | PASS |
 | p2_acoustic_import | 19 | 7.588455e-07 | 6.498114e-07 | PASS | PASS |
-| p2_acoustic_layer_ari | 19 | 5.631120e-02 | 7.088551e-03 | PASS | FAIL |
-| p2_acoustic_layer_har | 19 | 2.837573e-02 | 4.880746e-03 | PASS | FAIL |
-| p2_acoustic_layer_loc | 19 | 2.529400e-01 | 1.233103e-02 | PASS | FAIL |
+| p2_acoustic_layer_ari | 19 | 1.038675e-06 | 8.342662e-07 | PASS | PASS |
+| p2_acoustic_layer_har | 19 | 6.870116e-07 | 4.593694e-07 | PASS | PASS |
+| p2_acoustic_layer_loc | 19 | 6.798810e-07 | 4.605230e-07 | PASS | PASS |
 | p2_acoustic_snapshot_strain | 17 | 8.163774e-07 | 5.473063e-07 | PASS | PASS |
 | p2_aniso_code | 30 | 5.674748e-06 | 3.217609e-06 | PASS | PASS |
-| p2_aniso_grid_cij_ari | 30 | 3.808373e-02 | 4.292296e-03 | PASS | FAIL |
-| p2_aniso_grid_cij_har | 30 | 2.612351e-02 | 3.941971e-03 | PASS | FAIL |
-| p2_aniso_grid_cij_loc | 30 | 2.183209e-01 | 7.349937e-03 | PASS | FAIL |
-| p2_aniso_grid_tti_bond_ari | 30 | 7.622285e-02 | 1.053145e-02 | PASS | FAIL |
-| p2_aniso_grid_tti_bond_har | 30 | 1.324483e+00 | 2.253175e-01 | PASS | FAIL |
-| p2_aniso_grid_tti_bond_loc | 30 | 2.329766e-01 | 9.539082e-03 | PASS | FAIL |
-| p2_aniso_grid_tti_thomsen_ari | 30 | 8.585738e-02 | 1.078427e-02 | PASS | FAIL |
-| p2_aniso_grid_tti_thomsen_har | 30 | 2.762605e-02 | 5.344355e-03 | PASS | FAIL |
-| p2_aniso_grid_tti_thomsen_loc | 30 | 2.799986e-01 | 1.056307e-02 | PASS | FAIL |
+| p2_aniso_grid_cij_ari | 30 | 3.678953e-06 | 2.045743e-06 | PASS | PASS |
+| p2_aniso_grid_cij_har | 30 | 2.844460e-06 | 1.634636e-06 | PASS | PASS |
+| p2_aniso_grid_cij_loc | 30 | 3.023446e-06 | 1.586696e-06 | PASS | PASS |
+| p2_aniso_grid_tti_bond_ari | 30 | 2.082260e-06 | 1.538428e-06 | PASS | PASS |
+| p2_aniso_grid_tti_bond_har | 30 | 4.292344e-06 | 1.915265e-06 | PASS | PASS |
+| p2_aniso_grid_tti_bond_loc | 30 | 3.207956e-06 | 2.047529e-06 | PASS | PASS |
+| p2_aniso_grid_tti_thomsen_ari | 30 | 2.301755e-06 | 1.817255e-06 | PASS | PASS |
+| p2_aniso_grid_tti_thomsen_har | 30 | 2.300229e-06 | 1.672695e-06 | PASS | PASS |
+| p2_aniso_grid_tti_thomsen_loc | 30 | 3.515393e-06 | 1.646202e-06 | PASS | PASS |
 | p2_aniso_import | 30 | 3.999450e-06 | 2.063105e-06 | PASS | PASS |
-| p2_aniso_layer_cij_ari | 30 | 3.311004e-02 | 4.775578e-03 | PASS | FAIL |
-| p2_aniso_layer_cij_har | 30 | 2.612351e-02 | 4.501039e-03 | PASS | FAIL |
-| p2_aniso_layer_cij_loc | 30 | 2.217841e-01 | 1.000548e-02 | PASS | FAIL |
-| p2_aniso_layer_tti_bond_ari | 30 | 7.622285e-02 | 9.749280e-03 | PASS | FAIL |
-| p2_aniso_layer_tti_bond_har | 30 | 2.530368e+00 | 2.739729e-01 | PASS | FAIL |
-| p2_aniso_layer_tti_bond_loc | 30 | 2.890071e-01 | 1.295430e-02 | PASS | FAIL |
-| p2_aniso_layer_tti_thomsen_ari | 30 | 8.585738e-02 | 9.756022e-03 | PASS | FAIL |
-| p2_aniso_layer_tti_thomsen_har | 30 | 2.762605e-02 | 5.693302e-03 | PASS | FAIL |
-| p2_aniso_layer_tti_thomsen_loc | 30 | 3.163969e-01 | 1.482645e-02 | PASS | FAIL |
-| p2_eliso_grid_ari | 29 | 5.513479e-02 | 1.006836e-02 | PASS | FAIL |
-| p2_eliso_grid_har | 29 | 2.779118e-02 | 7.580470e-03 | PASS | FAIL |
-| p2_eliso_layer_ari | 29 | 5.513479e-02 | 1.256419e-02 | PASS | FAIL |
-| p2_eliso_layer_har | 29 | 2.720711e-02 | 9.731114e-03 | PASS | FAIL |
+| p2_aniso_layer_cij_ari | 30 | 2.679444e-06 | 1.630577e-06 | PASS | PASS |
+| p2_aniso_layer_cij_har | 30 | 2.314933e-06 | 1.580279e-06 | PASS | PASS |
+| p2_aniso_layer_cij_loc | 30 | 2.735855e-06 | 1.535736e-06 | PASS | PASS |
+| p2_aniso_layer_tti_bond_ari | 30 | 2.776725e-06 | 1.986094e-06 | PASS | PASS |
+| p2_aniso_layer_tti_bond_har | 30 | 3.258422e-06 | 1.856744e-06 | PASS | PASS |
+| p2_aniso_layer_tti_bond_loc | 30 | 2.719110e-06 | 2.048533e-06 | PASS | PASS |
+| p2_aniso_layer_tti_thomsen_ari | 30 | 2.906087e-06 | 1.661679e-06 | PASS | PASS |
+| p2_aniso_layer_tti_thomsen_har | 30 | 2.405300e-06 | 1.608135e-06 | PASS | PASS |
+| p2_aniso_layer_tti_thomsen_loc | 30 | 2.320239e-06 | 1.441471e-06 | PASS | PASS |
+| p2_eliso_grid_ari | 29 | 3.159170e-06 | 2.758517e-06 | PASS | PASS |
+| p2_eliso_grid_har | 29 | 4.203575e-06 | 2.688072e-06 | PASS | PASS |
+| p2_eliso_layer_ari | 29 | 3.908362e-06 | 2.975710e-06 | PASS | PASS |
+| p2_eliso_layer_har | 29 | 3.813751e-06 | 2.007796e-06 | PASS | PASS |
 | p2_visco_gmb_ablexp | 44 | 9.563726e-06 | 6.014867e-06 | PASS | PASS |
 | p2_visco_gmb_code | 44 | 7.075673e-06 | 5.808195e-06 | PASS | PASS |
 | p2_visco_gmb_import | 44 | 7.333252e-06 | 5.979117e-06 | PASS | PASS |
 | p2_visco_graves_code | 27 | 5.310520e-06 | 3.195408e-06 | PASS | PASS |
 | p2_vti_code | 28 | 5.674748e-06 | 3.217609e-06 | PASS | PASS |
-| p2_vti_grid_cij_ari | 28 | 3.879322e-02 | 6.906780e-03 | PASS | FAIL |
-| p2_vti_grid_cij_har | 28 | 2.998657e-02 | 6.178154e-03 | PASS | FAIL |
-| p2_vti_grid_cij_loc | 28 | 1.655013e-01 | 7.711956e-03 | PASS | FAIL |
-| p2_vti_grid_prem_ari | 28 | 4.563348e-02 | 9.720216e-03 | PASS | FAIL |
-| p2_vti_grid_prem_har | 28 | 2.750068e-02 | 7.340104e-03 | PASS | FAIL |
-| p2_vti_grid_prem_loc | 28 | 2.205711e-01 | 8.878943e-03 | PASS | FAIL |
-| p2_vti_grid_thomsen_ari | 28 | 5.285377e-02 | 9.399992e-03 | PASS | FAIL |
-| p2_vti_grid_thomsen_har | 28 | 2.799260e-02 | 6.918444e-03 | PASS | FAIL |
-| p2_vti_grid_thomsen_loc | 28 | 2.574163e-01 | 8.663884e-03 | PASS | FAIL |
+| p2_vti_grid_cij_ari | 28 | 3.324246e-06 | 2.178775e-06 | PASS | PASS |
+| p2_vti_grid_cij_har | 28 | 4.270011e-06 | 2.516065e-06 | PASS | PASS |
+| p2_vti_grid_cij_loc | 28 | 3.464998e-06 | 1.896200e-06 | PASS | PASS |
+| p2_vti_grid_prem_ari | 28 | 5.047487e-06 | 2.964027e-06 | PASS | PASS |
+| p2_vti_grid_prem_har | 28 | 3.043332e-06 | 2.044820e-06 | PASS | PASS |
+| p2_vti_grid_prem_loc | 28 | 3.481494e-06 | 2.509376e-06 | PASS | PASS |
+| p2_vti_grid_thomsen_ari | 28 | 3.416294e-06 | 2.300761e-06 | PASS | PASS |
+| p2_vti_grid_thomsen_har | 28 | 4.446167e-06 | 3.278949e-06 | PASS | PASS |
+| p2_vti_grid_thomsen_loc | 28 | 2.653243e-06 | 1.786904e-06 | PASS | PASS |
 | p2_vti_import | 28 | 4.018416e-06 | 2.710978e-06 | PASS | PASS |
-| p2_vti_layer_cij_ari | 28 | 3.879322e-02 | 7.927925e-03 | PASS | FAIL |
-| p2_vti_layer_cij_har | 28 | 2.998657e-02 | 7.121807e-03 | PASS | FAIL |
-| p2_vti_layer_cij_loc | 28 | 1.717506e-01 | 1.395946e-02 | PASS | FAIL |
-| p2_vti_layer_prem_ari | 28 | 4.563348e-02 | 1.076399e-02 | PASS | FAIL |
-| p2_vti_layer_prem_har | 28 | 2.750068e-02 | 8.813779e-03 | PASS | FAIL |
-| p2_vti_layer_prem_loc | 28 | 2.449488e-01 | 1.750183e-02 | PASS | FAIL |
-| p2_vti_layer_thomsen_ari | 28 | 5.285377e-02 | 1.117107e-02 | PASS | FAIL |
-| p2_vti_layer_thomsen_har | 28 | 2.799260e-02 | 8.776929e-03 | PASS | FAIL |
-| p2_vti_layer_thomsen_loc | 28 | 3.041347e-01 | 1.671892e-02 | PASS | FAIL |
+| p2_vti_layer_cij_ari | 28 | 4.457711e-06 | 2.413921e-06 | PASS | PASS |
+| p2_vti_layer_cij_har | 28 | 3.226092e-06 | 2.008962e-06 | PASS | PASS |
+| p2_vti_layer_cij_loc | 28 | 4.098073e-06 | 2.578008e-06 | PASS | PASS |
+| p2_vti_layer_prem_ari | 28 | 3.639416e-06 | 2.441489e-06 | PASS | PASS |
+| p2_vti_layer_prem_har | 28 | 4.287379e-06 | 2.470180e-06 | PASS | PASS |
+| p2_vti_layer_prem_loc | 28 | 3.964747e-06 | 2.407907e-06 | PASS | PASS |
+| p2_vti_layer_thomsen_ari | 28 | 2.551938e-06 | 2.080878e-06 | PASS | PASS |
+| p2_vti_layer_thomsen_har | 28 | 3.144224e-06 | 1.913227e-06 | PASS | PASS |
+| p2_vti_layer_thomsen_loc | 28 | 3.425135e-06 | 2.454683e-06 | PASS | PASS |
 
 ## b01_cart_cfspml_analytic_code
 
@@ -584,87 +584,87 @@ Candidate: `dev/benchmark/output/p2_acoustic_import`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_layer_ari`  
 Candidate: `dev/benchmark/output/p2_acoustic_layer_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 5.631120e-02; worst `rel_L2` = 7.088551e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 1.038675e-06; worst `rel_L2` = 8.342662e-07; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: kappa | 5.631120e-02 | 5.357518e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: kappa | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 8.414357e-03 | 4.573047e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 4.189623e-03 | 4.525372e-03 | FAIL (>1e-4) |
-| volume.nc: Tii | 1.056403e-02 | 3.873287e-03 | FAIL (>1e-4) |
-| Station: P | 6.780493e-03 | 5.957621e-03 | FAIL (>1e-4) |
-| Station: Vx | 2.033686e-03 | 2.427234e-03 | FAIL (>1e-4) |
-| Station: Vz | 1.221788e-02 | 7.088551e-03 | FAIL (>1e-4) |
-| Line: P | 4.766859e-03 | 3.218805e-03 | FAIL (>1e-4) |
-| Line: Vx | 6.315905e-03 | 5.310312e-03 | FAIL (>1e-4) |
-| Line: Vz | 4.088320e-03 | 3.334505e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 4.132832e-07 | 3.216422e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 2.673405e-07 | 2.515491e-07 | PASS (<=5e-5) |
+| volume.nc: Tii | 4.221351e-07 | 2.270149e-07 | PASS (<=5e-5) |
+| Station: P | 3.202377e-07 | 1.961828e-07 | PASS (<=5e-5) |
+| Station: Vx | 2.998542e-07 | 2.350980e-07 | PASS (<=5e-5) |
+| Station: Vz | 4.956480e-07 | 3.244864e-07 | PASS (<=5e-5) |
+| Line: P | 2.797403e-07 | 1.773413e-07 | PASS (<=5e-5) |
+| Line: Vx | 1.038675e-06 | 8.342662e-07 | PASS (<=5e-5) |
+| Line: Vz | 3.240378e-07 | 2.705147e-07 | PASS (<=5e-5) |
 
 ## p2_acoustic_layer_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_layer_har`  
 Candidate: `dev/benchmark/output/p2_acoustic_layer_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.837573e-02; worst `rel_L2` = 4.880746e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 6.870116e-07; worst `rel_L2` = 4.593694e-07; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: kappa | 2.837573e-02 | 3.583210e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: kappa | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 7.825425e-03 | 3.797960e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 2.861748e-03 | 3.257708e-03 | FAIL (>1e-4) |
-| volume.nc: Tii | 5.548790e-03 | 2.682394e-03 | FAIL (>1e-4) |
-| Station: P | 4.701244e-03 | 4.504182e-03 | FAIL (>1e-4) |
-| Station: Vx | 1.614433e-03 | 1.923635e-03 | FAIL (>1e-4) |
-| Station: Vz | 6.988157e-03 | 4.880746e-03 | FAIL (>1e-4) |
-| Line: P | 2.962639e-03 | 2.514718e-03 | FAIL (>1e-4) |
-| Line: Vx | 4.280301e-03 | 3.822928e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.746293e-03 | 2.543534e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 3.541237e-07 | 3.188298e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 2.674479e-07 | 2.433608e-07 | PASS (<=5e-5) |
+| volume.nc: Tii | 4.274786e-07 | 2.241525e-07 | PASS (<=5e-5) |
+| Station: P | 3.206059e-07 | 1.757084e-07 | PASS (<=5e-5) |
+| Station: Vx | 2.666061e-07 | 2.536794e-07 | PASS (<=5e-5) |
+| Station: Vz | 6.587298e-07 | 3.100165e-07 | PASS (<=5e-5) |
+| Line: P | 3.077144e-07 | 1.706037e-07 | PASS (<=5e-5) |
+| Line: Vx | 6.870116e-07 | 4.593694e-07 | PASS (<=5e-5) |
+| Line: Vz | 2.801209e-07 | 2.520527e-07 | PASS (<=5e-5) |
 
 ## p2_acoustic_layer_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_layer_loc`  
 Candidate: `dev/benchmark/output/p2_acoustic_layer_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.529400e-01; worst `rel_L2` = 1.233103e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 6.798810e-07; worst `rel_L2` = 4.605230e-07; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.399121e-01 | 5.526940e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: kappa | 2.529400e-01 | 1.233103e-02 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: kappa | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 1.431515e-02 | 4.681070e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 1.342936e-02 | 3.776650e-03 | FAIL (>1e-4) |
-| volume.nc: Tii | 9.733773e-03 | 3.380574e-03 | FAIL (>1e-4) |
-| Station: P | 4.477854e-03 | 3.634167e-03 | FAIL (>1e-4) |
-| Station: Vx | 2.782853e-03 | 2.704488e-03 | FAIL (>1e-4) |
-| Station: Vz | 5.904964e-03 | 3.266585e-03 | FAIL (>1e-4) |
-| Line: P | 4.606946e-03 | 3.045403e-03 | FAIL (>1e-4) |
-| Line: Vx | 8.961155e-03 | 6.084571e-03 | FAIL (>1e-4) |
-| Line: Vz | 4.335956e-03 | 2.904264e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 2.947244e-07 | 3.151617e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 2.434797e-07 | 2.583244e-07 | PASS (<=5e-5) |
+| volume.nc: Tii | 3.847307e-07 | 2.225661e-07 | PASS (<=5e-5) |
+| Station: P | 2.808438e-07 | 1.982935e-07 | PASS (<=5e-5) |
+| Station: Vx | 2.673763e-07 | 2.104621e-07 | PASS (<=5e-5) |
+| Station: Vz | 6.798810e-07 | 3.644701e-07 | PASS (<=5e-5) |
+| Line: P | 2.237923e-07 | 1.709305e-07 | PASS (<=5e-5) |
+| Line: Vx | 5.965936e-07 | 4.605230e-07 | PASS (<=5e-5) |
+| Line: Vz | 2.586591e-07 | 2.482963e-07 | PASS (<=5e-5) |
 
 ## p2_acoustic_snapshot_strain
 
@@ -738,360 +738,360 @@ Candidate: `dev/benchmark/output/p2_aniso_code`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_cij_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_cij_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 3.808373e-02; worst `rel_L2` = 4.292296e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.678953e-06; worst `rel_L2` = 2.045743e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.323291e-02 | 1.867776e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.612334e-02 | 2.511146e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 3.780220e-02 | 3.364325e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.211005e-02 | 1.957636e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 3.808373e-02 | 3.594420e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.776611e-02 | 2.603636e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 5.942570e-03 | 4.292296e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.922548e-03 | 2.216465e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 2.279970e-04 | 8.088341e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.406692e-04 | 8.006317e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 5.747926e-04 | 1.633578e-03 | FAIL (>1e-4) |
-| Station: Txx | 6.188502e-04 | 6.834305e-04 | FAIL (>1e-4) |
-| Station: Txz | 3.466701e-03 | 3.023120e-03 | FAIL (>1e-4) |
-| Station: Tzz | 8.061376e-04 | 8.832750e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.403453e-03 | 2.384518e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.206552e-03 | 2.297140e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.643488e-04 | 1.732846e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.973934e-03 | 1.771903e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.872924e-04 | 1.822341e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.430431e-03 | 3.592891e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.544560e-03 | 1.402417e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 9.513221e-07 | 7.331996e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.040750e-06 | 5.510698e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.377004e-07 | 4.168913e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 4.100049e-07 | 4.634382e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.808230e-07 | 4.323298e-07 | PASS (<=5e-5) |
+| Station: Txx | 3.015931e-07 | 2.553962e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.275410e-06 | 1.228696e-06 | PASS (<=5e-5) |
+| Station: Tzz | 4.401515e-07 | 2.366485e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.377199e-06 | 5.380784e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.070027e-06 | 6.954922e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.892303e-07 | 1.184234e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.814973e-06 | 9.223353e-07 | PASS (<=5e-5) |
+| Line: Tzz | 2.709147e-07 | 1.958414e-07 | PASS (<=5e-5) |
+| Line: Vx | 3.678953e-06 | 2.045743e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.024499e-06 | 6.164875e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_cij_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_cij_har`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_cij_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.612351e-02; worst `rel_L2` = 3.941971e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.844460e-06; worst `rel_L2` = 1.634636e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.878177e-02 | 1.628919e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.020998e-02 | 2.139755e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.452051e-02 | 2.742353e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.771904e-02 | 1.754791e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.413945e-02 | 2.942393e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.102158e-02 | 2.184431e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 5.392817e-03 | 3.941971e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.598622e-03 | 2.112755e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.947958e-04 | 7.185175e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.207575e-04 | 7.681950e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 5.115501e-04 | 1.480193e-03 | FAIL (>1e-4) |
-| Station: Txx | 5.948345e-04 | 6.529899e-04 | FAIL (>1e-4) |
-| Station: Txz | 3.300712e-03 | 2.840068e-03 | FAIL (>1e-4) |
-| Station: Tzz | 7.712073e-04 | 8.573357e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.256186e-03 | 2.263317e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.111632e-03 | 2.196497e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.502679e-04 | 1.632296e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.859502e-03 | 1.617075e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.788174e-04 | 1.768519e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.165703e-03 | 3.395874e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.481814e-03 | 1.353535e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.071886e-06 | 8.395786e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 8.802010e-07 | 4.726996e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.814257e-07 | 3.774030e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.049978e-07 | 3.681322e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.709056e-07 | 4.814783e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.278370e-07 | 3.349830e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.441773e-06 | 9.049343e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.200620e-07 | 1.755890e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.031394e-06 | 5.824768e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.933239e-06 | 8.450555e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.892340e-07 | 9.305418e-08 | PASS (<=5e-5) |
+| Line: Txz | 1.295970e-06 | 7.252621e-07 | PASS (<=5e-5) |
+| Line: Tzz | 1.806236e-07 | 1.442010e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.844460e-06 | 1.634636e-06 | PASS (<=5e-5) |
+| Line: Vz | 9.107296e-07 | 5.556928e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_cij_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_cij_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_cij_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.183209e-01; worst `rel_L2` = 7.349937e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.023446e-06; worst `rel_L2` = 1.586696e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.342244e-01 | 3.939494e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 9.178405e-02 | 2.438013e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.342244e-01 | 3.939493e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.045969e-01 | 6.426500e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.237764e-01 | 3.788926e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.183209e-01 | 7.349937e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 1.295630e-01 | 3.722786e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 2.384274e-03 | 1.923190e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 2.750648e-03 | 1.695409e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 3.409481e-04 | 7.025800e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.100340e-04 | 5.385490e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 6.177684e-04 | 1.437029e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.142198e-04 | 5.881956e-04 | FAIL (>1e-4) |
-| Station: Txz | 2.700331e-03 | 2.077612e-03 | FAIL (>1e-4) |
-| Station: Tzz | 3.767465e-04 | 3.485267e-04 | FAIL (>1e-4) |
-| Station: Vx | 1.517843e-03 | 1.349177e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.306249e-03 | 2.152195e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.425967e-04 | 1.115388e-04 | FAIL (>1e-4) |
-| Line: Txz | 2.533779e-03 | 2.064793e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.087533e-04 | 1.074868e-04 | FAIL (>1e-4) |
-| Line: Vx | 3.042734e-03 | 3.288076e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.237998e-03 | 1.154021e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.564928e-06 | 9.494381e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.228539e-06 | 5.442463e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.251034e-07 | 3.217079e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 6.147711e-07 | 5.362814e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.031019e-07 | 4.389445e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.524674e-07 | 2.462345e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.285908e-06 | 7.296089e-07 | PASS (<=5e-5) |
+| Station: Tzz | 3.302500e-07 | 1.651224e-07 | PASS (<=5e-5) |
+| Station: Vx | 8.928488e-07 | 4.875614e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.069577e-06 | 6.879501e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.419138e-07 | 7.601698e-08 | PASS (<=5e-5) |
+| Line: Txz | 1.380824e-06 | 8.155611e-07 | PASS (<=5e-5) |
+| Line: Tzz | 2.709238e-07 | 1.366823e-07 | PASS (<=5e-5) |
+| Line: Vx | 3.023446e-06 | 1.586696e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.164653e-06 | 6.018380e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_tti_bond_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_bond_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 7.622285e-02; worst `rel_L2` = 1.053145e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.082260e-06; worst `rel_L2` = 1.538428e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.338928e-02 | 2.115313e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 3.016134e-02 | 2.673184e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 6.812175e-02 | 7.524366e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.470285e-02 | 2.266655e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 7.622285e-02 | 1.053145e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 3.239240e-02 | 2.811045e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.670171e-03 | 4.256957e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.739948e-03 | 2.344981e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 3.129197e-04 | 7.807787e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.774304e-04 | 1.114461e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 7.115151e-04 | 1.843955e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.611958e-04 | 8.071790e-04 | FAIL (>1e-4) |
-| Station: Txz | 4.928857e-03 | 4.069638e-03 | FAIL (>1e-4) |
-| Station: Tzz | 7.919193e-04 | 9.576312e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.774272e-03 | 2.661362e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.584120e-03 | 2.498331e-03 | FAIL (>1e-4) |
-| Line: Txx | 5.224936e-04 | 2.965497e-04 | FAIL (>1e-4) |
-| Line: Txz | 2.905410e-03 | 2.318533e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.811392e-04 | 1.921359e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.962091e-03 | 4.158109e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.644226e-03 | 1.472803e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 8.309076e-07 | 6.447182e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 8.777910e-07 | 5.163545e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.663822e-07 | 2.737012e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.598578e-07 | 3.539151e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.910074e-07 | 4.441162e-07 | PASS (<=5e-5) |
+| Station: Txx | 6.089219e-07 | 3.542388e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.744728e-06 | 9.299289e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.168157e-07 | 1.611577e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.064327e-06 | 5.225945e-07 | PASS (<=5e-5) |
+| Station: Vz | 9.989124e-07 | 6.236513e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.825547e-07 | 1.034010e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.551492e-06 | 7.586324e-07 | PASS (<=5e-5) |
+| Line: Tzz | 1.824161e-07 | 1.021247e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.082260e-06 | 1.538428e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.429283e-06 | 7.414452e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_tti_bond_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_bond_har`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 1.324483e+00; worst `rel_L2` = 2.253175e-01; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 4.292344e-06; worst `rel_L2` = 1.915265e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.850674e-02 | 1.859562e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.265665e-02 | 2.222227e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.758104e-02 | 4.130885e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.960055e-02 | 1.965765e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 1.324483e+00 | 2.253175e-01 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.371567e-02 | 2.288544e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.136472e-03 | 4.046657e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.414823e-03 | 2.154406e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 2.676385e-04 | 7.501985e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.286926e-04 | 1.069659e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 6.516299e-04 | 1.776109e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.746063e-04 | 8.036721e-04 | FAIL (>1e-4) |
-| Station: Txz | 5.005620e-03 | 4.087516e-03 | FAIL (>1e-4) |
-| Station: Tzz | 7.736535e-04 | 9.669944e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.787353e-03 | 2.677736e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.517624e-03 | 2.510202e-03 | FAIL (>1e-4) |
-| Line: Txx | 4.835750e-04 | 2.808786e-04 | FAIL (>1e-4) |
-| Line: Txz | 5.013023e-03 | 2.920472e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.162434e-04 | 2.018305e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.811493e-03 | 4.464136e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.888172e-03 | 1.549543e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 9.879600e-07 | 7.822397e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.316231e-06 | 5.837141e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.247903e-07 | 2.703650e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.118218e-07 | 4.592364e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.481224e-07 | 5.175346e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.654298e-07 | 3.004550e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.659051e-06 | 1.049370e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.710009e-07 | 1.685667e-07 | PASS (<=5e-5) |
+| Station: Vx | 5.403740e-07 | 3.662067e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.032223e-06 | 8.132691e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.412783e-07 | 8.979526e-08 | PASS (<=5e-5) |
+| Line: Txz | 2.458950e-06 | 1.104806e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.824249e-07 | 1.309913e-07 | PASS (<=5e-5) |
+| Line: Vx | 4.292344e-06 | 1.915265e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.034023e-06 | 6.502403e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_tti_bond_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_bond_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.329766e-01; worst `rel_L2` = 9.539082e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.207956e-06; worst `rel_L2` = 2.047529e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.342244e-01 | 3.939494e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.252053e-01 | 3.724751e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.071102e-01 | 3.525786e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.329766e-01 | 7.885823e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.182293e-01 | 3.696378e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.000408e-01 | 9.539082e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 9.679702e-02 | 3.219685e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 2.745578e-03 | 2.267001e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 2.589027e-03 | 1.793529e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 3.587537e-04 | 8.611118e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 1.983932e-04 | 5.581857e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 7.262569e-04 | 1.654628e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.819944e-04 | 6.893891e-04 | FAIL (>1e-4) |
-| Station: Txz | 2.666436e-03 | 2.041000e-03 | FAIL (>1e-4) |
-| Station: Tzz | 4.306882e-04 | 3.558423e-04 | FAIL (>1e-4) |
-| Station: Vx | 1.318415e-03 | 1.441340e-03 | FAIL (>1e-4) |
-| Station: Vz | 1.921065e-03 | 1.778901e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.546999e-04 | 1.245461e-04 | FAIL (>1e-4) |
-| Line: Txz | 3.080558e-03 | 2.365281e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.145705e-04 | 1.158867e-04 | FAIL (>1e-4) |
-| Line: Vx | 3.526108e-03 | 4.194472e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.280005e-03 | 1.174787e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.720353e-06 | 7.455018e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.111426e-06 | 5.368507e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.772726e-07 | 4.324009e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.104205e-07 | 2.710829e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.479791e-07 | 4.452933e-07 | PASS (<=5e-5) |
+| Station: Txx | 3.476689e-07 | 2.370803e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.085631e-06 | 1.119514e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.170807e-07 | 1.592609e-07 | PASS (<=5e-5) |
+| Station: Vx | 7.378859e-07 | 4.078459e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.198585e-06 | 6.581308e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.883713e-07 | 1.233678e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.713239e-06 | 1.108340e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.824280e-07 | 9.993739e-08 | PASS (<=5e-5) |
+| Line: Vx | 3.207956e-06 | 2.047529e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.183743e-06 | 6.441198e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_tti_thomsen_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 8.585738e-02; worst `rel_L2` = 1.078427e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.301755e-06; worst `rel_L2` = 1.817255e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 3.895849e-02 | 3.927061e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 5.267932e-02 | 5.540103e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 5.063871e-02 | 6.189169e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 4.549136e-02 | 4.281917e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 8.585738e-02 | 1.078427e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 3.721987e-02 | 3.933531e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 8.388740e-03 | 6.449756e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.968382e-03 | 3.241178e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 5.085331e-04 | 1.370472e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 6.157941e-04 | 1.797795e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 9.472425e-04 | 2.988242e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.154608e-03 | 1.214840e-03 | FAIL (>1e-4) |
-| Station: Txz | 5.954725e-03 | 5.232840e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.254553e-03 | 1.580329e-03 | FAIL (>1e-4) |
-| Station: Vx | 4.070753e-03 | 3.762793e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.426778e-03 | 3.686203e-03 | FAIL (>1e-4) |
-| Line: Txx | 9.680769e-04 | 5.503905e-04 | FAIL (>1e-4) |
-| Line: Txz | 4.524296e-03 | 3.535294e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.838483e-04 | 3.116715e-04 | FAIL (>1e-4) |
-| Line: Vx | 7.361359e-03 | 5.813515e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.464139e-03 | 2.238680e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.317301e-06 | 8.921756e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 9.247114e-07 | 4.981854e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.173316e-07 | 3.580221e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.158803e-07 | 2.835657e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.759799e-07 | 4.515274e-07 | PASS (<=5e-5) |
+| Station: Txx | 6.708147e-07 | 3.340274e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.795673e-06 | 1.036529e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.239785e-07 | 1.836281e-07 | PASS (<=5e-5) |
+| Station: Vx | 7.587846e-07 | 4.799378e-07 | PASS (<=5e-5) |
+| Station: Vz | 5.782465e-07 | 4.935190e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.841238e-07 | 9.475694e-08 | PASS (<=5e-5) |
+| Line: Txz | 1.889778e-06 | 8.680439e-07 | PASS (<=5e-5) |
+| Line: Tzz | 1.782407e-07 | 1.112668e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.301755e-06 | 1.817255e-06 | PASS (<=5e-5) |
+| Line: Vz | 7.673987e-07 | 5.542075e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_tti_thomsen_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.762605e-02; worst `rel_L2` = 5.344355e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.300229e-06; worst `rel_L2` = 1.672695e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.548000e-02 | 3.044916e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.748677e-02 | 3.640121e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.512825e-02 | 4.064002e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.762605e-02 | 3.134797e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.103820e-02 | 4.269955e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.443888e-02 | 3.013699e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 7.201700e-03 | 5.344355e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 4.843480e-03 | 2.612524e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 4.619247e-04 | 1.088431e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.501207e-04 | 1.544559e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 7.709968e-04 | 2.349739e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.013176e-03 | 1.060864e-03 | FAIL (>1e-4) |
-| Station: Txz | 5.477002e-03 | 4.750438e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.117904e-03 | 1.386220e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.665270e-03 | 3.431001e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.834906e-03 | 3.172526e-03 | FAIL (>1e-4) |
-| Line: Txx | 8.356472e-04 | 4.716829e-04 | FAIL (>1e-4) |
-| Line: Txz | 3.572113e-03 | 2.925968e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.535987e-04 | 2.787376e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.472027e-03 | 5.156264e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.237352e-03 | 1.996654e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.515906e-06 | 7.461733e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.493197e-06 | 5.903983e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.309445e-07 | 3.456441e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.088660e-07 | 3.713902e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.360847e-07 | 4.426254e-07 | PASS (<=5e-5) |
+| Station: Txx | 7.547091e-07 | 3.278191e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.111170e-06 | 1.292852e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.235611e-07 | 1.810697e-07 | PASS (<=5e-5) |
+| Station: Vx | 8.852037e-07 | 4.900223e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.123973e-06 | 8.297247e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.761880e-07 | 1.218721e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.333023e-06 | 9.222562e-07 | PASS (<=5e-5) |
+| Line: Tzz | 2.674151e-07 | 1.556848e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.300229e-06 | 1.672695e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.918428e-06 | 7.180690e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_grid_tti_thomsen_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.799986e-01; worst `rel_L2` = 1.056307e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.515393e-06; worst `rel_L2` = 1.646202e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.342244e-01 | 3.939494e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.134850e-01 | 7.003566e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.451881e-01 | 7.765591e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.799986e-01 | 1.056307e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.547967e-01 | 5.470434e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 1.759250e-01 | 7.871086e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 1.867237e-01 | 5.784122e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 4.368464e-03 | 3.116921e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.137565e-03 | 2.258086e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 7.002006e-04 | 1.177220e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.192258e-04 | 6.660884e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.205879e-03 | 2.368270e-03 | FAIL (>1e-4) |
-| Station: Txx | 9.046343e-04 | 9.015335e-04 | FAIL (>1e-4) |
-| Station: Txz | 3.086199e-03 | 2.564287e-03 | FAIL (>1e-4) |
-| Station: Tzz | 4.903514e-04 | 4.596585e-04 | FAIL (>1e-4) |
-| Station: Vx | 1.918648e-03 | 1.861432e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.326821e-03 | 2.258925e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.037445e-04 | 1.565541e-04 | FAIL (>1e-4) |
-| Line: Txz | 4.789948e-03 | 3.245078e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.426680e-04 | 1.367599e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.357087e-03 | 5.053563e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.923141e-03 | 1.450129e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.106284e-06 | 7.384401e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.196226e-06 | 5.339264e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.803261e-07 | 4.855292e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.059606e-07 | 3.409880e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.172984e-07 | 4.079380e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.188509e-07 | 2.807026e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.862733e-06 | 1.018263e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.240207e-07 | 2.100550e-07 | PASS (<=5e-5) |
+| Station: Vx | 6.781060e-07 | 4.957722e-07 | PASS (<=5e-5) |
+| Station: Vz | 8.320901e-07 | 5.022951e-07 | PASS (<=5e-5) |
+| Line: Txx | 3.682736e-07 | 1.795494e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.724048e-06 | 9.281692e-07 | PASS (<=5e-5) |
+| Line: Tzz | 1.782514e-07 | 1.119396e-07 | PASS (<=5e-5) |
+| Line: Vx | 3.515393e-06 | 1.646202e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.117652e-06 | 5.416483e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_import
 
@@ -1138,516 +1138,516 @@ Candidate: `dev/benchmark/output/p2_aniso_import`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_cij_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_cij_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 3.311004e-02; worst `rel_L2` = 4.775578e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.679444e-06; worst `rel_L2` = 1.630577e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.323291e-02 | 1.744221e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.612334e-02 | 2.347248e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 3.105784e-02 | 3.166504e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.878052e-02 | 1.863658e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 3.311004e-02 | 3.398754e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.776611e-02 | 2.420367e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.590601e-03 | 4.775578e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 2.268640e-03 | 1.662253e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 6.516464e-04 | 1.100484e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.624173e-04 | 7.575267e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 5.586626e-04 | 1.557929e-03 | FAIL (>1e-4) |
-| Station: Txx | 6.471669e-04 | 7.307542e-04 | FAIL (>1e-4) |
-| Station: Txz | 3.174185e-03 | 3.035725e-03 | FAIL (>1e-4) |
-| Station: Tzz | 7.155068e-04 | 8.155464e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.474957e-03 | 2.699054e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.044518e-03 | 2.367456e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.026614e-04 | 1.165111e-04 | FAIL (>1e-4) |
-| Line: Txz | 2.485296e-03 | 2.185019e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.852981e-04 | 1.775652e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.329730e-03 | 3.952605e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.643916e-03 | 1.383842e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.277059e-06 | 8.085813e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.217081e-06 | 5.035127e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.246524e-07 | 3.938633e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.552449e-07 | 3.739559e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.640182e-07 | 4.817921e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.842112e-07 | 2.759482e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.679444e-06 | 1.114591e-06 | PASS (<=5e-5) |
+| Station: Tzz | 6.014960e-07 | 2.836918e-07 | PASS (<=5e-5) |
+| Station: Vx | 7.565574e-07 | 4.743049e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.255472e-06 | 8.607111e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.893493e-07 | 9.780036e-08 | PASS (<=5e-5) |
+| Line: Txz | 1.068944e-06 | 6.780697e-07 | PASS (<=5e-5) |
+| Line: Tzz | 2.698516e-07 | 1.659114e-07 | PASS (<=5e-5) |
+| Line: Vx | 1.875006e-06 | 1.630577e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.081308e-06 | 6.019534e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_cij_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_cij_har`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_cij_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.612351e-02; worst `rel_L2` = 4.501039e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.314933e-06; worst `rel_L2` = 1.580279e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.878177e-02 | 1.528208e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.020998e-02 | 2.010577e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.209634e-02 | 2.595924e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.531259e-02 | 1.674992e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.325234e-02 | 2.790330e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.102158e-02 | 2.042041e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.096492e-03 | 4.501039e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 2.153997e-03 | 1.611785e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 5.778760e-04 | 9.923071e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.430000e-04 | 7.353920e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 5.070758e-04 | 1.396027e-03 | FAIL (>1e-4) |
-| Station: Txx | 6.248255e-04 | 6.992242e-04 | FAIL (>1e-4) |
-| Station: Txz | 2.901654e-03 | 2.827578e-03 | FAIL (>1e-4) |
-| Station: Tzz | 6.837033e-04 | 7.926802e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.353607e-03 | 2.562823e-03 | FAIL (>1e-4) |
-| Station: Vz | 1.965818e-03 | 2.290229e-03 | FAIL (>1e-4) |
-| Line: Txx | 9.925500e-05 | 1.085567e-04 | FAIL (>1e-4) |
-| Line: Txz | 2.344484e-03 | 2.022991e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.758552e-04 | 1.717036e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.112964e-03 | 3.726865e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.581671e-03 | 1.331651e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.111129e-06 | 7.821585e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.363712e-06 | 4.611585e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.369908e-07 | 4.173922e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.021035e-07 | 2.392219e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.196536e-07 | 4.002213e-07 | PASS (<=5e-5) |
+| Station: Txx | 6.704736e-07 | 3.705218e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.105435e-06 | 1.066457e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.187151e-07 | 1.386611e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.101049e-06 | 5.245316e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.177730e-06 | 6.207442e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.840168e-07 | 1.259218e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.959181e-06 | 1.130532e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.799030e-07 | 8.198655e-08 | PASS (<=5e-5) |
+| Line: Vx | 2.314933e-06 | 1.580279e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.024573e-06 | 5.560483e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_cij_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_cij_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_cij_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.217841e-01; worst `rel_L2` = 1.000548e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.735855e-06; worst `rel_L2` = 1.535736e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.399121e-01 | 5.526939e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.022260e-01 | 3.511634e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.399121e-01 | 5.526940e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.055601e-01 | 8.843288e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.248631e-01 | 5.239754e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.217841e-01 | 1.000548e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 1.417348e-01 | 5.291480e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 5.372435e-03 | 3.317869e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 6.108203e-03 | 2.674398e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 6.775700e-04 | 1.136128e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 1.350898e-03 | 1.625432e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.350011e-03 | 2.589858e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.136252e-03 | 9.740475e-04 | FAIL (>1e-4) |
-| Station: Txz | 4.182073e-03 | 3.467161e-03 | FAIL (>1e-4) |
-| Station: Tzz | 6.037079e-04 | 5.947730e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.516884e-03 | 2.358908e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.264946e-03 | 3.053493e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.968065e-04 | 1.996885e-04 | FAIL (>1e-4) |
-| Line: Txz | 3.864175e-03 | 3.620369e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.962963e-04 | 2.079445e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.385786e-03 | 5.879448e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.914686e-03 | 1.955904e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.124925e-06 | 7.432097e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.039033e-06 | 4.989793e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.246352e-07 | 3.279024e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.572623e-07 | 4.208612e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.729983e-07 | 4.292022e-07 | PASS (<=5e-5) |
+| Station: Txx | 2.978771e-07 | 2.033182e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.529248e-06 | 7.863340e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.733442e-07 | 1.787053e-07 | PASS (<=5e-5) |
+| Station: Vx | 6.886767e-07 | 3.955799e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.521716e-06 | 7.523091e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.839715e-07 | 1.403259e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.205072e-06 | 6.769636e-07 | PASS (<=5e-5) |
+| Line: Tzz | 3.598259e-07 | 1.317023e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.735855e-06 | 1.535736e-06 | PASS (<=5e-5) |
+| Line: Vz | 5.977167e-07 | 4.242530e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_tti_bond_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_bond_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 7.622285e-02; worst `rel_L2` = 9.749280e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.776725e-06; worst `rel_L2` = 1.986094e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.166071e-02 | 1.991943e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 3.016134e-02 | 2.487438e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 6.812175e-02 | 6.870859e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.470285e-02 | 2.134499e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 7.622285e-02 | 9.749280e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 3.239240e-02 | 2.607029e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.734044e-03 | 4.655854e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 2.547881e-03 | 1.977042e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 4.404409e-04 | 9.758874e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.527160e-04 | 8.609430e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 7.366245e-04 | 1.598881e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.718759e-04 | 8.836963e-04 | FAIL (>1e-4) |
-| Station: Txz | 4.798719e-03 | 4.010145e-03 | FAIL (>1e-4) |
-| Station: Tzz | 7.344070e-04 | 9.018077e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.384225e-03 | 2.940152e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.651139e-03 | 2.671578e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.134654e-04 | 1.229350e-04 | FAIL (>1e-4) |
-| Line: Txz | 3.102402e-03 | 2.564929e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.806010e-04 | 1.841438e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.343608e-03 | 4.443738e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.685021e-03 | 1.503715e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.579745e-06 | 7.679525e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 2.658114e-06 | 5.765438e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.211812e-07 | 3.585331e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.336027e-07 | 3.467833e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.608458e-07 | 4.167749e-07 | PASS (<=5e-5) |
+| Station: Txx | 6.030449e-07 | 3.334854e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.243348e-06 | 1.004708e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.158751e-07 | 1.462984e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.321646e-06 | 5.774966e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.133500e-06 | 5.675150e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.823547e-07 | 1.003138e-07 | PASS (<=5e-5) |
+| Line: Txz | 2.009021e-06 | 1.121731e-06 | PASS (<=5e-5) |
+| Line: Tzz | 3.628348e-07 | 1.385741e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.776725e-06 | 1.986094e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.354751e-06 | 6.801930e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_tti_bond_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_bond_har`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.530368e+00; worst `rel_L2` = 2.739729e-01; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.258422e-06; worst `rel_L2` = 1.856744e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.757569e-02 | 1.758462e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.265665e-02 | 2.080453e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.758104e-02 | 3.842283e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.960055e-02 | 1.860084e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.530368e+00 | 2.739729e-01 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.371567e-02 | 2.135833e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.060750e-03 | 5.203596e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 6.610643e-03 | 2.732052e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 5.248284e-04 | 1.207689e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.741705e-04 | 9.000120e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.015192e-03 | 2.259849e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.760328e-04 | 8.927201e-04 | FAIL (>1e-4) |
-| Station: Txz | 4.598029e-03 | 4.057692e-03 | FAIL (>1e-4) |
-| Station: Tzz | 7.181862e-04 | 9.000230e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.635944e-03 | 3.002777e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.611126e-03 | 2.694212e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.948648e-04 | 1.517442e-04 | FAIL (>1e-4) |
-| Line: Txz | 8.094435e-03 | 3.522134e-03 | FAIL (>1e-4) |
-| Line: Tzz | 4.127552e-04 | 2.598737e-04 | FAIL (>1e-4) |
-| Line: Vx | 1.415821e-02 | 6.960528e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.103053e-03 | 2.041549e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.030918e-06 | 7.281609e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.015946e-06 | 5.359975e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.658990e-07 | 3.311604e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.141450e-07 | 3.650945e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.409341e-07 | 4.238336e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.170106e-07 | 3.324802e-07 | PASS (<=5e-5) |
+| Station: Txz | 3.258422e-06 | 1.391961e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.158985e-07 | 1.651724e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.033907e-06 | 5.171482e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.800432e-06 | 9.051608e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.882297e-07 | 8.902828e-08 | PASS (<=5e-5) |
+| Line: Txz | 2.787532e-06 | 1.339475e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.814196e-07 | 1.094038e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.762202e-06 | 1.856744e-06 | PASS (<=5e-5) |
+| Line: Vz | 2.313984e-06 | 8.742447e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_tti_bond_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_bond_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.890071e-01; worst `rel_L2` = 1.295430e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.719110e-06; worst `rel_L2` = 2.048533e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.399121e-01 | 5.526939e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.254531e-01 | 5.202030e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.202367e-01 | 5.039300e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.890071e-01 | 1.149233e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.203625e-01 | 5.151803e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.109721e-01 | 1.295430e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 1.191758e-01 | 4.707027e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 4.402307e-03 | 3.495199e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 6.689275e-03 | 2.793130e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 9.631033e-04 | 1.360911e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 1.764975e-03 | 1.816411e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.615343e-03 | 2.579665e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.411079e-03 | 1.204304e-03 | FAIL (>1e-4) |
-| Station: Txz | 4.308252e-03 | 3.706060e-03 | FAIL (>1e-4) |
-| Station: Tzz | 6.603029e-04 | 6.465851e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.682155e-03 | 2.543234e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.969415e-03 | 2.985209e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.890724e-04 | 2.208368e-04 | FAIL (>1e-4) |
-| Line: Txz | 5.556463e-03 | 4.598917e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.863546e-04 | 2.221154e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.513747e-03 | 6.948350e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.248079e-03 | 2.059117e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 9.982295e-07 | 7.015943e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.403680e-06 | 5.159094e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.105963e-07 | 2.579648e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.114913e-07 | 4.070475e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.738853e-07 | 3.882539e-07 | PASS (<=5e-5) |
+| Station: Txx | 3.443860e-07 | 2.673732e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.843478e-06 | 9.439551e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.158382e-07 | 1.521068e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.023886e-06 | 5.040273e-07 | PASS (<=5e-5) |
+| Station: Vz | 9.332699e-07 | 5.889824e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.882039e-07 | 1.244501e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.398563e-06 | 8.943956e-07 | PASS (<=5e-5) |
+| Line: Tzz | 1.814029e-07 | 1.528521e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.719110e-06 | 2.048533e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.125774e-06 | 6.472108e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_tti_thomsen_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 8.585738e-02; worst `rel_L2` = 9.756022e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.906087e-06; worst `rel_L2` = 1.661679e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 3.895849e-02 | 3.657613e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 5.267932e-02 | 5.098916e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 4.937162e-02 | 5.668624e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 4.549136e-02 | 3.950279e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 8.585738e-02 | 9.756022e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 3.721987e-02 | 3.625519e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 8.059969e-03 | 6.590130e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.274342e-03 | 2.847847e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.084476e-03 | 1.953882e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 5.085576e-04 | 1.292833e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 9.858683e-04 | 2.637631e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.106947e-03 | 1.280755e-03 | FAIL (>1e-4) |
-| Station: Txz | 5.857196e-03 | 5.406906e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.200179e-03 | 1.469080e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.102335e-03 | 4.005437e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.193274e-03 | 3.610042e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.434018e-04 | 2.041096e-04 | FAIL (>1e-4) |
-| Line: Txz | 6.349799e-03 | 4.587473e-03 | FAIL (>1e-4) |
-| Line: Tzz | 3.070531e-04 | 3.021128e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.282959e-03 | 6.176789e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.700576e-03 | 2.476724e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.386940e-06 | 8.281195e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 9.345480e-07 | 4.970246e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.166413e-07 | 3.442357e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.454928e-07 | 3.411933e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.065544e-07 | 4.371721e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.806019e-07 | 3.335052e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.453883e-06 | 9.764688e-07 | PASS (<=5e-5) |
+| Station: Tzz | 4.343753e-07 | 2.426489e-07 | PASS (<=5e-5) |
+| Station: Vx | 9.268160e-07 | 4.482403e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.475949e-06 | 6.947250e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.837732e-07 | 1.004052e-07 | PASS (<=5e-5) |
+| Line: Txz | 2.670554e-06 | 1.189496e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.766196e-07 | 1.021571e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.906087e-06 | 1.661679e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.890405e-06 | 8.216127e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_tti_thomsen_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.762605e-02; worst `rel_L2` = 5.693302e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.405300e-06; worst `rel_L2` = 1.608135e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.548000e-02 | 2.860998e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.748677e-02 | 3.398242e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 2.512825e-02 | 3.773620e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.762605e-02 | 2.921689e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.101638e-02 | 3.959677e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.443888e-02 | 2.800854e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 7.005202e-03 | 5.693302e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 4.287204e-03 | 2.455999e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 6.648380e-04 | 1.422025e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.645629e-04 | 1.081528e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 8.303305e-04 | 2.109827e-03 | FAIL (>1e-4) |
-| Station: Txx | 9.562661e-04 | 1.109700e-03 | FAIL (>1e-4) |
-| Station: Txz | 5.107191e-03 | 4.812988e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.044544e-03 | 1.292036e-03 | FAIL (>1e-4) |
-| Station: Vx | 2.851180e-03 | 3.622195e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.810374e-03 | 3.161239e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.026912e-04 | 1.695733e-04 | FAIL (>1e-4) |
-| Line: Txz | 4.864757e-03 | 3.804280e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.649151e-04 | 2.673685e-04 | FAIL (>1e-4) |
-| Line: Vx | 5.445865e-03 | 5.438035e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.449421e-03 | 2.155368e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.220414e-06 | 8.255497e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.098672e-06 | 4.838415e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.166600e-07 | 3.495249e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.568413e-07 | 3.088289e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 4.289631e-07 | 5.050329e-07 | PASS (<=5e-5) |
+| Station: Txx | 7.469532e-07 | 2.983415e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.379649e-06 | 8.281000e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.714230e-07 | 1.996307e-07 | PASS (<=5e-5) |
+| Station: Vx | 6.458236e-07 | 4.628886e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.033150e-06 | 6.659691e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.837688e-07 | 1.079763e-07 | PASS (<=5e-5) |
+| Line: Txz | 2.309766e-06 | 9.865864e-07 | PASS (<=5e-5) |
+| Line: Tzz | 1.766689e-07 | 9.640315e-08 | PASS (<=5e-5) |
+| Line: Vx | 2.405300e-06 | 1.608135e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.122822e-06 | 5.962342e-07 | PASS (<=5e-5) |
 
 ## p2_aniso_layer_tti_thomsen_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 3.163969e-01; worst `rel_L2` = 1.482645e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.320239e-06; worst `rel_L2` = 1.441471e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.399121e-01 | 5.526939e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.218872e-01 | 9.779533e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.840157e-01 | 1.108348e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c15 | 3.163969e-01 | 1.482645e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.744627e-01 | 7.888412e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c35 | 2.532376e-01 | 1.266795e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.111779e-01 | 8.246845e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c15 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c35 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.347259e-03 | 4.393709e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 1.178016e-02 | 3.520517e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.180650e-03 | 1.800050e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.871889e-03 | 2.699658e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 2.159981e-03 | 3.611261e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.752136e-03 | 1.510534e-03 | FAIL (>1e-4) |
-| Station: Txz | 5.518899e-03 | 4.412126e-03 | FAIL (>1e-4) |
-| Station: Tzz | 8.289668e-04 | 7.956176e-04 | FAIL (>1e-4) |
-| Station: Vx | 3.443521e-03 | 3.156356e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.593593e-03 | 3.581558e-03 | FAIL (>1e-4) |
-| Line: Txx | 3.749862e-04 | 2.667569e-04 | FAIL (>1e-4) |
-| Line: Txz | 8.376072e-03 | 6.517057e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.521536e-04 | 2.909709e-04 | FAIL (>1e-4) |
-| Line: Vx | 8.442970e-03 | 8.342442e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.001774e-03 | 2.555309e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.448131e-06 | 7.676229e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.063715e-06 | 5.442936e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.166617e-07 | 3.408843e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 5.167684e-07 | 4.879996e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.788802e-07 | 4.802086e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.144126e-07 | 2.796432e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.132761e-06 | 1.201848e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.257450e-07 | 1.779310e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.090565e-06 | 4.873531e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.182906e-06 | 6.418363e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.296584e-07 | 1.200607e-07 | PASS (<=5e-5) |
+| Line: Txz | 1.691391e-06 | 9.630197e-07 | PASS (<=5e-5) |
+| Line: Tzz | 2.207735e-07 | 1.912430e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.320239e-06 | 1.441471e-06 | PASS (<=5e-5) |
+| Line: Vz | 9.434811e-07 | 6.067862e-07 | PASS (<=5e-5) |
 
 ## p2_eliso_grid_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_grid_ari`  
 Candidate: `dev/benchmark/output/p2_eliso_grid_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 5.513479e-02; worst `rel_L2` = 1.006836e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.159170e-06; worst `rel_L2` = 2.758517e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: lambda | 5.513479e-02 | 6.215562e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: mu | 4.118308e-02 | 4.465706e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: lambda | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: mu | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 9.009779e-03 | 8.470553e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 7.775660e-03 | 4.257851e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 5.030068e-04 | 1.782792e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 6.625076e-04 | 2.326608e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.480787e-03 | 3.781485e-03 | FAIL (>1e-4) |
-| Station: Exx | 7.716573e-04 | 7.433802e-04 | FAIL (>1e-4) |
-| Station: Exz | 1.071792e-02 | 7.544226e-03 | FAIL (>1e-4) |
-| Station: Ezz | 1.251443e-03 | 1.573048e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.086581e-03 | 1.162249e-03 | FAIL (>1e-4) |
-| Station: Txz | 1.071793e-02 | 7.544227e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.596981e-03 | 1.987262e-03 | FAIL (>1e-4) |
-| Station: Vx | 4.142967e-03 | 3.942486e-03 | FAIL (>1e-4) |
-| Station: Vz | 4.416390e-03 | 4.173023e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.096525e-03 | 6.293522e-04 | FAIL (>1e-4) |
-| Line: Txz | 9.256022e-03 | 1.006836e-02 | FAIL (>1e-4) |
-| Line: Tzz | 3.703294e-04 | 3.934839e-04 | FAIL (>1e-4) |
-| Line: Vx | 7.021004e-03 | 6.279734e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.310131e-03 | 2.934879e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.219570e-06 | 8.384030e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.398443e-06 | 5.319314e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.034709e-07 | 2.906138e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.047007e-07 | 3.034331e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.256493e-07 | 4.601585e-07 | PASS (<=5e-5) |
+| Station: Exx | 4.143683e-07 | 2.200535e-07 | PASS (<=5e-5) |
+| Station: Exz | 2.831591e-06 | 1.196691e-06 | PASS (<=5e-5) |
+| Station: Ezz | 2.278042e-07 | 1.421425e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.720068e-07 | 2.823008e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.834069e-06 | 1.197484e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.637719e-07 | 1.700340e-07 | PASS (<=5e-5) |
+| Station: Vx | 9.863033e-07 | 4.862400e-07 | PASS (<=5e-5) |
+| Station: Vz | 7.430669e-07 | 5.049053e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.713654e-07 | 9.691133e-08 | PASS (<=5e-5) |
+| Line: Txz | 3.159170e-06 | 2.758517e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.753869e-07 | 7.358162e-08 | PASS (<=5e-5) |
+| Line: Vx | 1.182454e-06 | 1.174068e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.302667e-06 | 6.837320e-07 | PASS (<=5e-5) |
 
 ## p2_eliso_grid_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_grid_har`  
 Candidate: `dev/benchmark/output/p2_eliso_grid_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.779118e-02; worst `rel_L2` = 7.580470e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 4.203575e-06; worst `rel_L2` = 2.688072e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: lambda | 2.779118e-02 | 3.983241e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: mu | 2.487002e-02 | 3.294235e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: lambda | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: mu | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 7.242632e-03 | 6.348933e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.787234e-03 | 3.160929e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 4.210370e-04 | 1.153059e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 5.381889e-04 | 1.799595e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.102640e-03 | 2.697636e-03 | FAIL (>1e-4) |
-| Station: Exx | 6.356553e-04 | 5.978980e-04 | FAIL (>1e-4) |
-| Station: Exz | 8.790248e-03 | 6.182983e-03 | FAIL (>1e-4) |
-| Station: Ezz | 1.053140e-03 | 1.277084e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.647993e-04 | 9.263423e-04 | FAIL (>1e-4) |
-| Station: Txz | 8.790207e-03 | 6.182983e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.331169e-03 | 1.609147e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.319312e-03 | 3.271368e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.148940e-03 | 3.230660e-03 | FAIL (>1e-4) |
-| Line: Txx | 9.047976e-04 | 5.135234e-04 | FAIL (>1e-4) |
-| Line: Txz | 7.509863e-03 | 7.580470e-03 | FAIL (>1e-4) |
-| Line: Tzz | 3.142990e-04 | 3.320390e-04 | FAIL (>1e-4) |
-| Line: Vx | 5.519789e-03 | 5.091625e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.904040e-03 | 2.452686e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.631162e-06 | 1.015144e-06 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.902303e-06 | 6.150010e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.254510e-07 | 3.039743e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.045082e-07 | 2.959788e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.441168e-07 | 4.334130e-07 | PASS (<=5e-5) |
+| Station: Exx | 6.214145e-07 | 3.658197e-07 | PASS (<=5e-5) |
+| Station: Exz | 1.944257e-06 | 1.074725e-06 | PASS (<=5e-5) |
+| Station: Ezz | 2.274724e-07 | 1.602978e-07 | PASS (<=5e-5) |
+| Station: Txx | 7.149317e-07 | 4.731077e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.940678e-06 | 1.074916e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.158921e-07 | 1.897896e-07 | PASS (<=5e-5) |
+| Station: Vx | 6.902368e-07 | 4.414779e-07 | PASS (<=5e-5) |
+| Station: Vz | 7.516839e-07 | 5.502559e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.713642e-07 | 8.319375e-08 | PASS (<=5e-5) |
+| Line: Txz | 4.203575e-06 | 2.688072e-06 | PASS (<=5e-5) |
+| Line: Tzz | 2.631585e-07 | 1.408004e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.853424e-06 | 1.929417e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.163067e-06 | 6.818963e-07 | PASS (<=5e-5) |
 
 ## p2_eliso_layer_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_layer_ari`  
 Candidate: `dev/benchmark/output/p2_eliso_layer_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 5.513479e-02; worst `rel_L2` = 1.256419e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.908362e-06; worst `rel_L2` = 2.975710e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: lambda | 5.513479e-02 | 5.716353e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: mu | 4.043508e-02 | 4.113329e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: lambda | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: mu | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 1.097539e-02 | 8.813585e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 6.524201e-03 | 3.544731e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.294940e-03 | 2.153137e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 7.434712e-04 | 1.763558e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.599555e-03 | 3.600263e-03 | FAIL (>1e-4) |
-| Station: Exx | 8.823153e-04 | 8.361592e-04 | FAIL (>1e-4) |
-| Station: Exz | 1.035397e-02 | 7.589857e-03 | FAIL (>1e-4) |
-| Station: Ezz | 1.307802e-03 | 1.488308e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.077980e-03 | 1.165820e-03 | FAIL (>1e-4) |
-| Station: Txz | 1.035397e-02 | 7.589855e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.578432e-03 | 1.840382e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.245988e-03 | 3.919562e-03 | FAIL (>1e-4) |
-| Station: Vz | 4.589329e-03 | 4.177964e-03 | FAIL (>1e-4) |
-| Line: Txx | 3.184612e-04 | 2.328939e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.126763e-02 | 1.256419e-02 | FAIL (>1e-4) |
-| Line: Tzz | 3.966277e-04 | 3.848040e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.164411e-03 | 6.645280e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.716754e-03 | 3.211530e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 2.707113e-06 | 1.105491e-06 | PASS (<=5e-5) |
+| volume.nc: Vz | 2.690690e-06 | 6.105439e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.445295e-07 | 2.731134e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.222550e-07 | 3.403272e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.940230e-07 | 4.636770e-07 | PASS (<=5e-5) |
+| Station: Exx | 2.754814e-07 | 1.758255e-07 | PASS (<=5e-5) |
+| Station: Exz | 1.643399e-06 | 9.604056e-07 | PASS (<=5e-5) |
+| Station: Ezz | 2.890041e-07 | 1.709463e-07 | PASS (<=5e-5) |
+| Station: Txx | 3.551684e-07 | 2.365944e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.628223e-06 | 9.580011e-07 | PASS (<=5e-5) |
+| Station: Tzz | 3.201580e-07 | 2.083345e-07 | PASS (<=5e-5) |
+| Station: Vx | 6.944826e-07 | 3.769073e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.298290e-06 | 5.907226e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.710060e-07 | 9.387892e-08 | PASS (<=5e-5) |
+| Line: Txz | 3.908362e-06 | 2.975710e-06 | PASS (<=5e-5) |
+| Line: Tzz | 2.601406e-07 | 9.712770e-08 | PASS (<=5e-5) |
+| Line: Vx | 2.636532e-06 | 1.781526e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.497113e-06 | 7.812881e-07 | PASS (<=5e-5) |
 
 ## p2_eliso_layer_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_layer_har`  
 Candidate: `dev/benchmark/output/p2_eliso_layer_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.720711e-02; worst `rel_L2` = 9.731114e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.813751e-06; worst `rel_L2` = 2.007796e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: lambda | 2.720711e-02 | 3.723091e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: mu | 2.487002e-02 | 3.064939e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: lambda | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: mu | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 8.103635e-03 | 6.768187e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.055215e-03 | 2.802341e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 7.642364e-04 | 1.428341e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.818384e-04 | 1.299733e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.183089e-03 | 2.645477e-03 | FAIL (>1e-4) |
-| Station: Exx | 7.306693e-04 | 6.810197e-04 | FAIL (>1e-4) |
-| Station: Exz | 8.407550e-03 | 6.146231e-03 | FAIL (>1e-4) |
-| Station: Ezz | 1.094700e-03 | 1.218179e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.684720e-04 | 9.439716e-04 | FAIL (>1e-4) |
-| Station: Txz | 8.407567e-03 | 6.146229e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.309603e-03 | 1.503930e-03 | FAIL (>1e-4) |
-| Station: Vx | 2.661408e-03 | 3.250726e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.510117e-03 | 3.284890e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.688374e-04 | 1.850092e-04 | FAIL (>1e-4) |
-| Line: Txz | 8.094320e-03 | 9.731114e-03 | FAIL (>1e-4) |
-| Line: Tzz | 3.248847e-04 | 3.182052e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.861422e-03 | 5.428045e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.242676e-03 | 2.630389e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.376052e-06 | 8.352150e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.618943e-06 | 5.814799e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 6.001464e-07 | 6.055168e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 5.145464e-07 | 4.603214e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.293612e-07 | 4.723175e-07 | PASS (<=5e-5) |
+| Station: Exx | 6.887584e-07 | 4.273481e-07 | PASS (<=5e-5) |
+| Station: Exz | 3.399855e-06 | 1.107533e-06 | PASS (<=5e-5) |
+| Station: Ezz | 2.311811e-07 | 1.641992e-07 | PASS (<=5e-5) |
+| Station: Txx | 7.818469e-07 | 5.608781e-07 | PASS (<=5e-5) |
+| Station: Txz | 3.368459e-06 | 1.107684e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.200919e-07 | 1.834836e-07 | PASS (<=5e-5) |
+| Station: Vx | 7.910264e-07 | 5.161577e-07 | PASS (<=5e-5) |
+| Station: Vz | 7.913371e-07 | 4.487756e-07 | PASS (<=5e-5) |
+| Line: Txx | 3.420188e-07 | 2.687551e-07 | PASS (<=5e-5) |
+| Line: Txz | 2.873061e-06 | 2.007796e-06 | PASS (<=5e-5) |
+| Line: Tzz | 2.602548e-07 | 1.623114e-07 | PASS (<=5e-5) |
+| Line: Vx | 3.813751e-06 | 1.689520e-06 | PASS (<=5e-5) |
+| Line: Vz | 9.667343e-07 | 6.650965e-07 | PASS (<=5e-5) |
 
 ## p2_visco_gmb_ablexp
 
@@ -1891,342 +1891,342 @@ Candidate: `dev/benchmark/output/p2_vti_code`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_cij_ari`  
 Candidate: `dev/benchmark/output/p2_vti_grid_cij_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 3.879322e-02; worst `rel_L2` = 6.906780e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.324246e-06; worst `rel_L2` = 2.178775e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.998657e-02 | 2.929637e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 3.879322e-02 | 3.528116e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 3.047726e-02 | 3.020426e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.981937e-02 | 2.983446e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.776611e-02 | 2.603636e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.894090e-03 | 4.571646e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.081419e-03 | 2.781332e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 3.852740e-04 | 1.006682e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.922481e-04 | 1.335116e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 7.150247e-04 | 2.155354e-03 | FAIL (>1e-4) |
-| Station: Txx | 9.261504e-04 | 9.945685e-04 | FAIL (>1e-4) |
-| Station: Txz | 6.900346e-03 | 4.730094e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.000603e-03 | 1.277869e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.407717e-03 | 3.225682e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.500624e-03 | 2.758089e-03 | FAIL (>1e-4) |
-| Line: Txx | 7.193400e-04 | 4.042977e-04 | FAIL (>1e-4) |
-| Line: Txz | 8.266819e-03 | 6.906780e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.549340e-04 | 2.621439e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.119971e-03 | 4.964976e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.031904e-03 | 1.902923e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.002826e-06 | 6.819033e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.760195e-06 | 6.360679e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.683941e-07 | 2.806065e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.073715e-07 | 3.171802e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 1.760078e-07 | 4.016711e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.171918e-07 | 3.165336e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.147976e-06 | 7.643734e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.161538e-07 | 1.453033e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.228338e-06 | 4.731189e-07 | PASS (<=5e-5) |
+| Station: Vz | 8.696311e-07 | 5.679740e-07 | PASS (<=5e-5) |
+| Line: Txx | 9.498589e-08 | 7.983670e-08 | PASS (<=5e-5) |
+| Line: Txz | 3.324246e-06 | 2.178775e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.806761e-07 | 9.148393e-08 | PASS (<=5e-5) |
+| Line: Vx | 2.685802e-06 | 1.578297e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.732044e-06 | 7.179221e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_cij_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_cij_har`  
 Candidate: `dev/benchmark/output/p2_vti_grid_cij_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.998657e-02; worst `rel_L2` = 6.178154e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 4.270011e-06; worst `rel_L2` = 2.516065e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.998657e-02 | 2.929637e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.616283e-02 | 2.754938e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.231558e-02 | 2.489007e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.166306e-02 | 2.500429e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.102158e-02 | 2.184431e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.153754e-03 | 4.153649e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 4.439430e-03 | 2.551213e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 3.670056e-04 | 8.552600e-04 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.072488e-04 | 1.220999e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 6.478403e-04 | 1.907159e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.366347e-04 | 9.148524e-04 | FAIL (>1e-4) |
-| Station: Txz | 6.503666e-03 | 4.399302e-03 | FAIL (>1e-4) |
-| Station: Tzz | 9.420815e-04 | 1.193973e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.123176e-03 | 3.003605e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.290337e-03 | 2.535406e-03 | FAIL (>1e-4) |
-| Line: Txx | 6.476811e-04 | 3.634986e-04 | FAIL (>1e-4) |
-| Line: Txz | 7.098194e-03 | 6.178154e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.354415e-04 | 2.461147e-04 | FAIL (>1e-4) |
-| Line: Vx | 5.587603e-03 | 4.602358e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.915870e-03 | 1.785489e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.002128e-06 | 7.459854e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 8.492415e-07 | 5.131732e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.245493e-07 | 3.509054e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.684640e-07 | 3.362350e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 1.759767e-07 | 4.245801e-07 | PASS (<=5e-5) |
+| Station: Txx | 3.447907e-07 | 2.650090e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.103240e-06 | 1.041614e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.970588e-07 | 1.808749e-07 | PASS (<=5e-5) |
+| Station: Vx | 8.643076e-07 | 5.049350e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.429596e-06 | 8.472540e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.899741e-07 | 1.191680e-07 | PASS (<=5e-5) |
+| Line: Txz | 4.270011e-06 | 2.516065e-06 | PASS (<=5e-5) |
+| Line: Tzz | 2.710378e-07 | 1.115076e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.407282e-06 | 1.770538e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.140459e-06 | 6.516008e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_cij_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_cij_loc`  
 Candidate: `dev/benchmark/output/p2_vti_grid_cij_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 1.655013e-01; worst `rel_L2` = 7.711956e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.464998e-06; worst `rel_L2` = 1.896200e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.508506e-01 | 4.586173e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.590712e-01 | 4.858117e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.565951e-01 | 4.737968e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.655013e-01 | 5.388812e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 1.295630e-01 | 3.722786e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 3.997897e-03 | 2.878462e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.289480e-03 | 2.225977e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 6.641332e-04 | 1.062500e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.227402e-04 | 6.832921e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 9.471906e-04 | 2.102989e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.618658e-04 | 8.224922e-04 | FAIL (>1e-4) |
-| Station: Txz | 4.508608e-03 | 3.015469e-03 | FAIL (>1e-4) |
-| Station: Tzz | 4.600275e-04 | 4.218122e-04 | FAIL (>1e-4) |
-| Station: Vx | 1.720275e-03 | 1.817073e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.534494e-03 | 2.255551e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.709132e-04 | 1.481038e-04 | FAIL (>1e-4) |
-| Line: Txz | 9.239395e-03 | 7.711956e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.382303e-04 | 1.352985e-04 | FAIL (>1e-4) |
-| Line: Vx | 3.803616e-03 | 4.664199e-03 | FAIL (>1e-4) |
-| Line: Vz | 1.635629e-03 | 1.444163e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.214634e-06 | 7.637956e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.650648e-06 | 6.042727e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.928145e-07 | 4.927848e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.490298e-07 | 2.815446e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.869185e-07 | 4.464338e-07 | PASS (<=5e-5) |
+| Station: Txx | 6.889415e-07 | 3.698703e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.004642e-06 | 1.117504e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.974899e-07 | 1.977364e-07 | PASS (<=5e-5) |
+| Station: Vx | 8.224422e-07 | 5.161929e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.047035e-06 | 6.279268e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.849593e-07 | 1.757754e-07 | PASS (<=5e-5) |
+| Line: Txz | 3.464998e-06 | 1.896200e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.806895e-07 | 1.098175e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.358488e-06 | 1.656179e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.555602e-06 | 7.817462e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_prem_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_prem_ari`  
 Candidate: `dev/benchmark/output/p2_vti_grid_prem_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 4.563348e-02; worst `rel_L2` = 9.720216e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 5.047487e-06; worst `rel_L2` = 2.964027e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 4.563348e-02 | 4.382489e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 3.672476e-02 | 3.096729e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 3.224999e-02 | 3.259453e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 4.118308e-02 | 4.465706e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 8.808335e-03 | 7.280242e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 6.537274e-03 | 3.486249e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 6.522985e-04 | 1.926373e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 6.181024e-04 | 1.932854e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.203674e-03 | 3.335552e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.456077e-04 | 9.572675e-04 | FAIL (>1e-4) |
-| Station: Txz | 7.425100e-03 | 5.748231e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.226859e-03 | 1.326657e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.731975e-03 | 3.738200e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.076452e-03 | 2.981069e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.084634e-03 | 6.344391e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.151654e-02 | 9.720216e-03 | FAIL (>1e-4) |
-| Line: Tzz | 3.169061e-04 | 3.146051e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.128782e-03 | 5.566016e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.502846e-03 | 2.342261e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.480517e-06 | 8.408342e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.333082e-06 | 4.567795e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.147988e-07 | 3.585239e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.067315e-07 | 3.769634e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.424220e-07 | 4.783802e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.539260e-07 | 3.217220e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.431392e-06 | 8.504167e-07 | PASS (<=5e-5) |
+| Station: Tzz | 4.253282e-07 | 2.138794e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.111140e-06 | 4.658847e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.336779e-06 | 5.890248e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.826588e-07 | 9.104096e-08 | PASS (<=5e-5) |
+| Line: Txz | 5.047487e-06 | 2.964027e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.774390e-07 | 1.259121e-07 | PASS (<=5e-5) |
+| Line: Vx | 3.304893e-06 | 1.857619e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.368813e-06 | 6.380042e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_prem_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_prem_har`  
 Candidate: `dev/benchmark/output/p2_vti_grid_prem_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.750068e-02; worst `rel_L2` = 7.340104e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.043332e-06; worst `rel_L2` = 2.044820e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.750068e-02 | 3.205475e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.509018e-02 | 2.408642e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.240012e-02 | 2.713977e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.487002e-02 | 3.294235e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 7.013808e-03 | 5.597157e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.114366e-03 | 2.710082e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 5.950318e-04 | 1.319578e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.418085e-04 | 1.600533e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 9.689340e-04 | 2.499035e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.291137e-04 | 8.309846e-04 | FAIL (>1e-4) |
-| Station: Txz | 6.518193e-03 | 4.833980e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.094345e-03 | 1.200018e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.118558e-03 | 3.169402e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.510533e-03 | 2.514219e-03 | FAIL (>1e-4) |
-| Line: Txx | 9.183014e-04 | 5.321225e-04 | FAIL (>1e-4) |
-| Line: Txz | 7.781769e-03 | 7.340104e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.786347e-04 | 2.809772e-04 | FAIL (>1e-4) |
-| Line: Vx | 5.293667e-03 | 4.789092e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.258224e-03 | 2.051982e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.596534e-06 | 7.730232e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.109643e-06 | 4.663124e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 4.296807e-07 | 4.302233e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.065276e-07 | 3.634159e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.567322e-07 | 4.482713e-07 | PASS (<=5e-5) |
+| Station: Txx | 3.956607e-07 | 2.765890e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.706759e-06 | 1.245192e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.186176e-07 | 2.028421e-07 | PASS (<=5e-5) |
+| Station: Vx | 8.480212e-07 | 5.037580e-07 | PASS (<=5e-5) |
+| Station: Vz | 7.716563e-07 | 5.213505e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.739878e-07 | 1.779751e-07 | PASS (<=5e-5) |
+| Line: Txz | 3.043332e-06 | 2.044820e-06 | PASS (<=5e-5) |
+| Line: Tzz | 3.549487e-07 | 1.945668e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.257603e-06 | 1.722377e-06 | PASS (<=5e-5) |
+| Line: Vz | 9.695068e-07 | 5.476109e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_prem_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_prem_loc`  
 Candidate: `dev/benchmark/output/p2_vti_grid_prem_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.205711e-01; worst `rel_L2` = 8.878943e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.481494e-06; worst `rel_L2` = 2.509376e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.342244e-01 | 3.939494e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.740645e-01 | 6.052792e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.191250e-01 | 3.272324e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.944012e-01 | 6.865136e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.205711e-01 | 7.073055e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 5.195087e-03 | 3.767109e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.961002e-03 | 2.506551e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 9.252230e-04 | 1.226735e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.317788e-04 | 8.551307e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.536113e-03 | 2.907287e-03 | FAIL (>1e-4) |
-| Station: Txx | 9.511192e-04 | 8.469153e-04 | FAIL (>1e-4) |
-| Station: Txz | 5.761262e-03 | 3.748633e-03 | FAIL (>1e-4) |
-| Station: Tzz | 5.483621e-04 | 4.946788e-04 | FAIL (>1e-4) |
-| Station: Vx | 1.893675e-03 | 1.872483e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.420786e-03 | 2.877263e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.770342e-04 | 1.542775e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.097184e-02 | 8.878943e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.701495e-04 | 1.467817e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.131716e-03 | 4.646663e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.258724e-03 | 1.683086e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 9.893553e-07 | 7.857095e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.805032e-06 | 5.753132e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.222107e-07 | 4.066197e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.067473e-07 | 3.818351e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.632129e-07 | 5.569402e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.745709e-07 | 2.341966e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.314690e-06 | 1.142247e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.658339e-07 | 1.399089e-07 | PASS (<=5e-5) |
+| Station: Vx | 8.708505e-07 | 5.363341e-07 | PASS (<=5e-5) |
+| Station: Vz | 9.347049e-07 | 5.846769e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.826596e-07 | 1.162247e-07 | PASS (<=5e-5) |
+| Line: Txz | 3.481494e-06 | 2.509376e-06 | PASS (<=5e-5) |
+| Line: Tzz | 2.661791e-07 | 1.510066e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.468823e-06 | 1.820734e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.648081e-06 | 7.635408e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_thomsen_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 5.285377e-02; worst `rel_L2` = 9.399992e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.416294e-06; worst `rel_L2` = 2.300761e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 4.902332e-02 | 4.924210e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 5.285377e-02 | 5.787036e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 4.713327e-02 | 4.559675e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 4.118308e-02 | 4.465706e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 9.092993e-03 | 7.692308e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 6.898607e-03 | 3.705989e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 7.584014e-04 | 2.094926e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 6.515820e-04 | 2.086998e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.119999e-03 | 3.440360e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.055702e-03 | 1.215211e-03 | FAIL (>1e-4) |
-| Station: Txz | 7.946760e-03 | 5.696880e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.407483e-03 | 1.752289e-03 | FAIL (>1e-4) |
-| Station: Vx | 4.418288e-03 | 4.117460e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.303353e-03 | 3.612669e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.240292e-03 | 7.225077e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.097389e-02 | 9.399992e-03 | FAIL (>1e-4) |
-| Line: Tzz | 3.447504e-04 | 3.665230e-04 | FAIL (>1e-4) |
-| Line: Vx | 8.191720e-03 | 6.185305e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.670129e-03 | 2.578250e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.087725e-06 | 8.897185e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.711994e-06 | 5.900096e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.286393e-07 | 4.937367e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.277574e-07 | 2.928972e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.285047e-07 | 4.660403e-07 | PASS (<=5e-5) |
+| Station: Txx | 8.090287e-07 | 4.984702e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.223907e-06 | 1.154109e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.754790e-07 | 1.967316e-07 | PASS (<=5e-5) |
+| Station: Vx | 9.548903e-07 | 5.798229e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.012522e-06 | 6.300204e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.856442e-07 | 1.145478e-07 | PASS (<=5e-5) |
+| Line: Txz | 3.416294e-06 | 2.300761e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.767498e-07 | 1.123208e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.437660e-06 | 1.357804e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.497075e-06 | 7.523166e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_thomsen_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.799260e-02; worst `rel_L2` = 6.918444e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 4.446167e-06; worst `rel_L2` = 3.278949e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.511149e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.799260e-02 | 3.505860e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.664149e-02 | 3.679493e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.774557e-02 | 3.286473e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.487002e-02 | 3.294235e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 7.272904e-03 | 5.845491e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.284965e-03 | 2.804645e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 6.470315e-04 | 1.407289e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.927031e-04 | 1.678452e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 9.163670e-04 | 2.509870e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.599069e-04 | 1.000401e-03 | FAIL (>1e-4) |
-| Station: Txz | 6.540743e-03 | 4.738558e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.233812e-03 | 1.471046e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.607977e-03 | 3.490172e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.621311e-03 | 2.914648e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.014177e-03 | 5.852634e-04 | FAIL (>1e-4) |
-| Line: Txz | 7.675715e-03 | 6.918444e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.971893e-04 | 3.143790e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.590084e-03 | 5.113210e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.377029e-03 | 2.204742e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.147152e-06 | 8.689032e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.129257e-06 | 4.814911e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.191432e-07 | 3.891217e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.063558e-07 | 3.439017e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.470235e-07 | 4.933413e-07 | PASS (<=5e-5) |
+| Station: Txx | 7.280320e-07 | 4.970422e-07 | PASS (<=5e-5) |
+| Station: Txz | 1.588210e-06 | 9.755920e-07 | PASS (<=5e-5) |
+| Station: Tzz | 4.283604e-07 | 2.833124e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.540554e-06 | 7.911298e-07 | PASS (<=5e-5) |
+| Station: Vz | 9.298425e-07 | 5.720698e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.784631e-07 | 1.297606e-07 | PASS (<=5e-5) |
+| Line: Txz | 4.446167e-06 | 3.278949e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.767932e-07 | 9.975691e-08 | PASS (<=5e-5) |
+| Line: Vx | 3.745093e-06 | 2.285008e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.192136e-06 | 5.351887e-07 | PASS (<=5e-5) |
 
 ## p2_vti_grid_thomsen_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.574163e-01; worst `rel_L2` = 8.663884e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.653243e-06; worst `rel_L2` = 1.786904e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.342244e-01 | 3.939494e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.359449e-01 | 7.918883e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.574163e-01 | 8.558066e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.801808e-01 | 6.264868e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.205711e-01 | 7.073055e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 5.173329e-03 | 3.687535e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.789832e-03 | 2.540731e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.121409e-03 | 1.356927e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.588672e-04 | 8.726540e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.390723e-03 | 2.806387e-03 | FAIL (>1e-4) |
-| Station: Txx | 9.797384e-04 | 9.045312e-04 | FAIL (>1e-4) |
-| Station: Txz | 5.105107e-03 | 3.519784e-03 | FAIL (>1e-4) |
-| Station: Tzz | 4.967981e-04 | 4.626773e-04 | FAIL (>1e-4) |
-| Station: Vx | 2.042650e-03 | 2.008191e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.957087e-03 | 2.720065e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.036836e-04 | 1.604760e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.055193e-02 | 8.663884e-03 | FAIL (>1e-4) |
-| Line: Tzz | 1.408030e-04 | 1.433019e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.685125e-03 | 4.676008e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.088362e-03 | 1.615396e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.975992e-06 | 9.814694e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.140087e-06 | 4.829515e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.643141e-07 | 3.190561e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.021848e-07 | 2.482129e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.720813e-07 | 4.554877e-07 | PASS (<=5e-5) |
+| Station: Txx | 7.275886e-07 | 2.916493e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.587297e-06 | 1.465066e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.217604e-07 | 1.889483e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.045725e-06 | 4.396250e-07 | PASS (<=5e-5) |
+| Station: Vz | 7.070988e-07 | 5.693951e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.784624e-07 | 1.390602e-07 | PASS (<=5e-5) |
+| Line: Txz | 2.360441e-06 | 1.786904e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.767693e-07 | 9.916516e-08 | PASS (<=5e-5) |
+| Line: Vx | 2.653243e-06 | 1.703933e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.215417e-06 | 6.235079e-07 | PASS (<=5e-5) |
 
 ## p2_vti_import
 
@@ -2271,340 +2271,340 @@ Candidate: `dev/benchmark/output/p2_vti_import`
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_cij_ari`  
 Candidate: `dev/benchmark/output/p2_vti_layer_cij_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 3.879322e-02; worst `rel_L2` = 7.927925e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 4.457711e-06; worst `rel_L2` = 2.413921e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.998657e-02 | 2.733837e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 3.879322e-02 | 3.275489e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 3.047726e-02 | 2.816049e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.782023e-02 | 2.810144e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.776611e-02 | 2.420367e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.978162e-03 | 5.291429e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.205276e-03 | 2.178799e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.330147e-03 | 1.910292e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.433177e-04 | 1.001766e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 7.464977e-04 | 1.882654e-03 | FAIL (>1e-4) |
-| Station: Txx | 9.167513e-04 | 1.074747e-03 | FAIL (>1e-4) |
-| Station: Txz | 5.871247e-03 | 4.841748e-03 | FAIL (>1e-4) |
-| Station: Tzz | 9.488480e-04 | 1.182029e-03 | FAIL (>1e-4) |
-| Station: Vx | 2.906082e-03 | 3.509851e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.869490e-03 | 2.834768e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.704120e-04 | 1.564558e-04 | FAIL (>1e-4) |
-| Line: Txz | 8.507191e-03 | 7.927925e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.449052e-04 | 2.450997e-04 | FAIL (>1e-4) |
-| Line: Vx | 5.197513e-03 | 5.343676e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.250225e-03 | 1.936928e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.054347e-06 | 7.514019e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 7.303292e-07 | 4.373240e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.354899e-07 | 4.775486e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.072490e-07 | 2.930415e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.661242e-07 | 4.625363e-07 | PASS (<=5e-5) |
+| Station: Txx | 6.823604e-07 | 3.640306e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.409099e-06 | 9.681143e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.962120e-07 | 2.073054e-07 | PASS (<=5e-5) |
+| Station: Vx | 9.693255e-07 | 5.275206e-07 | PASS (<=5e-5) |
+| Station: Vz | 7.452375e-07 | 4.577260e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.371692e-07 | 1.581384e-07 | PASS (<=5e-5) |
+| Line: Txz | 4.457711e-06 | 2.413921e-06 | PASS (<=5e-5) |
+| Line: Tzz | 8.964319e-08 | 7.456548e-08 | PASS (<=5e-5) |
+| Line: Vx | 3.100510e-06 | 1.630927e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.214767e-06 | 6.311639e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_cij_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_cij_har`  
 Candidate: `dev/benchmark/output/p2_vti_layer_cij_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.998657e-02; worst `rel_L2` = 7.121807e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.226092e-06; worst `rel_L2` = 2.008962e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.998657e-02 | 2.733837e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.616283e-02 | 2.579654e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.231558e-02 | 2.335379e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.085698e-02 | 2.367261e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.102158e-02 | 2.042041e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.300490e-03 | 4.918922e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 3.078091e-03 | 2.086277e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.066770e-03 | 1.597350e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.151883e-04 | 9.330293e-04 | FAIL (>1e-4) |
-| volume.nc: Txz | 6.727303e-04 | 1.668072e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.607030e-04 | 9.927596e-04 | FAIL (>1e-4) |
-| Station: Txz | 5.451140e-03 | 4.462721e-03 | FAIL (>1e-4) |
-| Station: Tzz | 8.796239e-04 | 1.106934e-03 | FAIL (>1e-4) |
-| Station: Vx | 2.695334e-03 | 3.271859e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.683965e-03 | 2.625644e-03 | FAIL (>1e-4) |
-| Line: Txx | 1.465821e-04 | 1.406751e-04 | FAIL (>1e-4) |
-| Line: Txz | 7.309530e-03 | 7.121807e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.254758e-04 | 2.308479e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.802828e-03 | 4.954706e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.129669e-03 | 1.809834e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 2.135917e-06 | 8.186531e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.183714e-06 | 5.007749e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.258227e-07 | 3.129014e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.100970e-07 | 2.667020e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.660634e-07 | 4.524009e-07 | PASS (<=5e-5) |
+| Station: Txx | 5.119296e-07 | 3.072899e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.452387e-06 | 1.356984e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.231140e-07 | 1.730088e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.212903e-06 | 5.406289e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.491117e-06 | 7.573335e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.897272e-07 | 9.196040e-08 | PASS (<=5e-5) |
+| Line: Txz | 3.226092e-06 | 2.008962e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.793048e-07 | 9.783772e-08 | PASS (<=5e-5) |
+| Line: Vx | 2.121360e-06 | 1.815071e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.041424e-06 | 6.353734e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_cij_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_cij_loc`  
 Candidate: `dev/benchmark/output/p2_vti_layer_cij_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 1.717506e-01; worst `rel_L2` = 1.395946e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 4.098073e-06; worst `rel_L2` = 2.578008e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.562797e-01 | 6.415158e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.717506e-01 | 6.879793e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.632307e-01 | 6.630312e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.665362e-01 | 7.436080e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 1.417348e-01 | 5.291480e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 5.808970e-03 | 3.837743e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 8.203415e-03 | 3.197149e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.057781e-03 | 1.508822e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 2.363184e-03 | 2.248369e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.868324e-03 | 3.158588e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.704522e-03 | 1.402868e-03 | FAIL (>1e-4) |
-| Station: Txz | 6.286272e-03 | 5.122207e-03 | FAIL (>1e-4) |
-| Station: Tzz | 7.672081e-04 | 7.525945e-04 | FAIL (>1e-4) |
-| Station: Vx | 3.364018e-03 | 3.085137e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.697343e-03 | 3.329019e-03 | FAIL (>1e-4) |
-| Line: Txx | 3.387326e-04 | 2.596586e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.458759e-02 | 1.395946e-02 | FAIL (>1e-4) |
-| Line: Tzz | 2.481591e-04 | 2.744289e-04 | FAIL (>1e-4) |
-| Line: Vx | 7.791133e-03 | 8.130004e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.647588e-03 | 2.462003e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 9.758826e-07 | 7.223101e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.175212e-06 | 5.142014e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.236807e-07 | 3.186506e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.267166e-07 | 4.130875e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.990230e-07 | 4.983700e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.263223e-07 | 2.653569e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.269003e-06 | 1.160082e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.231030e-07 | 2.148780e-07 | PASS (<=5e-5) |
+| Station: Vx | 5.964884e-07 | 4.065646e-07 | PASS (<=5e-5) |
+| Station: Vz | 7.440648e-07 | 5.520884e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.896898e-07 | 1.146618e-07 | PASS (<=5e-5) |
+| Line: Txz | 4.098073e-06 | 2.578008e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.792733e-07 | 1.103168e-07 | PASS (<=5e-5) |
+| Line: Vx | 3.196112e-06 | 1.682032e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.387746e-06 | 6.878170e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_prem_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_prem_ari`  
 Candidate: `dev/benchmark/output/p2_vti_layer_prem_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 4.563348e-02; worst `rel_L2` = 1.076399e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.639416e-06; worst `rel_L2` = 2.441489e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 4.563348e-02 | 4.044535e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 3.672476e-02 | 2.870976e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.791448e-02 | 3.080883e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 4.043508e-02 | 4.113329e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 8.884660e-03 | 7.631669e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 5.390337e-03 | 2.835555e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 9.434716e-04 | 1.995748e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 4.526456e-04 | 1.361479e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.207366e-03 | 3.351061e-03 | FAIL (>1e-4) |
-| Station: Txx | 8.846044e-04 | 1.014095e-03 | FAIL (>1e-4) |
-| Station: Txz | 7.069196e-03 | 6.129862e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.168863e-03 | 1.256190e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.338236e-03 | 3.836674e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.752880e-03 | 3.208696e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.607677e-04 | 2.217168e-04 | FAIL (>1e-4) |
-| Line: Txz | 9.788839e-03 | 1.076399e-02 | FAIL (>1e-4) |
-| Line: Tzz | 3.331898e-04 | 3.108791e-04 | FAIL (>1e-4) |
-| Line: Vx | 5.285230e-03 | 6.006390e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.859624e-03 | 2.589803e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.030019e-06 | 8.166219e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 7.875946e-07 | 4.651565e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 4.814723e-07 | 6.194226e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.155888e-07 | 2.650184e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.467092e-07 | 4.828386e-07 | PASS (<=5e-5) |
+| Station: Txx | 8.633541e-07 | 4.374255e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.360886e-06 | 1.108442e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.751336e-07 | 1.957768e-07 | PASS (<=5e-5) |
+| Station: Vx | 7.401940e-07 | 5.312673e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.085859e-06 | 6.344905e-07 | PASS (<=5e-5) |
+| Line: Txx | 3.646065e-07 | 2.330337e-07 | PASS (<=5e-5) |
+| Line: Txz | 3.639416e-06 | 2.441489e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.756867e-07 | 1.018024e-07 | PASS (<=5e-5) |
+| Line: Vx | 3.119764e-06 | 1.862198e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.629350e-06 | 6.339268e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_prem_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_prem_har`  
 Candidate: `dev/benchmark/output/p2_vti_layer_prem_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.750068e-02; worst `rel_L2` = 8.813779e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 4.287379e-06; worst `rel_L2` = 2.470180e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.750068e-02 | 2.989624e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.509018e-02 | 2.252267e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.082057e-02 | 2.575152e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.487002e-02 | 3.064939e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.803870e-03 | 6.031144e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 4.457800e-03 | 2.377264e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 7.483154e-04 | 1.598160e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.273589e-04 | 1.104960e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 9.483058e-04 | 2.534345e-03 | FAIL (>1e-4) |
-| Station: Txx | 7.547892e-04 | 8.888503e-04 | FAIL (>1e-4) |
-| Station: Txz | 6.069013e-03 | 5.106613e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.026551e-03 | 1.131008e-03 | FAIL (>1e-4) |
-| Station: Vx | 2.777796e-03 | 3.264560e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.421743e-03 | 2.688609e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.147257e-04 | 1.789483e-04 | FAIL (>1e-4) |
-| Line: Txz | 7.748326e-03 | 8.813779e-03 | FAIL (>1e-4) |
-| Line: Tzz | 2.849691e-04 | 2.719482e-04 | FAIL (>1e-4) |
-| Line: Vx | 4.617950e-03 | 5.186010e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.569156e-03 | 2.223267e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.195692e-06 | 8.474902e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.023289e-06 | 4.161904e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 4.280636e-07 | 4.746280e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.054258e-07 | 2.692031e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.464225e-07 | 4.957850e-07 | PASS (<=5e-5) |
+| Station: Txx | 7.069521e-07 | 3.371065e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.516738e-06 | 9.451367e-07 | PASS (<=5e-5) |
+| Station: Tzz | 2.142889e-07 | 1.496178e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.015376e-06 | 4.628253e-07 | PASS (<=5e-5) |
+| Station: Vz | 1.087793e-06 | 6.005805e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.734561e-07 | 1.801161e-07 | PASS (<=5e-5) |
+| Line: Txz | 4.287379e-06 | 2.470180e-06 | PASS (<=5e-5) |
+| Line: Tzz | 2.636162e-07 | 1.143458e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.556848e-06 | 1.550929e-06 | PASS (<=5e-5) |
+| Line: Vz | 8.576242e-07 | 6.148732e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_prem_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_prem_loc`  
 Candidate: `dev/benchmark/output/p2_vti_layer_prem_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.449488e-01; worst `rel_L2` = 1.750183e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.964747e-06; worst `rel_L2` = 2.407907e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.399121e-01 | 5.526939e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 1.931822e-01 | 8.663941e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 1.472471e-01 | 4.805927e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 1.995356e-01 | 9.421018e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.449488e-01 | 9.985689e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.698404e-03 | 4.568519e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 1.251431e-02 | 3.598033e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.083324e-03 | 1.719463e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.084765e-03 | 2.863120e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 2.493649e-03 | 4.018336e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.774285e-03 | 1.477338e-03 | FAIL (>1e-4) |
-| Station: Txz | 7.244867e-03 | 6.156145e-03 | FAIL (>1e-4) |
-| Station: Tzz | 9.001090e-04 | 8.293473e-04 | FAIL (>1e-4) |
-| Station: Vx | 3.650264e-03 | 3.252914e-03 | FAIL (>1e-4) |
-| Station: Vz | 4.393217e-03 | 4.347302e-03 | FAIL (>1e-4) |
-| Line: Txx | 3.762410e-04 | 2.853395e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.968817e-02 | 1.750183e-02 | FAIL (>1e-4) |
-| Line: Tzz | 3.040066e-04 | 3.273812e-04 | FAIL (>1e-4) |
-| Line: Vx | 8.178466e-03 | 8.548045e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.432254e-03 | 2.902604e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.118531e-06 | 8.068305e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 7.835795e-07 | 4.206901e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.140338e-07 | 3.109957e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 2.054349e-07 | 3.579545e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.938028e-07 | 4.920895e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.707575e-07 | 3.140052e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.950026e-06 | 1.047298e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.214101e-07 | 1.966139e-07 | PASS (<=5e-5) |
+| Station: Vx | 9.201227e-07 | 5.925494e-07 | PASS (<=5e-5) |
+| Station: Vz | 6.016918e-07 | 4.444444e-07 | PASS (<=5e-5) |
+| Line: Txx | 1.822901e-07 | 9.899724e-08 | PASS (<=5e-5) |
+| Line: Txz | 3.964747e-06 | 2.407907e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.757010e-07 | 1.161610e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.265123e-06 | 1.489928e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.084657e-06 | 5.756320e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_thomsen_ari
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_ari`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 5.285377e-02; worst `rel_L2` = 1.117107e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 2.551938e-06; worst `rel_L2` = 2.080878e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 4.902332e-02 | 4.546973e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 5.285377e-02 | 5.329338e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 4.713327e-02 | 4.204456e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 4.043508e-02 | 4.113329e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 9.249576e-03 | 8.025529e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 6.118265e-03 | 3.154999e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.093567e-03 | 2.304489e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 7.420380e-04 | 1.585670e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 1.222922e-03 | 3.396002e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.132608e-03 | 1.269250e-03 | FAIL (>1e-4) |
-| Station: Txz | 7.261185e-03 | 6.194454e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.357599e-03 | 1.651277e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.753020e-03 | 4.258016e-03 | FAIL (>1e-4) |
-| Station: Vz | 3.382518e-03 | 3.647105e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.971292e-04 | 2.515436e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.272063e-02 | 1.117107e-02 | FAIL (>1e-4) |
-| Line: Tzz | 3.617173e-04 | 3.612007e-04 | FAIL (>1e-4) |
-| Line: Vx | 6.916292e-03 | 6.432551e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.105852e-03 | 2.885896e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.035298e-06 | 7.761566e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.705594e-06 | 5.105480e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 1.261779e-07 | 3.169593e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 4.112509e-07 | 4.691059e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 2.004169e-07 | 4.609143e-07 | PASS (<=5e-5) |
+| Station: Txx | 3.195881e-07 | 1.994355e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.551938e-06 | 9.126729e-07 | PASS (<=5e-5) |
+| Station: Tzz | 4.337896e-07 | 1.889445e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.128231e-06 | 5.132549e-07 | PASS (<=5e-5) |
+| Station: Vz | 9.429974e-07 | 5.294122e-07 | PASS (<=5e-5) |
+| Line: Txx | 9.265653e-08 | 7.840851e-08 | PASS (<=5e-5) |
+| Line: Txz | 2.505240e-06 | 2.080878e-06 | PASS (<=5e-5) |
+| Line: Tzz | 2.185867e-07 | 2.126341e-07 | PASS (<=5e-5) |
+| Line: Vx | 1.890914e-06 | 1.411569e-06 | PASS (<=5e-5) |
+| Line: Vz | 8.805478e-07 | 6.333918e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_thomsen_har
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_har`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 2.799260e-02; worst `rel_L2` = 8.776929e-03; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.144224e-06; worst `rel_L2` = 1.913227e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 2.612351e-02 | 2.347249e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.799260e-02 | 3.275759e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 2.664149e-02 | 3.444446e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.774557e-02 | 3.064030e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.487002e-02 | 3.064939e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 7.314223e-03 | 6.297286e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 4.844048e-03 | 2.590109e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 8.236952e-04 | 1.744217e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.990667e-04 | 1.193396e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 9.191804e-04 | 2.525168e-03 | FAIL (>1e-4) |
-| Station: Txx | 9.306345e-04 | 1.054061e-03 | FAIL (>1e-4) |
-| Station: Txz | 5.961233e-03 | 5.057812e-03 | FAIL (>1e-4) |
-| Station: Tzz | 1.160113e-03 | 1.384117e-03 | FAIL (>1e-4) |
-| Station: Vx | 3.066943e-03 | 3.603354e-03 | FAIL (>1e-4) |
-| Station: Vz | 2.790827e-03 | 2.964283e-03 | FAIL (>1e-4) |
-| Line: Txx | 2.318356e-04 | 1.961580e-04 | FAIL (>1e-4) |
-| Line: Txz | 9.143045e-03 | 8.776929e-03 | FAIL (>1e-4) |
-| Line: Tzz | 3.027366e-04 | 3.046916e-04 | FAIL (>1e-4) |
-| Line: Vx | 5.633581e-03 | 5.379736e-03 | FAIL (>1e-4) |
-| Line: Vz | 2.752279e-03 | 2.409302e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.219005e-06 | 8.081747e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.424826e-06 | 5.436212e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 3.274452e-07 | 3.687844e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 1.413126e-07 | 2.857767e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 3.085602e-07 | 4.546583e-07 | PASS (<=5e-5) |
+| Station: Txx | 4.797909e-07 | 3.464397e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.886028e-06 | 1.545989e-06 | PASS (<=5e-5) |
+| Station: Tzz | 3.251894e-07 | 1.885901e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.047389e-06 | 4.887371e-07 | PASS (<=5e-5) |
+| Station: Vz | 6.663386e-07 | 4.602011e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.779664e-07 | 1.437996e-07 | PASS (<=5e-5) |
+| Line: Txz | 3.144224e-06 | 1.913227e-06 | PASS (<=5e-5) |
+| Line: Tzz | 1.749417e-07 | 8.576565e-08 | PASS (<=5e-5) |
+| Line: Vx | 2.658002e-06 | 1.407819e-06 | PASS (<=5e-5) |
+| Line: Vz | 7.212579e-07 | 5.172810e-07 | PASS (<=5e-5) |
 
 ## p2_vti_layer_thomsen_loc
 
 Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_loc`
 
-- Overall: **FAIL**; worst `max_abs/max|ref|` = 3.041347e-01; worst `rel_L2` = 1.671892e-02; structural check (dims/vars/attrs/file sets): PASS
+- Overall: **PASS**; worst `max_abs/max|ref|` = 3.425135e-06; worst `rel_L2` = 2.454683e-06; structural check (dims/vars/attrs/file sets): PASS
 
 | Component | max_abs/max|ref| | rel_L2 | Result |
 |---|---|---|---|
 | coord_px0_pz0.nc: x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | coord_px0_pz0.nc: z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| media_px0_pz0.nc: rho | 1.399121e-01 | 5.526939e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c11 | 2.559173e-01 | 1.115851e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c13 | 3.041347e-01 | 1.215886e-02 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c33 | 2.010425e-01 | 8.976413e-03 | FAIL (>1e-4) |
-| media_px0_pz0.nc: c55 | 2.449488e-01 | 9.985689e-03 | FAIL (>1e-4) |
+| media_px0_pz0.nc: rho | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c11 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c13 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c33 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
+| media_px0_pz0.nc: c55 | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: jac | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: xi_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_x | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | metric_px0_pz0.nc: zeta_z | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
 | volume.nc: time | 0.000000e+00 | 0.000000e+00 | PASS (<=5e-5) |
-| volume.nc: Vx | 6.919194e-03 | 4.464701e-03 | FAIL (>1e-4) |
-| volume.nc: Vz | 1.282082e-02 | 3.703463e-03 | FAIL (>1e-4) |
-| volume.nc: Txx | 1.127419e-03 | 1.764158e-03 | FAIL (>1e-4) |
-| volume.nc: Tzz | 3.118527e-03 | 2.879368e-03 | FAIL (>1e-4) |
-| volume.nc: Txz | 2.399213e-03 | 3.921369e-03 | FAIL (>1e-4) |
-| Station: Txx | 1.834891e-03 | 1.490448e-03 | FAIL (>1e-4) |
-| Station: Txz | 7.478254e-03 | 5.757975e-03 | FAIL (>1e-4) |
-| Station: Tzz | 9.185363e-04 | 8.182603e-04 | FAIL (>1e-4) |
-| Station: Vx | 3.760450e-03 | 3.309076e-03 | FAIL (>1e-4) |
-| Station: Vz | 4.538663e-03 | 4.004876e-03 | FAIL (>1e-4) |
-| Line: Txx | 3.396730e-04 | 2.844445e-04 | FAIL (>1e-4) |
-| Line: Txz | 1.931783e-02 | 1.671892e-02 | FAIL (>1e-4) |
-| Line: Tzz | 3.019310e-04 | 3.221642e-04 | FAIL (>1e-4) |
-| Line: Vx | 7.899288e-03 | 8.541728e-03 | FAIL (>1e-4) |
-| Line: Vz | 3.255822e-03 | 2.834629e-03 | FAIL (>1e-4) |
+| volume.nc: Vx | 1.711388e-06 | 8.661623e-07 | PASS (<=5e-5) |
+| volume.nc: Vz | 1.165481e-06 | 5.227580e-07 | PASS (<=5e-5) |
+| volume.nc: Txx | 2.183121e-07 | 3.412910e-07 | PASS (<=5e-5) |
+| volume.nc: Tzz | 3.340937e-07 | 4.387793e-07 | PASS (<=5e-5) |
+| volume.nc: Txz | 1.878814e-07 | 4.637266e-07 | PASS (<=5e-5) |
+| Station: Txx | 6.392513e-07 | 3.309982e-07 | PASS (<=5e-5) |
+| Station: Txz | 2.484230e-06 | 1.298483e-06 | PASS (<=5e-5) |
+| Station: Tzz | 2.981029e-07 | 1.742083e-07 | PASS (<=5e-5) |
+| Station: Vx | 1.070337e-06 | 5.089054e-07 | PASS (<=5e-5) |
+| Station: Vz | 8.885727e-07 | 6.310280e-07 | PASS (<=5e-5) |
+| Line: Txx | 2.778961e-07 | 1.663561e-07 | PASS (<=5e-5) |
+| Line: Txz | 3.425135e-06 | 2.454683e-06 | PASS (<=5e-5) |
+| Line: Tzz | 4.372208e-07 | 2.933863e-07 | PASS (<=5e-5) |
+| Line: Vx | 2.129108e-06 | 1.375442e-06 | PASS (<=5e-5) |
+| Line: Vz | 1.024653e-06 | 6.028432e-07 | PASS (<=5e-5) |
 

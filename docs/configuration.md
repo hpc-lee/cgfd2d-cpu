@@ -121,6 +121,15 @@ When `grid_file` contains only one layer (`NL == 1`), `har` and `ari` have
 no inter-layer interface to average across; the run emits a runtime warning
 and the result is the same as `loc`.
 
+Interface/elevation matching and coordinate-node snapping use the legacy
+fixed length tolerance `|a - b| < 1.0` (in the model's length units). This
+tolerance is not scale-invariant and depends on the length unit: models built
+in metres with metre-scale grid spacing are unaffected, while models using
+kilometres or grids with spacing far smaller than 1 should take care because
+values within 1.0 model unit of an interface or snap coordinate can be
+treated as coincident. The fixed value is kept to match the reference
+results and is not configurable.
+
 For `type: "viscoelastic_iso"`, a `viscoelastic` object is required:
 
 | Key | Type | Description |

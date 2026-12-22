@@ -66,27 +66,6 @@ GridFieldCache::GridFieldCache(const GridModel& gm, int media_type) {
   }
 }
 
-namespace {
-
-float vertical_spacing_near(const SmallVec<float, 16>& elevation, int NI,
-                            int mi) {
-  if (mi < 0 || NI < 2) return 0.0f;
-  auto gap = [&](int a, int b) {
-    return std::fabs(elevation[a] - elevation[b]);
-  };
-  if (mi + 1 < NI && gap(mi + 1, mi) > 0.0f) return gap(mi + 1, mi);
-  if (mi > 0 && gap(mi, mi - 1) > 0.0f) return gap(mi, mi - 1);
-  for (int r = mi + 1; r < NI; r++) {
-    if (gap(r, r - 1) > 0.0f) return gap(r, r - 1);
-  }
-  for (int r = mi - 1; r > 0; r--) {
-    if (gap(r, r - 1) > 0.0f) return gap(r, r - 1);
-  }
-  return gap(0, NI - 1);
-}
-
-} // namespace
-
 int assign_grid_point(size_t ix, size_t iz, const Point2& A,
                       const GridFieldCache& cache,
                       const std::vector<float>& xvec,
@@ -115,9 +94,8 @@ int assign_grid_point(size_t ix, size_t iz, const Point2& A,
   }
   int mi = findLastGreaterEqualIndex(static_cast<float>(A.z),
                                      elevation.data(), NI);
-  float vertical_spacing = vertical_spacing_near(elevation, NI, mi);
   if (is_layer_row(mi) &&
-      isEqual(static_cast<float>(A.z), elevation[mi], vertical_spacing)) {
+      isEqual(static_cast<float>(A.z), elevation[mi])) {
     isPointOnInter = 1;
   }
   float dis_r = 1.0 / 2.0;
@@ -143,7 +121,7 @@ int assign_grid_point(size_t ix, size_t iz, const Point2& A,
     }
   } else {
     if (mi > 0 &&
-        isEqual(elevation[mi], static_cast<float>(A.z), vertical_spacing) &&
+        isEqual(elevation[mi], static_cast<float>(A.z)) &&
         is_layer_row(mi)) {
       mi--;
       dis_r = 1.0 / 2.0;
