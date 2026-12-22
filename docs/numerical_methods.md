@@ -281,7 +281,8 @@ contiguous, float32 (or int32 for index tables). The C++ module exposes
 (`exchange_halo_begin`, `onestage`, `rk_combine`, `exchange_halo_send`,
 `exchange_halo_finish`, `apply_ablexp`, `zero_edge`, `rotate_levels`,
 `sample_step`, `finish_chunk`), `Simulation.run_chunk`, and `metadata`,
-plus the test-only helpers `_policy_rates` and `_media_tables`. `_policy_rates` exists only for
+plus `Medium.raw_component/set_gmb_coeffs/nmaxwell` for Python GMB setup and
+the test-only helpers `_debug_wavefield`, `_policy_rates`, and `_media_tables`. `_policy_rates` exists only for
 `tests/test_media_policy_consistency.py`: keeping it in the production
 extension lets the tests call the compiled policy formulas directly instead
 of duplicating them in Python. `_media_tables` exists only for
@@ -290,13 +291,17 @@ lists against the metadata used by the standalone converter. Neither helper
 is used by the simulation or CLI or is part of the user-facing simulation
 interface.
 
-Grid media (`.md2grd`) are layered regular tables read directly in C++
-(`media_file.cpp`), as are imported medium NetCDF components. Pointwise
-evaluation (`loc`), harmonic/arithmetic cell averaging (`har`/`ari`), and all
-medium interpolation are implemented in C++ (`media_eval.cpp`,
-`media_grid.cpp`); `har`/`ari` subdivide cells
-crossing an interface between the repeated-elevation boundary rows into
-81 subpoints and average the non-interface values. The `tti` equivalent
-method was removed; TTI media types remain supported as parameter formats.
-Layer descriptions are converted externally to `.md2grd` by
-`cgfd2d/prepare_medium.py`.
+Grid-media `.md2grd` text reading, format checking and FP32 x-range selection
+are implemented in Python (`cgfd2d/io/media.py`), as is imported medium
+NetCDF reading (`cgfd2d/io/netcdf.py`, including MPI local slicing and
+physical ghost symmetry).  Boundary coefficients (CFSPML profiles, ABLEXP
+masks, free-surface matrices) are computed once in `cgfd2d/boundary.py`
+(using torch and mpi4py geometry reductions), and GMB viscoelastic
+coefficients are computed once in `cgfd2d/gmb.py`.  The C++ side keeps the
+medium container and the per-point grid evaluation (`loc`), harmonic/
+arithmetic cell averaging (`har`/`ari`), parameter-to-stiffness conversion,
+and all time-step kernels; `har`/`ari` subdivide cells crossing an interface
+between the repeated-elevation boundary rows into 81 subpoints and average
+the non-interface values. The `tti` equivalent method was removed; TTI media
+types remain supported as parameter formats. Layer descriptions are converted
+externally to `.md2grd` by `cgfd2d/prepare_medium.py`.

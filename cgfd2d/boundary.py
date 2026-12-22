@@ -185,13 +185,10 @@ def _ablexp_masks(indices, vel, dt, num_lay, dh):
 
 
 def _free_surface_matrix(inputs, md, nx):
-    """Compute vecVx2Vz/vecA for the top physical row (elastic media)."""
+    """Compute vecVx2Vz for the top physical row (elastic media)."""
     comps = md.export()
     if "kappa" in comps:
-        return (
-            torch.zeros(nx * 4, dtype=torch.float32),
-            torch.zeros(nx * 4, dtype=torch.float32),
-        )
+        return torch.zeros(nx * 4, dtype=torch.float32)
     ni1, ni2, nk2 = inputs.ni1, inputs.ni2, inputs.nk2
     xi_x = inputs.xi_x[nk2, ni1:ni2 + 1]
     xi_z = inputs.xi_z[nk2, ni1:ni2 + 1]
@@ -284,15 +281,7 @@ def _free_surface_matrix(inputs, md, nx):
         [AB[0][0], AB[0][1], AB[1][0], AB[1][1]], dim=1
     ).reshape(-1)
     vec[ni1 * 4:(ni2 + 1) * 4] = mat
-    vecA = torch.zeros(nx * 4, dtype=torch.float32)
-    # store_A is true only for viscoelastic GMB; not used by kernels, but
-    # reproduce the stored inverted-A matrix for coefficient comparison.
-    if "Qp" in comps:
-        a_mat = torch.stack(
-            [A[0][0], A[0][1], A[1][0], A[1][1]], dim=1
-        ).reshape(-1)
-        vecA[ni1 * 4:(ni2 + 1) * 4] = a_mat
-    return vec.contiguous(), vecA.contiguous()
+    return vec.contiguous()
 
 
 def prepare_boundary(boundary_params: Dict[str, Any], inputs, md, dt: float,
@@ -506,13 +495,11 @@ def prepare_boundary(boundary_params: Dict[str, Any], inputs, md, dt: float,
 
     if is_enable_free == 1:
         if sides[(1, 1)][2] == 1:
-            vec, vec_a = _free_surface_matrix(inputs, md, nx)
+            vec = _free_surface_matrix(inputs, md, nx)
         else:
             vec = torch.zeros(nx * 4, dtype=torch.float32)
-            vec_a = torch.zeros(nx * 4, dtype=torch.float32)
     else:
         vec = torch.zeros(0, dtype=torch.float32)
-        vec_a = torch.zeros(0, dtype=torch.float32)
 
     return {
         "pml": pml_data,
@@ -520,5 +507,4 @@ def prepare_boundary(boundary_params: Dict[str, Any], inputs, md, dt: float,
         "ablexp_Ex": ex.contiguous(),
         "ablexp_Ez": ez.contiguous(),
         "vecVx2Vz": vec.contiguous(),
-        "vecA": vec_a.contiguous(),
     }

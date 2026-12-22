@@ -182,12 +182,36 @@ def write_media_file(directory: str, components: Dict[str, torch.Tensor],
             )
 
 
+def _symmetrize_component(arr: torch.Tensor, inputs) -> None:
+    """Apply physical-outer-side geometric symmetry to a local array."""
+    ni1, ni2 = int(inputs.ni1), int(inputs.ni2)
+    nk1, nk2 = int(inputs.nk1), int(inputs.nk2)
+    nx, nz = int(inputs.nx), int(inputs.nz)
+    if bool(inputs.physical_left):
+        idx = torch.arange(0, ni1, dtype=torch.int64)
+        arr[:, :ni1] = 2.0 * arr[:, ni1:ni1 + 1] - arr[:, 2 * ni1 - idx]
+    if bool(inputs.physical_right):
+        idx = torch.arange(ni2 + 1, nx, dtype=torch.int64)
+        arr[:, ni2 + 1:] = (
+            2.0 * arr[:, ni2:ni2 + 1] - arr[:, 2 * ni2 - idx]
+        )
+    if bool(inputs.physical_bottom):
+        idx = torch.arange(0, nk1, dtype=torch.int64)
+        arr[:nk1, :] = 2.0 * arr[nk1:nk1 + 1, :] - arr[2 * nk1 - idx, :]
+    if bool(inputs.physical_top):
+        idx = torch.arange(nk2 + 1, nz, dtype=torch.int64)
+        arr[nk2 + 1:, :] = (
+            2.0 * arr[nk2:nk2 + 1, :] - arr[2 * nk2 - idx, :]
+        )
+
+
 def attach_imported_medium_components(inputs, params: Dict[str, Any]) -> None:
     """Read imported medium components in Python and attach to build params.
 
     Under MPI only the local physical region plus the three ghost layers is
-    read from the shared NetCDF file using start/count slicing.  The C++
-    binding passes each slice to Medium::set_component_physical_region.
+    read from the shared NetCDF file using start/count slicing.  Physical
+    outer ghost cells are symmetrized in Python (torch FP32) and the full
+    local block is passed to Medium::set_component_physical_region.
     """
     from .media import medium_component_names
 
@@ -203,6 +227,7 @@ def attach_imported_medium_components(inputs, params: Dict[str, Any]) -> None:
     gk0 = int(getattr(inputs, "gk0", 0))
     fdx = int(getattr(inputs, "fdx_nghosts", 3))
     fdz = int(getattr(inputs, "fdz_nghosts", 3))
+    nx, nz = int(inputs.nx), int(inputs.nz)
     gi_first = max(0, gi0 - fdx)
     gi_end = min(global_ni, gi0 + int(inputs.ni) + fdx)
     gk_first = max(0, gk0 - fdz)
@@ -217,6 +242,9 @@ def attach_imported_medium_components(inputs, params: Dict[str, Any]) -> None:
         raise RuntimeError(
             f"Error: cannot open media file {path}: {exc}"
         ) from exc
+    # Local full-array offsets of the clipped physical slice.
+    k0_local = gk_first - (gk0 - fdz)
+    i0_local = gi_first - (gi0 - fdx)
     components = {}
     with ds:
         _read_dataset(ds)
@@ -232,8 +260,14 @@ def attach_imported_medium_components(inputs, params: Dict[str, Any]) -> None:
                 raise RuntimeError(
                     "imported medium component shape mismatch: " + name
                 )
-            components[name] = _to_tensor(
+            arr = torch.zeros((nz, nx), dtype=torch.float32)
+            arr[
+                k0_local:k0_local + data_nk,
+                i0_local:i0_local + data_ni,
+            ] = _to_tensor(
                 var[gk_first:gk_end, gi_first:gi_end]
-            ).contiguous()
+            )
+            _symmetrize_component(arr, inputs)
+            components[name] = arr.contiguous()
     params["components"] = components
-    params["region"] = [gi_first, gk_first, data_ni, data_nk]
+    params["region"] = [gi0 - fdx, gk0 - fdz, nx, nz]

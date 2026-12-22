@@ -60,14 +60,12 @@ void Boundary::load(const Grid& gd, const BoundaryConfig& cfg,
   ablexp_Ex = data.ablexp_Ex;
   ablexp_Ez = data.ablexp_Ez;
   vecVx2Vz = data.vecVx2Vz;
-  vecA = data.vecA;
   if (static_cast<int>(ablexp_Ex.size()) != nx ||
       static_cast<int>(ablexp_Ez.size()) != nz) {
     throw std::runtime_error("boundary ABLEXP mask size mismatch");
   }
   if (is_enable_free == 1 &&
-      (static_cast<int>(vecVx2Vz.size()) != nx * 4 ||
-       static_cast<int>(vecA.size()) != nx * 4)) {
+      static_cast<int>(vecVx2Vz.size()) != nx * 4) {
     throw std::runtime_error("boundary free-surface matrix size mismatch");
   }
 }

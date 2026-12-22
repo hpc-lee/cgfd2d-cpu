@@ -44,9 +44,6 @@ struct Medium {
                         float fmax);
   void set_visco_Qs_freq(float f) { visco_Qs_freq = f; }
 
-  // Import helper
-  void set_component_physical(const Grid& g, const std::string& name,
-                              const float* phys);
   // Local MPI import helper: data covers global physical indices
   // [gi_first, gi_first+data_ni) x [gk_first, gk_first+data_nk).  Points
   // outside the supplied global physical range are zero before physical

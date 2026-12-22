@@ -16,7 +16,6 @@ struct Grid {
   int nk1 = 3, nk2 = 0;
   int fdx_nghosts = 3;
   int fdz_nghosts = 3;
-  int npoint_ghosts = 3;
 
   size_t siz_iz = 0;
   size_t siz_icmp = 0;
@@ -46,26 +45,6 @@ struct Grid {
   std::vector<int> z_part_starts, z_part_sizes;
 
   Grid() = default;
-
-  // Geometric symmetry for a single component over the full grid.
-  void geometric_symmetry(std::vector<float>& v) const;
-
-  bool lindx_is_inner(int i, int k) const {
-    return (i >= ni1 && i <= ni2 && k >= nk1 && k <= nk2);
-  }
-  bool pindx_is_inner(int i_phy, int k_phy) const {
-    int i = i_phy + fdx_nghosts;
-    int k = k_phy + fdz_nghosts;
-    return (i >= ni1 && i <= ni2 && k >= nk1 && k <= nk2);
-  }
-  bool pindx_is_inner_i(int i_phy) const {
-    int i = i_phy + fdx_nghosts;
-    return (i >= ni1 && i <= ni2);
-  }
-  bool pindx_is_inner_k(int k_phy) const {
-    int k = k_phy + fdz_nghosts;
-    return (k >= nk1 && k <= nk2);
-  }
 
   float coord_get_x(int i, int k) const {
     return x2d[static_cast<size_t>(i) + static_cast<size_t>(k) * siz_iz];

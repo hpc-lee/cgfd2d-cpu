@@ -8,10 +8,6 @@
 #include "cgfd2d/grid.hpp"
 #include "cgfd2d/medium.hpp"
 
-#ifdef CGFD2D_HAVE_MPI
-#include <mpi.h>
-#endif
-
 namespace cgfd2d {
 
 struct SideBoundaryConfig {
@@ -72,7 +68,6 @@ struct BoundaryData {
   std::vector<float> ablexp_Ex;
   std::vector<float> ablexp_Ez;
   std::vector<float> vecVx2Vz;
-  std::vector<float> vecA;
 };
 
 struct Boundary {
@@ -91,7 +86,6 @@ struct Boundary {
   std::vector<float> ablexp_Ex;
   std::vector<float> ablexp_Ez;
   std::vector<float> vecVx2Vz;
-  std::vector<float> vecA;
 
   void load(const Grid& gd, const BoundaryConfig& cfg,
             const BoundaryData& data, int aux_ncmp = NCMP);

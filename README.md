@@ -6,8 +6,10 @@ parallelism (each process runs single-threaded). It combines
 a Python package (`cgfd2d`) for configuration, I/O, torch-based grid/metric/
 operator/source/station preprocessing, orchestration, and post-processing,
 with a pybind11 C++17 extension (`cgfd2d._core`) providing the time-critical
-operators (spatial stencil, RK/PML updates, boundary damping, halo exchange,
-and sampling); the time-step and output-loop orchestration lives in Python.
+per-point/time-step operators (spatial stencil, PML/viscoelastic kernels,
+boundary damping, halo exchange, and sampling); configuration, input
+reading, one-time coefficient setup, the time-step/output orchestration, and
+post-processing live in Python.
 
 The project is configured through JSON files and is intended to be used
 through runnable examples under `example/`.
@@ -75,50 +77,62 @@ To enable host-specific SIMD instructions, build with
 `-march=native -ffp-contract=off` (contraction is disabled to preserve the
 FP32 reference results).
 
-## Python preprocessing and C++ interface
+## Architecture: what runs in Python and what runs in C++
 
-Grid generation, coordinate import, metric calculation, finite-difference
-tables, source wavelets/injection arrays, and station/source localization are
-implemented in Python using FP32 PyTorch tensors (`cgfd2d/grid.py`,
-`cgfd2d/fd.py`, `cgfd2d/source.py`). They are assembled into one
-`SolverInputs` object (`cgfd2d/solver/inputs.py`) and handed to C++ once.
+The design principle is structure first: control flow and one-time setup
+live in Python; only compute-intensive per-point/per-step operators are
+implemented in C++.  The split is:
+
+| Component | Language | Location | Why |
+|---|---|---|---|
+| Configuration, CLI, progress, output writers/post-processing | Python | `cgfd2d/config`, `__main__.py`, `solver/outputs.py`, `post/` | Control/I/O logic, low cost |
+| Grid/metric generation and import, FD tables, source wavelets/injection, depth conversion, station/source localization | Python (torch FP32) | `grid.py`, `fd.py`, `source.py`, `solver/depth.py` | One-time setup and flexible orchestration |
+| Source/station JSON, `.md2grd` text reading and format validation | Python | `io/source.py`, `io/station.py`, `io/media.py` | One-time file parsing; no runtime cost |
+| Imported medium NetCDF reading (MPI local slice + ghost symmetry) | Python (`netCDF4`, torch) | `io/netcdf.py` | One-time I/O; serial installs need no system NetCDF C library |
+| Boundary coefficients (CFSPML profiles, ABLEXP masks, free-surface matrices) | Python (torch, mpi4py geometry reductions) | `boundary.py` | One-time setup; MPI reductions use the existing communicator |
+| GMB viscoelastic relaxation coefficients (`lambda`, `mu`, `Ylam/Ymu`, `wl`) | Python | `gmb.py` | One-time material setup; no time-step coupling |
+| Time-step / RK-stage / output-loop orchestration | Python | `solver/runner.py` (`run_rk_stage`, `run_time_step`) | Keeps control flow easy to inspect and modify; `--mode batch` retains the C++ batch path |
+| Medium container; per-point `loc`/`har`/`ari` grid evaluation; Thomsen/Bond parameter-to-stiffness conversion; formula media | C++ | `medium/` | Evaluated per grid point; large loops belong in C++ |
+| Spatial stencils, free surface, CFSPML kernels, viscoelastic attenuation, source injection, RK/PML updates, ABLEXP damping, sampling | C++ | `solver/kernels.cpp`, `solver/simulation.cpp`, `boundary/boundary.cpp` | Called every RK stage/time step |
+| MPI halo exchange and output gathering (`MPI_Irecv/Isend`, `Gatherv`) | C++ | `solver/simulation.cpp` | Per-stage communication must stay close to the kernels and avoid Python GIL/crossing overhead |
+
+Prepared grid/metric/source inputs are assembled into `SolverInputs`
+(`cgfd2d/solver/inputs.py`) and passed to C++ once.  Python computes
+boundary and GMB coefficient arrays and passes them in the simulation
+parameters; C++ installs them into its persistent `Medium`/`Boundary` state.
 Serial runs use the full grid; MPI runs prepare only each process's local
-block (plus its 3-cell halo) and pass the partition metadata to C++ for halo
-exchange and output gathering.
-Imported medium NetCDF components are read in Python (`cgfd2d.io.netcdf`)
-with local start/count slicing under MPI and passed to C++ for
-`Medium::set_component_physical_region`. Grid-media table reading and
-`loc`/`har`/`ari` pointwise evaluation remain in C++ because they are
-preprocessing/per-point work on the solver grid; `cgfd2d/prepare_medium.py`
-is the separate standalone torch converter for `.md2lay`/`.bin` to `.md2grd`.
-Python owns the time-step, RK-stage, and output-loop orchestration; C++
-provides the non-looping numerical operators called from that loop as well
-as the collective MPI communication.
-Torch tensors cross the pybind11 boundary through pybind11's array/buffer
-interface without copying; C++ verifies float32 CPU contiguous tensors and
-returns torch tensors through the same interface.
+block (plus its 3-cell halo).  Torch tensors cross the pybind11 boundary
+through pybind11's array/buffer interface without copying; C++ verifies
+float32 CPU contiguous tensors and returns torch tensors through the same
+interface.
 
 The C++ public interface has these callables/constructors:
 
-- `build_medium(inputs, params)` and `Medium.export()`
-- `Medium.estimate_dtmax(inputs, cfl)`
+- `build_medium(inputs, params)` (accepts Python-read `grid_model` or
+  `components`/`region` data for grid/import media), `Medium.export()`,
+  `Medium.raw_component(name)`, `Medium.set_gmb_coeffs(data)`,
+  `Medium.nmaxwell`, and `Medium.estimate_dtmax(inputs, cfl)`
 - `Simulation(inputs, medium, params, comm=None)` with `.metadata()` and
-  time-stepping operators: `.exchange_halo_begin()`, `.onestage(it, istage)`,
-  `.rk_combine(coef_a, coef_b, stage_kind)`, `.exchange_halo_send(kind)`,
-  `.exchange_halo_finish(kind)`, `.apply_ablexp()`, `.zero_edge()`,
-  `.rotate_levels()`, `.sample_step(it)`, `.finish_chunk()`, plus the batch
-  wrapper `.run_chunk(n)` (`comm` is an optional mpi4py communicator for MPI
-  runs)
+  non-looping time-stepping operators: `.exchange_halo_begin()`,
+  `.onestage(it, istage)`, `.rk_combine(coef_a, coef_b, stage_kind)`,
+  `.exchange_halo_send(kind)`, `.exchange_halo_finish(kind)`,
+  `.apply_ablexp()`, `.zero_edge()`, `.rotate_levels()`,
+  `.sample_step(it)`, `.finish_chunk()`, plus the batch wrapper
+  `.run_chunk(n)` (`comm` is an optional mpi4py communicator for MPI runs)
+- `_debug_wavefield(...)` (test-only copy of one internal wavefield level)
 - `_policy_rates(...)` (test-only pointwise constitutive-consistency helper;
   retained in the compiled extension so tests exercise the same policy code as
-  the solver; it is not called by the simulation or CLI and is not a
-  user-facing simulation API)
+  the solver; not called by the simulation or CLI)
 - `_media_tables()` (test-only helper returning C++ media type codes and
   field-name lists so tests can check them against the standalone converter's
   metadata)
 
 The Python package does not import NumPy; netCDF4 arrays are converted
-immediately to torch tensors at the I/O boundary.
+immediately to torch tensors at the I/O boundary.  Grid-media `loc`/`har`/`ari`
+evaluation remains in C++ because it computes values at every grid point;
+`.md2grd`/NetCDF file parsing and format checks are done once in Python.
+`cgfd2d/prepare_medium.py` remains the separate standalone torch converter
+for `.md2lay`/`.bin` to `.md2grd`.
 
 ## Quick start: run and modify an example
 
@@ -245,10 +259,10 @@ Measured b01 wall times on this machine (OpenMPI 4.1.5, 96 logical CPUs):
 
 | MPI processes | b01 wall time (s) | solve time (s) |
 |---|---|---|
-| 1 | 42.9 | 40.4 |
-| 2 | 23.3 | 20.9 |
-| 4 | 15.0 | 12.5 |
-| 8 | 12.6 | 9.9 |
+| 1 | 43.2 | 40.6 |
+| 2 | 23.5 | 21.0 |
+| 4 | 15.3 | 12.4 |
+| 8 | 12.7 | 10.0 |
 | 16 | 9.3 | 6.4 |
 
 For b01, 1/2/4/8/16-process outputs and for b03 (curvilinear imported grid)
@@ -367,16 +381,17 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 94 tests cover configuration validation and unknown-key warnings, CLI
+The 97 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
 parsers and the standalone media converter, source/station I/O, station/line
 NetCDF output, media policy consistency, end-to-end solver runs, MPI
 partition/local-preparation/localization tests, operator interface and
-stepped-vs-batch bitwise tests, a 6-process MPI corner-cell station
-regression test (skipped when `mpirun`/mpi4py are unavailable),
-compiled-extension freshness checking, and plotting/gather helpers. Tests use
+stepped-vs-batch bitwise tests, Python boundary/GMB coefficient tests, a
+6-process MPI corner-cell station regression test (skipped when
+`mpirun`/mpi4py are unavailable), compiled-extension freshness checking, and
+plotting/gather helpers. Tests use
 temporary synthetic fixtures and do not depend on any external benchmark data.
 
 Numerical comparisons against stored reference outputs are maintained by
@@ -397,13 +412,14 @@ cgfd2d/                 Python package
   fd.py                 torch finite-difference operator tables
   source.py             torch source wavelets and injection arrays
   parallel.py           MPI domain partition, process grid, runtime context
+  boundary.py           Python CFSPML/ABLEXP/free-surface coefficient setup
+  gmb.py                Python GMB viscoelastic coefficient setup
   prepare_medium.py     standalone torch converter for .md2lay/.bin -> .md2grd
 src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers
-  core/                 lightweight geometric-symmetry helper
-  medium/               media storage, GBM coefficients, grid pointwise interpolation
-  boundary/             CFSPML/ABLEXP/free-surface boundary implementation
-  solver/               driver context, numerical kernels, simulation loop
+  medium/               media container, pointwise grid evaluation, parameter conversion
+  boundary/             boundary coefficient loader and ABLEXP per-step kernel
+  solver/               numerical kernels, operator interface, MPI support
   bindings/             pybind11 tensor bridge and compact module bindings
 example/                runnable example (main usage entry point)
   README.md             example overview and instructions

@@ -115,7 +115,6 @@ Grid read_grid(const py::handle& inputs) {
   g.nk2 = py::getattr(inputs, "nk2").cast<int>();
   g.fdx_nghosts = py::getattr(inputs, "fdx_nghosts").cast<int>();
   g.fdz_nghosts = py::getattr(inputs, "fdz_nghosts").cast<int>();
-  g.npoint_ghosts = g.fdz_nghosts;
   g.siz_iz = static_cast<size_t>(g.nx);
   g.siz_icmp = static_cast<size_t>(g.nx) * static_cast<size_t>(g.nz);
   g.xmin = py::getattr(inputs, "xmin").cast<float>();
@@ -351,8 +350,6 @@ SimulationParams parse_params(const py::dict& d) {
       array_to_vec(bdata["ablexp_Ez"], "boundary.ablexp_Ez");
   p.boundary_data.vecVx2Vz =
       array_to_vec(bdata["vecVx2Vz"], "boundary.vecVx2Vz");
-  p.boundary_data.vecA =
-      array_to_vec(bdata["vecA"], "boundary.vecA");
 
   py::list stations = d["stations"].cast<py::list>();
   p.stations.resize(stations.size());

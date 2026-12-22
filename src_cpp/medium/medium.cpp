@@ -27,20 +27,6 @@ std::vector<float> export_medium_physical(const std::vector<float>& v, int nx,
   return out;
 }
 
-void copy_physical_and_symmetrize(const Grid& g, std::vector<float>& dst,
-                                  const float* src) {
-  dst.assign(g.siz_icmp, 0.0f);
-  for (int k = g.nk1; k <= g.nk2; k++) {
-    for (int i = g.ni1; i <= g.ni2; i++) {
-      size_t iptr = static_cast<size_t>(i) +
-                    static_cast<size_t>(k) * g.siz_iz;
-      size_t iptr1 = static_cast<size_t>(i - 3) +
-                     static_cast<size_t>(g.ni) * static_cast<size_t>(k - 3);
-      dst[iptr] = src[iptr1];
-    }
-  }
-  g.geometric_symmetry(dst);
-}
 
 } // namespace
 
@@ -181,17 +167,6 @@ std::vector<float> Medium::raw_component(const std::string& name) const {
   return *v;
 }
 
-void Medium::set_component_physical(const Grid& g, const std::string& name,
-                                    const float* phys) {
-  if (!has_component(name)) {
-    throw std::runtime_error("medium component not present: " + name);
-  }
-  std::vector<float>* storage = component_storage(name);
-  if (storage == nullptr) {
-    throw std::runtime_error("medium component not present: " + name);
-  }
-  copy_physical_and_symmetrize(g, *storage, phys);
-}
 
 void Medium::set_component_physical_region(const Grid& g,
                                            const std::string& name,
@@ -222,7 +197,6 @@ void Medium::set_component_physical_region(const Grid& g,
       (*storage)[iptr] = data[sidx];
     }
   }
-  g.geometric_symmetry(*storage);
 }
 
 void Medium::set_code_ac_iso() {

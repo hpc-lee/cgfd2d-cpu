@@ -55,12 +55,10 @@ ext_modules = [
     Extension(
         "cgfd2d._core",
         sources=[
-            "src_cpp/core/grid.cpp",
             "src_cpp/medium/medium.cpp",
             "src_cpp/medium/media_geometry.cpp",
             "src_cpp/medium/media_convert.cpp",
             "src_cpp/medium/media_eval.cpp",
-            "src_cpp/medium/media_file.cpp",
             "src_cpp/medium/media_grid.cpp",
             "src_cpp/boundary/boundary.cpp",
             "src_cpp/solver/kernels.cpp",

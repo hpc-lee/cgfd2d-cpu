@@ -8,7 +8,7 @@
   `b03`（曲线导入网格 CFSPML + 自由表面）、`p2_vti_code`（VTI 自由表面
   矩阵）、`p2_aniso_code`（各向异性自由表面矩阵）。
 - 对比范围：四个边的 PML `A/B/D`、PML 网格范围、ABLEXP 四个块的几何范围
-  与 `ablexp_Ex/Ez` 掩码、`vecVx2Vz`/`vecA` 自由表面矩阵、边界标志。
+  与 `ablexp_Ex/Ez` 掩码、`vecVx2Vz` 自由表面矩阵（`vecA` 仅用于旧 GMB 存储、时间循环未使用，后续清理删除）、边界标志。
 - 串行以及 MPI 4 进程（`b01`/`b02`/`b03`）全部对比项**逐位一致**
   （差异项数 0）。
 - 开发过程中曾用 `torch.exp` 计算 ABLEXP 掩码，最大相对差
