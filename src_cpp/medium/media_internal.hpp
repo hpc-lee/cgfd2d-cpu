@@ -82,9 +82,6 @@ void MeshSubdivide(const Mesh2& M, Point2* gd);
 
 const char* const* media_field_names(int media_type, int& n);
 const std::vector<std::pair<std::string, int>>& media_type_table();
-GridModel read_grid_file(const std::string& path, float xmin, float xmax,
-                         float global_xmin = 0.0f,
-                         float global_xmax = 0.0f);
 
 struct GridFieldCache {
   int nprop = 0;

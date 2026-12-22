@@ -31,7 +31,14 @@ def _build_grid_medium(gd, path, **overrides):
         "equivalent_method": "loc",
     }
     params.update(overrides)
-    return _core.build_medium(_make_inputs(gd), params)
+    inputs = _make_inputs(gd)
+    gxmin = float(params.get("global_xmin", inputs.xmin))
+    gxmax = float(params.get("global_xmax", inputs.xmax))
+    params["grid_model"] = media_io.read_grid_media_file(
+        params["grid_file"], float(inputs.xmin), float(inputs.xmax),
+        gxmin, gxmax,
+    )
+    return _core.build_medium(inputs, params)
 
 
 class TestMediaIO(unittest.TestCase):

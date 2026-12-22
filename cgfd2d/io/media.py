@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+import math
+import struct
+from typing import Any, Dict, List
+
+import torch
+
+from .text import iter_media_tokens
+
 MEDIA_TYPE_CODES = {
     "one_component": 0,
     "acoustic_isotropic": 10,
@@ -65,3 +73,191 @@ def medium_component_names(kind: int, visco_kind: int = 0,
     else:
         raise ValueError(f"unsupported medium kind: {kind}")
     return names
+
+
+def _f32_scalar(value: float) -> float:
+    try:
+        return struct.unpack("<f", struct.pack("<f", value))[0]
+    except (OverflowError, struct.error) as exc:
+        raise ValueError(f"Error: invalid number '{value}'") from exc
+
+
+def _f32_op(a: float, b: float, op) -> float:
+    return _f32_scalar(op(float(a), float(b)))
+
+
+def _parse_int_token(tok: str, path: str, what: str) -> int:
+    if "_" in tok:
+        raise ValueError(
+            f"Error: invalid integer '{tok}' in {path} ({what})"
+        )
+    try:
+        return int(tok, 10)
+    except ValueError as exc:
+        raise ValueError(
+            f"Error: invalid integer '{tok}' in {path} ({what})"
+        ) from exc
+
+
+def _parse_float_token(tok: str, path: str, what: str) -> float:
+    if "_" in tok:
+        raise ValueError(
+            f"Error: invalid number '{tok}' in {path} ({what})"
+        )
+    try:
+        value = float(tok)
+    except ValueError as exc:
+        raise ValueError(
+            f"Error: invalid number '{tok}' in {path} ({what})"
+        ) from exc
+    try:
+        return _f32_scalar(value)
+    except ValueError as exc:
+        raise ValueError(
+            f"Error: invalid number '{tok}' in {path} ({what})"
+        ) from exc
+
+
+def read_grid_media_file(path: str, xmin_req: float, xmax_req: float,
+                         global_xmin: float = 0.0,
+                         global_xmax: float = 0.0) -> Dict[str, Any]:
+    """Read and range-select a regular-grid ``.md2grd`` table in Python.
+
+    This reproduces the former C++ reader's FP32 range selection and format
+    validation exactly; the selected field tensors are passed to the C++
+    pointwise ``loc``/``har``/``ari`` evaluator.
+    """
+    try:
+        tokens = iter(iter_media_tokens(path))
+    except OSError as exc:
+        raise ValueError(f"Error: cannot open media file: {path}") from exc
+
+    def require(what: str) -> str:
+        try:
+            return next(tokens)
+        except StopIteration as exc:
+            raise ValueError(
+                f"Error: insufficient data in {path} while reading {what}"
+            ) from exc
+
+    media_type = require("media type")
+    if media_type not in MEDIA_TYPE_CODES:
+        raise ValueError(
+            f"Error: media_type={media_type} is not supported, please check "
+            f"{path}"
+        )
+    mt = MEDIA_TYPE_CODES[media_type]
+    NL = _parse_int_token(require("number of layers"), path,
+                          "number of layers")
+    if NL < 1:
+        raise ValueError("Error: No enough layers (minimum is 1)!")
+    NGz: List[int] = []
+    ni_sum = 0
+    for i in range(NL):
+        n = _parse_int_token(
+            require(f"number of grids in layer {i}"), path,
+            "layer row count",
+        )
+        if n < 1:
+            raise ValueError(
+                f"Error: each layer must have at least one row ({path})"
+            )
+        NGz.append(n)
+        ni_sum += n
+    if ni_sum > 0x7FFFFFFF:
+        raise ValueError("Error: grid media table is too large")
+    NI = ni_sum
+    NX = _parse_int_token(require("NX"), path, "NX")
+    if NX < 2:
+        raise ValueError("Error: No enough point (NX >= 2)!")
+    MINX = _parse_float_token(require("MINX"), path, "MINX")
+    DX = _parse_float_token(require("DX"), path, "DX")
+    if DX <= 0.0:
+        raise ValueError("Error: grid media DX must be > 0!")
+
+    xmin_req = _f32_scalar(float(xmin_req))
+    xmax_req = _f32_scalar(float(xmax_req))
+    global_xmin = _f32_scalar(float(global_xmin))
+    global_xmax = _f32_scalar(float(global_xmax))
+    diff0 = _f32_op(xmin_req, MINX, lambda a, b: a - b)
+    ratio0 = _f32_op(diff0, DX, lambda a, b: a / b)
+    ix0 = int(ratio0)
+    diff1 = _f32_op(xmax_req, MINX, lambda a, b: a - b)
+    ratio1 = _f32_op(diff1, DX, lambda a, b: a / b)
+    ix1 = int(math.ceil(ratio1))
+    nx = ix1 - ix0 + 1
+    minx = _f32_op(
+        _f32_op(_f32_scalar(float(ix0)), DX, lambda a, b: a * b),
+        MINX, lambda a, b: a + b,
+    )
+    if ix0 < 0 or ix1 >= NX or nx <= 0:
+        raise ValueError(
+            "Error: The given media range is smaller than the calculation "
+            "grid range in x-direction!"
+        )
+    ix0_glob = ix0
+    if global_xmax > global_xmin:
+        gdiff0 = _f32_op(global_xmin, MINX, lambda a, b: a - b)
+        gr0 = _f32_op(gdiff0, DX, lambda a, b: a / b)
+        ix0_glob = int(gr0)
+    minx_glob = _f32_op(
+        _f32_op(_f32_scalar(float(ix0_glob)), DX, lambda a, b: a * b),
+        MINX, lambda a, b: a + b,
+    )
+    field_names = list(GRID_FIELDS[media_type])
+    ncol = len(field_names)
+    flat: Dict[str, List[float]] = {name: [] for name in field_names}
+    next_boundary = NGz[0] if NL >= 2 else -1
+    boundary_layer = 0
+    prev_elev = [0.0] * NX
+    curr_elev = [0.0] * NX
+    for ni in range(NI):
+        row_selected = [[] for _ in range(ncol)]
+        for ix in range(NX):
+            for c in range(ncol):
+                try:
+                    tok = next(tokens)
+                except StopIteration as exc:
+                    raise ValueError(
+                        f"Error: Insufficient data in {path}"
+                    ) from exc
+                value = _parse_float_token(tok, path, "grid value")
+                if c == 0:
+                    curr_elev[ix] = value
+                if ix0 <= ix <= ix1:
+                    row_selected[c].append(value)
+        for c, name in enumerate(field_names):
+            flat[name].extend(row_selected[c])
+        if ni == next_boundary:
+            for ix in range(NX):
+                if curr_elev[ix] != prev_elev[ix]:
+                    raise ValueError(
+                        "Error: The last elevations of #" +
+                        str(boundary_layer) +
+                        " layer should equal to the first elevations of #" +
+                        str(boundary_layer + 1) +
+                        " layer!, please check " + path + "!"
+                    )
+            boundary_layer += 1
+            if boundary_layer < NL - 1:
+                next_boundary += NGz[boundary_layer]
+            else:
+                next_boundary = -1
+        prev_elev, curr_elev = curr_elev, prev_elev
+    fields = {
+        name: torch.tensor(flat[name], dtype=torch.float32).reshape(NI, nx)
+        for name in field_names
+    }
+    return {
+        "media_type_code": int(mt),
+        "NL": int(NL),
+        "NGz": [int(n) for n in NGz],
+        "NI": int(NI),
+        "NX": int(nx),
+        "COL0": int(ix0),
+        "MINX": float(minx),
+        "DX": float(DX),
+        "CONTEXT_IX0": int(ix0_glob),
+        "CONTEXT_MINX": float(minx_glob),
+        "fields": fields,
+    }

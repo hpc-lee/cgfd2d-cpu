@@ -13,6 +13,7 @@ from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d.solver.inputs import SolverInputs
 from cgfd2d.io import netcdf as io_netcdf
+from cgfd2d.io import media as media_io
 from cgfd2d import prepare_medium as prepare_mod
 
 
@@ -38,6 +39,13 @@ def build_medium(gd, **overrides):
     inputs = make_inputs(gd)
     if params.get("input") == "import":
         io_netcdf.attach_imported_medium_components(inputs, params)
+    elif params.get("input") == "grid":
+        gxmin = float(params.get("global_xmin", inputs.xmin))
+        gxmax = float(params.get("global_xmax", inputs.xmax))
+        params["grid_model"] = media_io.read_grid_media_file(
+            params["grid_file"], float(inputs.xmin), float(inputs.xmax),
+            gxmin, gxmax,
+        )
     return _core.build_medium(inputs, params)
 
 

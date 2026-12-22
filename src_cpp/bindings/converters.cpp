@@ -9,6 +9,30 @@ std::vector<float> array_to_vec(const py::handle& obj, const char* name) {
   return tensor_to_vec(obj, name);
 }
 
+
+GridModel grid_model_from_py(const py::dict& d) {
+  GridModel gm;
+  gm.media_type_code = d["media_type_code"].cast<int>();
+  gm.NL = d["NL"].cast<int>();
+  gm.NGz = d["NGz"].cast<std::vector<int>>();
+  gm.NI = d["NI"].cast<int>();
+  gm.NX = d["NX"].cast<int>();
+  gm.COL0 = d["COL0"].cast<int>();
+  gm.MINX = d["MINX"].cast<float>();
+  gm.DX = d["DX"].cast<float>();
+  gm.CONTEXT_IX0 = d["CONTEXT_IX0"].cast<int>();
+  gm.CONTEXT_MINX = d["CONTEXT_MINX"].cast<float>();
+  py::dict fields = d["fields"].cast<py::dict>();
+  for (auto item : fields) {
+    std::string name = py::str(item.first);
+    TensorView view(item.second, name.c_str());
+    check_2d_tensor(view, gm.NI, gm.NX, name.c_str());
+    gm.fields[name] = std::vector<float>(
+        view.data(), view.data() + view.size());
+  }
+  return gm;
+}
+
 Medium build_medium_py(const Grid& gd, const py::dict& d) {
   const MediumKind kind =
       static_cast<MediumKind>(d["kind"].cast<int>());
@@ -49,18 +73,14 @@ Medium build_medium_py(const Grid& gd, const py::dict& d) {
     std::string method = d.contains("equivalent_method")
                              ? d["equivalent_method"].cast<std::string>()
                              : "loc";
-    float global_xmin = d.contains("global_xmin")
-                            ? d["global_xmin"].cast<float>()
-                            : gd.xmin;
-    float global_xmax = d.contains("global_xmax")
-                            ? d["global_xmax"].cast<float>()
-                            : gd.xmax;
-    GridModel gm = media_detail::read_grid_file(
-        d["grid_file"].cast<std::string>(), gd.xmin, gd.xmax,
-        global_xmin, global_xmax);
+    if (!d.contains("grid_model")) {
+      throw std::runtime_error(
+          "medium.input 'grid' requires Python-read grid_model");
+    }
+    GridModel gm = grid_model_from_py(d["grid_model"].cast<py::dict>());
     // Emitted from the binding layer because this is where Python's warnings
     // machinery (RuntimeWarning) is available alongside the parsed layer
-    // count from the C++ grid-file reader.
+    // count from the Python grid-file reader.
     if ((method == "har" || method == "ari") && gm.NL < 2) {
       std::string msg =
           "medium.equivalent_method '" + method +

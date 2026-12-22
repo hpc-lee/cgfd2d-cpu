@@ -6,6 +6,7 @@ import torch
 
 from .. import _core
 from .. import grid as grid_mod
+from ..io import media as media_io
 
 from ..config.models import SimulationConfig
 from .inputs import SolverInputs
@@ -278,8 +279,17 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
         log_info("read and discretize grid medium file ...", verbose)
         params["grid_file"] = med_cfg.grid_file
         if parallel is not None:
-            params["global_xmin"] = float(inputs.global_xmin)
-            params["global_xmax"] = float(inputs.global_xmax)
+            global_xmin = float(inputs.global_xmin)
+            global_xmax = float(inputs.global_xmax)
+            params["global_xmin"] = global_xmin
+            params["global_xmax"] = global_xmax
+        else:
+            global_xmin = float(inputs.xmin)
+            global_xmax = float(inputs.xmax)
+        params["grid_model"] = media_io.read_grid_media_file(
+            med_cfg.grid_file, float(inputs.xmin), float(inputs.xmax),
+            global_xmin, global_xmax,
+        )
     elif way == "layer":
         raise ValueError(
             "medium.input 'layer' is no longer supported by the simulation; "

@@ -17,6 +17,7 @@ from cgfd2d.config.models import (
     GridConfig,
 )
 from cgfd2d.io import netcdf as io_netcdf
+from cgfd2d.io import media as media_io
 from cgfd2d.parallel import make_partition
 from cgfd2d.solver.inputs import SolverInputs
 
@@ -164,9 +165,20 @@ class TestLocalPreparation(unittest.TestCase):
                 "global_xmin": float(full.xmin),
                 "global_xmax": float(full.xmax),
             }
+            def attach_grid_model(inputs, params):
+                p_copy = dict(params)
+                p_copy["grid_model"] = media_io.read_grid_media_file(
+                    params["grid_file"],
+                    float(inputs.xmin), float(inputs.xmax),
+                    float(params.get("global_xmin", inputs.xmin)),
+                    float(params.get("global_xmax", inputs.xmax)),
+                )
+                return p_copy
+
             for method in ("loc", "har", "ari"):
                 p = dict(base_grid, equivalent_method=method)
-                full_export = _core.build_medium(full_inputs, p).export()
+                p_full = attach_grid_model(full_inputs, p)
+                full_export = _core.build_medium(full_inputs, p_full).export()
                 for rank in range(4):
                     ix, iz = part.coords(rank)
                     gi0, gk0, lni, lnk = part.block(ix, iz)
@@ -179,7 +191,8 @@ class TestLocalPreparation(unittest.TestCase):
                         lgd, xp, zp, tables.fdc_coef, tables.fdc_indx
                     )
                     li = SolverInputs.from_grid_and_fd(lgd, tables)
-                    le = _core.build_medium(li, p).export()
+                    p_local = attach_grid_model(li, p)
+                    le = _core.build_medium(li, p_local).export()
                     for name in le:
                         sl = full_export[name][
                             gk0:gk0 + lnk, gi0:gi0 + lni
