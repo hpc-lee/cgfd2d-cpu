@@ -53,8 +53,8 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             with open(points_path, "w", encoding="utf-8") as f:
                 f.write("# x z z_type\n")
                 f.write(f"{points[0][0]} {points[0][1]} 1\n")
-                f.write("4200 -50 physical\n")
-                f.write(f"{points[1][0]}, {points[1][1]}, depth\n")
+                f.write("4200 -50 0\n")
+                f.write(f"{points[1][0]}, {points[1][1]}, 1\n")
             out = io.StringIO()
             with mock.patch("sys.stdout", out):
                 rc = main([
@@ -113,7 +113,7 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             grid_path = self._grid_path(td)
             outside_path = os.path.join(td, "outside.txt")
             out = io.StringIO()
-            with mock.patch("sys.stdin", io.StringIO("4000 100 true\n")), \
+            with mock.patch("sys.stdin", io.StringIO("4000 100 1\n")), \
                     mock.patch("sys.stdout", out):
                 rc = main([
                     "--grid", grid_path,

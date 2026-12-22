@@ -8,10 +8,8 @@ line of the point file has three fields::
 
     x z z_type
 
-where ``z_type`` says whether that point's second value is depth below the
-grid top surface or an absolute physical z coordinate.  Accepted markers are
-``1``/``true``/``depth``/``d``/``depth_from_surface`` for depth and
-``0``/``false``/``physical``/``p`` for physical coordinates.
+where ``z_type`` is the flag ``1`` when the given ``z`` is depth below the
+grid top surface or ``0`` when it is an absolute physical z coordinate.
 
 For every point the tool:
 
@@ -42,8 +40,6 @@ from .config.sections import parse_grid
 from .io import netcdf as io_netcdf
 from .numeric import f32
 
-_DEPTH_FLAGS = {"1", "true", "depth", "d", "depth_from_surface"}
-_PHYSICAL_FLAGS = {"0", "false", "physical", "p"}
 
 
 def _load_json(path: str) -> Any:
@@ -99,14 +95,13 @@ def _fmt_f32(value: float) -> str:
 
 
 def _is_depth_flag(token: str, line_no: int) -> bool:
-    key = token.strip().lower()
-    if key in _DEPTH_FLAGS:
+    if token == "1":
         return True
-    if key in _PHYSICAL_FLAGS:
+    if token == "0":
         return False
     raise ValueError(
-        f"points line {line_no}: z-type field {token!r} is invalid; use "
-        "1/true/depth or 0/false/physical"
+        f"points line {line_no}: z-type flag must be 1 (depth) or 0 "
+        f"(physical), got {token!r}"
     )
 
 
@@ -189,8 +184,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "points", nargs="?", default="-",
         help=(
-            "one grid-point file with 'x z z_type' lines (z_type is "
-            "1/true/depth or 0/false/physical); omit or use '-' for stdin"
+            "one grid-point file with 'x z flag' lines (flag 1=depth, "
+            "0=physical); omit or use '-' for stdin"
         ),
     )
     parser.add_argument(

@@ -468,9 +468,8 @@ python3 -m cgfd2d.prepare_physical_coordinates \
   --grid <grid-or-config-json> points.txt --outside-out outside_points.txt
 ```
 
-Each input line is `x z z_type` (`1`/`true`/`depth`/`d`/
-`depth_from_surface` or `0`/`false`/`physical`/`p`; blank/`#` lines are
-ignored).  Depth points are converted to absolute physical `z` using the
+Each input line is `x z flag` (`1` = depth, `0` = physical; blank/`#` lines
+are ignored).  Depth points are converted to absolute physical `z` using the
 grid top surface row (`depth_to_axis_values`); physical points stay
 unchanged.  Every resulting physical point is checked against the grid
 domain.  Converted depth points are printed to stdout as `x z`; out-of-grid

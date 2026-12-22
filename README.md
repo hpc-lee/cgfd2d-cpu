@@ -138,9 +138,8 @@ coordinates (with `depth_from_surface: false`) or absolute grid indices.
 
 The standalone script `cgfd2d.prepare_physical_coordinates` reads one
 grid-point file containing combined station/source points.  Each line has
-`x z z_type`, where `z_type` is `1`/`true`/`depth`/`d`/
-`depth_from_surface` if `z` is depth below the grid top surface, or
-`0`/`false`/`physical`/`p` if `z` is already a physical coordinate:
+`x z flag`, where `flag = 1` means `z` is depth below the grid top surface
+and `flag = 0` means `z` is already a physical coordinate:
 
 ```bash
 cat > points.txt <<'EOF'
