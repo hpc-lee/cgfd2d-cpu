@@ -622,3 +622,77 @@ def resolve_stations(grid: Grid, stations) -> Dict[str, object]:
             "k": int(iz),
         })
     return {"stations": located, "skipped": skipped}
+
+
+def resolve_stations_index(shape, stations) -> Dict[str, object]:
+    """Resolve station grid coordinates using index arithmetic only.
+
+    This path is used by MPI runs with ``coordinate_type == "index"`` so no
+    process needs to build a complete grid.  Station ``x``/``z`` fields are
+    left as placeholders here and filled from the owning process's local
+    coordinates after partition ownership is known.
+    """
+    ni, nk = int(shape[0]), int(shape[1])
+    ni1 = nk1 = _NGHOSTS
+    ni2 = ni1 + ni - 1
+    nk2 = nk1 + nk - 1
+    located = []
+    skipped = []
+    for st in stations:
+        if int(st["is_coord"]) != 0:
+            raise ValueError("resolve_stations_index requires index stations")
+        rx = _f32_t(st["x"])
+        rz = _f32_t(st["z"])
+        rx = rx + _f32_t(_NGHOSTS)
+        rz = rz + _f32_t(_NGHOSTS)
+        if int(st["is_depth"]) == 1:
+            rz = _f32_t(nk2) - rz + _f32_t(_NGHOSTS)
+        ix = int(float(rx))
+        iz = int(float(rz))
+        rx_inc = rx - _f32_t(ix)
+        rz_inc = rz - _f32_t(iz)
+        if not (ni1 <= ix <= ni2 and nk1 <= iz <= nk2):
+            skipped.append(st["name"])
+            continue
+        located.append({
+            "name": st["name"],
+            "x": 0.0,
+            "z": 0.0,
+            "di": float(rx_inc),
+            "dk": float(rz_inc),
+            "i": int(ix),
+            "k": int(iz),
+            "_index_station": True,
+        })
+    return {"stations": located, "skipped": skipped}
+
+
+def coord_at_point(grid_cfg, gi: int, gk: int):
+    """Return the grid coordinate at one physical index without a full grid."""
+    if grid_cfg.type == "cartesian":
+        dx, dz = grid_cfg.spacing
+        x0, z0 = grid_cfg.origin
+        dx_t = torch.tensor(dx, dtype=torch.float32)
+        dz_t = torch.tensor(dz, dtype=torch.float32)
+        x_start = torch.tensor(x0, dtype=torch.float32) + (
+            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dx_t
+        )
+        z_start = torch.tensor(z0, dtype=torch.float32) + (
+            torch.tensor(-_NGHOSTS, dtype=torch.float32) * dz_t
+        )
+        idx_i = torch.tensor([int(gi) + _NGHOSTS],
+                             dtype=torch.int64).to(torch.float32)
+        idx_k = torch.tensor([int(gk) + _NGHOSTS],
+                             dtype=torch.int64).to(torch.float32)
+        x = float((x_start + idx_i * dx_t)[0])
+        z = float((z_start + idx_k * dz_t)[0])
+        return x, z
+    if grid_cfg.type == "import":
+        from .io import netcdf as io_netcdf
+        if gi < 0 or gk < 0:
+            raise ValueError("grid index out of range for coord_at_point")
+        x, z = io_netcdf.read_coord_region(
+            grid_cfg.directory, int(gi), int(gi) + 1, int(gk), int(gk) + 1
+        )
+        return float(x[0, 0]), float(z[0, 0])
+    raise ValueError(f"unsupported grid type: {grid_cfg.type}")

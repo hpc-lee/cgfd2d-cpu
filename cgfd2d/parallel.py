@@ -338,6 +338,9 @@ class ParallelContext:
     def gather_to_root(self, obj: Any) -> Optional[Any]:
         return self.comm.gather(obj, root=0)
 
+    def allgather(self, obj: Any):
+        return self.comm.allgather(obj)
+
 
 def local_boundary_dict(boundary_cfg, physical) -> Dict[str, Dict[str, Any]]:
     """Return boundary settings active on this process.
