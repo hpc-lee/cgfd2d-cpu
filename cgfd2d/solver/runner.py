@@ -20,6 +20,11 @@ from ..io.station import parse_station_file
 from ..parallel import ParallelContext, local_boundary_dict
 from ..boundary import prepare_boundary
 from .depth import convert_depth_inputs, validate_depth_inputs
+from .distributed import (
+    HaloExchange,
+    complete_parallel_metadata,
+    gather_chunk_outputs,
+)
 from .inputs import SolverInputs
 from .outputs import OutputWriters, estimate_snapshot_bytes
 from .progress import (
@@ -45,20 +50,23 @@ def _stage_kind(istage: int, nstages: int) -> int:
     return STAGE_MIDDLE
 
 
-def run_rk_stage(sim, fd_tables, dt: float, it: int, istage: int) -> None:
+def run_rk_stage(sim, fd_tables, dt: float, it: int, istage: int,
+                 halo=None) -> None:
     """Run one RK stage in the required operator/halo order.
 
     This is the reference helper for custom Python orchestration.  The
     sequence (halo receive registration, onestage, RK combine/PML, optional
     final ABLEXP damping, x/z halo send+finish, unpack) is part of the
     interface contract because it controls overlap and corner-ghost
-    availability for bilinear station interpolation.
+    availability for bilinear station interpolation.  ``halo`` is a
+    :class:`HaloExchange` for distributed runs and ``None`` for serial runs.
     """
     nstages = int(fd_tables.num_rk_stages)
     stage_kind = _stage_kind(istage, nstages)
     dt32 = f32(float(dt))
     coef_b = f32(float(dt32) * float(fd_tables.rk_b[istage]))
-    sim.exchange_halo_begin()
+    if halo is not None:
+        halo.begin()
     sim.onestage(it, istage)
     if stage_kind in (STAGE_FIRST, STAGE_MIDDLE):
         coef_a = f32(float(dt32) * float(fd_tables.rk_a[istage]))
@@ -66,14 +74,15 @@ def run_rk_stage(sim, fd_tables, dt: float, it: int, istage: int) -> None:
     else:
         sim.rk_combine(0.0, coef_b, STAGE_FINAL)
         sim.apply_ablexp()
-    sim.exchange_halo_send(stage_kind)
-    sim.exchange_halo_finish(stage_kind)
+    if halo is not None:
+        halo.send(stage_kind)
+        halo.finish(stage_kind)
 
 
-def run_time_step(sim, fd_tables, dt: float, it: int) -> None:
+def run_time_step(sim, fd_tables, dt: float, it: int, halo=None) -> None:
     """Advance one time step using the Python orchestration loop."""
     for istage in range(int(fd_tables.num_rk_stages)):
-        run_rk_stage(sim, fd_tables, dt, it, istage)
+        run_rk_stage(sim, fd_tables, dt, it, istage, halo=halo)
     sim.sample_step(it)
     sim.zero_edge()
     sim.rotate_levels()
@@ -234,18 +243,24 @@ def _prepare_boundary_data(cfg: SimulationConfig, inputs, md, dt: float,
 
 
 def _run_solver_chunks(sim, cfg: SimulationConfig, fd_tables, dt: float,
-                       steps: int, mode: str, writers) -> None:
+                       steps: int, mode: str, writers, parallel,
+                       meta) -> None:
     try:
         chunk_steps = int(cfg.output.chunk_steps)
+        halo = HaloExchange(sim, parallel)
+        if not halo.active:
+            halo = None
+        distributed = parallel is not None and parallel.size > 1
         for start in range(0, int(steps), chunk_steps):
             n = min(chunk_steps, int(steps) - start)
-            if mode == "stepped":
+            if mode == "stepped" or distributed:
                 for it in range(start, start + n):
-                    run_time_step(sim, fd_tables, float(dt), it)
-                chunk = sim.finish_chunk()
+                    run_time_step(sim, fd_tables, float(dt), it, halo=halo)
+                local_chunk = sim.finish_chunk()
             else:
-                chunk = sim.run_chunk(n)
-            if writers is not None:
+                local_chunk = sim.run_chunk(n)
+            chunk = gather_chunk_outputs(local_chunk, parallel, meta)
+            if writers is not None and chunk is not None:
                 writers.write(chunk)
     finally:
         if writers is not None:
@@ -330,17 +345,16 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
         verbose,
     )
     log_info("start solver ...", verbose)
-    if parallel is not None:
-        sim = _core.Simulation(inputs, md, params, parallel.comm)
-    else:
-        sim = _core.Simulation(inputs, md, params)
-    meta = sim.metadata()
+    sim = _core.Simulation(inputs, md, params)
+    meta = complete_parallel_metadata(sim.metadata(), parallel)
     result = dict(meta)
     result["active_snapshots"] = len(meta["snapshots"])
     writers = OutputWriters(cfg, meta, src_cfg) if is_root else None
     t_preprocess = time.perf_counter() - t_start
     t_solve = time.perf_counter()
-    _run_solver_chunks(sim, cfg, fd_tables, dt, steps, mode, writers)
+    _run_solver_chunks(
+        sim, cfg, fd_tables, dt, steps, mode, writers, parallel, meta
+    )
     t_solve = time.perf_counter() - t_solve
     result["timings"] = {
         "preprocess": t_preprocess,

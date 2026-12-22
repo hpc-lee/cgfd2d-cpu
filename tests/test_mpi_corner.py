@@ -31,14 +31,24 @@ except ImportError:
 )
 class TestMPICornerStation(unittest.TestCase):
     def test_station_in_process_corner_cell_matches_serial(self):
-        # For 2x3 process grid, process (0,1) has both a right and a top
-        # neighbor; its top-right cell needs the diagonal neighbor's corner.
-        ni, nk = 21, 61
+        # On the full 801x401 production grid, pick a process block with
+        # both a right and a top neighbor; its top-right cell needs the
+        # diagonal neighbor's corner value for bilinear station sampling.
+        ni, nk = 801, 401
         part = make_partition((ni, nk), 6, boundaries=None)
-        self.assertEqual((part.npx, part.npz), (2, 3))
-        gi0, gk0, lni, lnk = part.block(0, 1)
+        corner_proc = None
+        for ix in range(part.npx):
+            for iz in range(part.npz):
+                nbrs = part.neighbors(ix, iz)
+                if (nbrs["x_high"] is not None and
+                        nbrs["z_high"] is not None):
+                    corner_proc = (ix, iz)
+                    break
+            if corner_proc is not None:
+                break
+        self.assertIsNotNone(corner_proc)
+        gi0, gk0, lni, lnk = part.block(*corner_proc)
         ci, ck = gi0 + lni - 1, gk0 + lnk - 1
-        self.assertEqual((ci, ck), (10, 40))
 
         dx = dz = 10.0
         with tempfile.TemporaryDirectory() as td:
@@ -52,7 +62,8 @@ class TestMPICornerStation(unittest.TestCase):
                     "mechanism": "moment",
                     "stf": {"type": "analytic", "length": 0.12},
                     "sources": [{
-                        "x": 8.5 * dx, "z": 38.5 * dz, "tstart": 0.0,
+                        "x": (ci - 1.5) * dx,
+                        "z": (ck - 1.5) * dz, "tstart": 0.0,
                         "wavelet": {
                             "type": "ricker", "coefficients": [20.0, 0.01],
                         },

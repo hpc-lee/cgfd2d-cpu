@@ -418,6 +418,7 @@ py::dict simulation_metadata_to_dict(const Simulation& sim) {
     d["dk"] = r.dk;
     d["i"] = r.i;
     d["k"] = r.k;
+    d["owned"] = r.owned;
     d["lam0"] = r.lam0;
     d["mu0"] = r.mu0;
     recv_list.append(d);
@@ -425,7 +426,9 @@ py::dict simulation_metadata_to_dict(const Simulation& sim) {
   out["receivers"] = recv_list;
 
   py::list line_list;
-  for (const auto& l : sim.lines()) {
+  const auto& local_line_samples = sim.local_line_samples();
+  for (size_t i = 0; i < sim.lines().size(); i++) {
+    const auto& l = sim.lines()[i];
     py::dict d;
     d["name"] = l.name;
     d["seq"] = l.seq;
@@ -433,6 +436,13 @@ py::dict simulation_metadata_to_dict(const Simulation& sim) {
     d["recv_seq"] = l.recv_seq;
     d["recv_x"] = l.recv_x;
     d["recv_z"] = l.recv_z;
+    py::list local_slots;
+    if (i < local_line_samples.size()) {
+      for (const auto& sample : local_line_samples[i]) {
+        local_slots.append(sample.slot);
+      }
+    }
+    d["local_slots"] = local_slots;
     line_list.append(d);
   }
   out["lines"] = line_list;
@@ -488,21 +498,38 @@ py::dict simulation_chunk_to_dict(const Simulation& sim,
   out["receivers"] = vec_to_tensor(
       chunk.receivers,
       {static_cast<py::ssize_t>(chunk.receiver_count), ncmp, nsteps});
+  out["receiver_slots"] = sim.owned_receiver_indices();
 
   py::list line_list;
+  py::list line_slot_list;
+  const auto& local_line_samples = sim.local_line_samples();
   for (size_t ln = 0; ln < chunk.lines.size(); ln++) {
     py::ssize_t lnr = static_cast<py::ssize_t>(chunk.line_nr[ln]);
     line_list.append(vec_to_tensor(
         chunk.lines[ln], {lnr, ncmp, nsteps}));
+    py::list slots;
+    if (ln < local_line_samples.size()) {
+      for (const auto& sample : local_line_samples[ln]) {
+        slots.append(sample.slot);
+      }
+    }
+    line_slot_list.append(slots);
   }
   out["lines"] = line_list;
+  out["line_slots"] = line_slot_list;
 
   py::list snap_list;
   for (const auto& sc : chunk.snapshots) {
     const SnapshotInfo& info = sim.snapshots()[sc.index];
+    const LocalSnapBlock& lb = sim.local_snap_blocks()[sc.index];
     py::dict d;
     d["index"] = sc.index;
     d["name"] = info.name;
+    d["local_active"] = lb.active;
+    d["local_i0"] = lb.out_i0;
+    d["local_k0"] = lb.out_k0;
+    d["local_ni"] = lb.lni;
+    d["local_nk"] = lb.lnk;
     const py::ssize_t nframes =
         static_cast<py::ssize_t>(sc.times.size());
     d["times"] = vec_to_tensor(sc.times, {nframes});

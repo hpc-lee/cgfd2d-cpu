@@ -13,10 +13,6 @@
 #include "cgfd2d/medium.hpp"
 #include "cgfd2d/source.hpp"
 
-#ifdef CGFD2D_HAVE_MPI
-#include <mpi.h>
-#endif
-
 namespace cgfd2d {
 
 namespace detail {
@@ -133,13 +129,8 @@ struct SimulationChunk {
 
 class Simulation {
  public:
-#ifdef CGFD2D_HAVE_MPI
   Simulation(Grid gd, Medium& md, Source src,
-             const SimulationParams& params, MPI_Comm comm = MPI_COMM_NULL);
-#else
-  Simulation(Grid gd, Medium& md, Source src,
-             const SimulationParams& params, int comm = 0);
-#endif
+             const SimulationParams& params);
   ~Simulation();
 
   Simulation(const Simulation&) = delete;
@@ -154,15 +145,29 @@ class Simulation {
   const std::vector<ReceiverInfo>& receivers() const { return receivers_; }
   const std::vector<LineInfo>& lines() const { return lines_; }
   const std::vector<SnapshotInfo>& snapshots() const { return snapshots_; }
+  const Grid& grid() const { return gd_; }
+  const std::vector<int>& owned_receiver_indices() const {
+    return owned_receiver_indices_;
+  }
+  const std::vector<std::vector<LocalLineSample>>& local_line_samples() const {
+    return local_line_samples_;
+  }
+  const std::vector<LocalSnapBlock>& local_snap_blocks() const {
+    return local_snap_blocks_;
+  }
+  bool halo_active() const { return halo_active_; }
 
   // Time-stepping operators (no internal time/step loop).  Wavefields are
   // owned by Simulation; Python passes only integers/coefficients.
   // stage_kind: 0=first RK stage, 1=middle RK stage, 2=final RK stage.
-  void exchange_halo_begin();
   void onestage(int it, int istage);
   void rk_combine(float coef_a, float coef_b, int stage_kind);
-  void exchange_halo_send(int stage_kind);
-  void exchange_halo_finish(int stage_kind);
+  // Pack/unpack halo slabs into Python-owned buffers; MPI traffic is handled
+  // by mpi4py.  Buffers must hold ncmp*3*nz (x faces) or ncmp*3*nx (z faces).
+  void halo_pack_x(int stage_kind, float* left, float* right) const;
+  void halo_unpack_x(int stage_kind, const float* left, const float* right);
+  void halo_pack_z(int stage_kind, float* low, float* high) const;
+  void halo_unpack_z(int stage_kind, const float* low, const float* high);
   void apply_ablexp();
   void zero_edge();
   void rotate_levels();
@@ -178,17 +183,12 @@ class Simulation {
   void init_receivers(const SimulationParams& params);
   void init_lines(const SimulationParams& params);
   void init_snapshots(const SimulationParams& params);
-  void init_output_gather_maps();
-  LocalSnapBlock snap_block_for(const SnapshotInfo& snap, int rank) const;
-  void block_for_rank(int rank, int& gi0, int& gk0, int& ni, int& nk) const;
-  void gather_chunk_outputs();
   Boundary init_boundary(const SimulationParams& params) const;
   void init_wavefield(Boundary&& boundary);
   void init_chunk_storage();
   void open_chunk(int start);
-  void exchange_halo_async_begin();
-  void exchange_halo_async_send(float* w_level);
-  void exchange_halo_async_finish(float* w_level);
+  float* halo_level(int stage_kind);
+  const float* halo_level(int stage_kind) const;
 
   Grid gd_;
   Medium& md_;
@@ -219,23 +219,11 @@ class Simulation {
   size_t siz_icmp_ = 0;
   size_t siz_ilevel_ = 0;
   SimulationChunk chunk_;
-#ifdef CGFD2D_HAVE_MPI
-  MPI_Comm comm_ = MPI_COMM_NULL;
-  MPI_Request halo_req_[8];
-  int halo_req_count_ = 0;
-#endif
-  std::vector<float> halo_send_[4];
-  std::vector<float> halo_recv_[4];
-  std::vector<size_t> halo_count_;
   bool halo_active_ = false;
   std::vector<int> owned_receiver_indices_;
   std::vector<std::vector<LocalLineSample>> local_line_samples_;
   std::vector<LocalSnapBlock> local_snap_blocks_;
   std::vector<SnapshotChunk> local_snap_chunks_;
-  std::vector<std::vector<int>> receiver_global_by_rank_;
-  std::vector<std::vector<std::vector<int>>> line_slots_by_rank_;
-  std::vector<std::vector<LocalSnapBlock>> snap_blocks_by_rank_;
-  std::vector<int> gather_line_counts_;
 };
 
 } // namespace cgfd2d

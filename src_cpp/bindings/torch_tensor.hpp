@@ -32,6 +32,20 @@ class TypedTensorView {
   std::vector<int64_t> shape_;
 };
 
+// Borrowed writable view of a contiguous CPU float32 PyTorch tensor.  Used by
+// mpi4py halo buffers so C++ pack/unpack operators avoid extra copies.
+class FloatTensorViewMut {
+ public:
+  FloatTensorViewMut(const py::handle& obj, const char* name);
+  float* data() const { return data_; }
+  int64_t size() const { return size_; }
+
+ private:
+  py::array array_;
+  float* data_ = nullptr;
+  int64_t size_ = 0;
+};
+
 using TensorView = TypedTensorView<float>;
 using IntTensorView = TypedTensorView<int>;
 

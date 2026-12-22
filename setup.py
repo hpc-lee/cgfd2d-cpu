@@ -3,9 +3,6 @@ from pathlib import Path
 from setuptools import Extension, find_packages, setup
 
 import os
-import shlex
-import shutil
-import subprocess
 
 import pybind11
 
@@ -23,30 +20,6 @@ include_dirs = [
     pybind11.get_include(),
 ]
 define_macros = []
-
-# Link MPI when the compiler wrapper is available.  Serial runs never
-# initialize MPI; the macro only enables optional MPI entry points.
-mpicc = shutil.which("mpicc")
-if mpicc:
-    mpi_compile = shlex.split(
-        subprocess.check_output([mpicc, "--showme:compile"], text=True).strip()
-    )
-    mpi_link = shlex.split(
-        subprocess.check_output([mpicc, "--showme:link"], text=True).strip()
-    )
-    for arg in mpi_compile:
-        if arg.startswith("-I"):
-            include_dirs.append(arg[2:])
-        else:
-            compile_args.append(arg)
-    link_args.extend(mpi_link)
-    define_macros.append(("CGFD2D_HAVE_MPI", "1"))
-try:
-    import mpi4py
-    include_dirs.append(mpi4py.get_include())
-    define_macros.append(("CGFD2D_HAVE_MPI4PY", "1"))
-except ImportError:
-    pass
 
 if os.environ.get("CGFD2D_NATIVE") == "1":
     compile_args.extend(["-march=native", "-ffp-contract=off"])

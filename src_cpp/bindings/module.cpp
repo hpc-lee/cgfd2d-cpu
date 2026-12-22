@@ -9,10 +9,6 @@
 #include "converters.hpp"
 #include "../solver/media_policy.hpp"
 
-#if defined(CGFD2D_HAVE_MPI) && defined(CGFD2D_HAVE_MPI4PY)
-#include <mpi4py/mpi4py.h>
-#endif
-
 using namespace cgfd2d;
 using namespace cgfd2d::bindings;
 
@@ -196,56 +192,99 @@ PYBIND11_MODULE(_core, m) {
 
   py::class_<Simulation>(m, "Simulation")
       .def(py::init([](const py::object& inputs, Medium& md,
-                       const py::dict& params, const py::object& comm_obj) {
+                       const py::dict& params) {
              Grid g = read_grid(inputs);
              Source src = parse_source_data(
                  py::getattr(inputs, "source").cast<py::dict>());
              SimulationParams p = parse_params(params);
              p.fd = parse_fd_scheme(py::getattr(inputs, "fd"));
-#ifdef CGFD2D_HAVE_MPI
-             MPI_Comm comm = MPI_COMM_NULL;
-             if (!comm_obj.is_none()) {
-#ifdef CGFD2D_HAVE_MPI4PY
-               static bool mpi4py_ready = false;
-               if (!mpi4py_ready) {
-                 if (import_mpi4py() != 0) throw py::error_already_set();
-                 mpi4py_ready = true;
-               }
-               MPI_Comm* handle = PyMPIComm_Get(comm_obj.ptr());
-               if (handle == nullptr) {
-                 throw std::runtime_error("invalid MPI communicator object");
-               }
-               comm = *handle;
-#else
-               throw std::runtime_error(
-                   "MPI communicator passed but mpi4py support was not built");
-#endif
-             }
-             return std::make_unique<Simulation>(g, md, src, p, comm);
-#else
-             if (!comm_obj.is_none()) {
-               throw std::runtime_error(
-                   "MPI communicator passed but MPI support was not built");
-             }
              return std::make_unique<Simulation>(g, md, src, p);
-#endif
            }),
            py::arg("inputs"), py::arg("medium"), py::arg("params"),
-           py::arg("comm") = py::none(),
            py::keep_alive<1, 2>(), py::keep_alive<1, 3>())
       .def("metadata",
            [](const Simulation& s) {
              return simulation_metadata_to_dict(s);
            })
-      .def("exchange_halo_begin", &Simulation::exchange_halo_begin)
+      .def("halo_plan",
+           [](const Simulation& s) {
+             const Grid& g = s.grid();
+             py::dict d;
+             d["active"] = s.halo_active();
+             d["ncmp"] = s.ncmp();
+             d["neighbors"] = py::make_tuple(
+                 g.neigh_x_low, g.neigh_x_high,
+                 g.neigh_z_low, g.neigh_z_high);
+             d["nx"] = g.nx;
+             d["nz"] = g.nz;
+             d["xcount"] = s.ncmp() * g.nz * 3;
+             d["zcount"] = s.ncmp() * 3 * g.nx;
+             return d;
+           })
+      .def("halo_pack_x",
+           [](const Simulation& s, int stage_kind, const py::object& left,
+              const py::object& right) {
+             const Grid& g = s.grid();
+             const int64_t need = static_cast<int64_t>(s.ncmp()) *
+                                  static_cast<int64_t>(g.nz) * 3;
+             FloatTensorViewMut lbuf(left, "halo.left");
+             FloatTensorViewMut rbuf(right, "halo.right");
+             if (lbuf.size() < need || rbuf.size() < need) {
+               throw std::runtime_error(
+                   "halo x send buffer is smaller than required");
+             }
+             s.halo_pack_x(stage_kind, lbuf.data(), rbuf.data());
+           },
+           py::arg("stage_kind"), py::arg("left"), py::arg("right"))
+      .def("halo_unpack_x",
+           [](Simulation& s, int stage_kind, const py::object& left,
+              const py::object& right) {
+             const Grid& g = s.grid();
+             const int64_t need = static_cast<int64_t>(s.ncmp()) *
+                                  static_cast<int64_t>(g.nz) * 3;
+             TensorView lbuf(left, "halo.left");
+             TensorView rbuf(right, "halo.right");
+             if (lbuf.size() < need || rbuf.size() < need) {
+               throw std::runtime_error(
+                   "halo x receive buffer is smaller than required");
+             }
+             s.halo_unpack_x(stage_kind, lbuf.data(), rbuf.data());
+           },
+           py::arg("stage_kind"), py::arg("left"), py::arg("right"))
+      .def("halo_pack_z",
+           [](const Simulation& s, int stage_kind, const py::object& low,
+              const py::object& high) {
+             const Grid& g = s.grid();
+             const int64_t need = static_cast<int64_t>(s.ncmp()) * 3 *
+                                  static_cast<int64_t>(g.nx);
+             FloatTensorViewMut lbuf(low, "halo.low");
+             FloatTensorViewMut hbuf(high, "halo.high");
+             if (lbuf.size() < need || hbuf.size() < need) {
+               throw std::runtime_error(
+                   "halo z send buffer is smaller than required");
+             }
+             s.halo_pack_z(stage_kind, lbuf.data(), hbuf.data());
+           },
+           py::arg("stage_kind"), py::arg("low"), py::arg("high"))
+      .def("halo_unpack_z",
+           [](Simulation& s, int stage_kind, const py::object& low,
+              const py::object& high) {
+             const Grid& g = s.grid();
+             const int64_t need = static_cast<int64_t>(s.ncmp()) * 3 *
+                                  static_cast<int64_t>(g.nx);
+             TensorView lbuf(low, "halo.low");
+             TensorView hbuf(high, "halo.high");
+             if (lbuf.size() < need || hbuf.size() < need) {
+               throw std::runtime_error(
+                   "halo z receive buffer is smaller than required");
+             }
+             s.halo_unpack_z(stage_kind, lbuf.data(), hbuf.data());
+           },
+           py::arg("stage_kind"), py::arg("low"), py::arg("high"))
       .def("onestage", &Simulation::onestage,
            py::arg("it"), py::arg("istage"))
       .def("rk_combine", &Simulation::rk_combine,
            py::arg("coef_a"), py::arg("coef_b"), py::arg("stage_kind"))
-      .def("exchange_halo_send", &Simulation::exchange_halo_send,
-           py::arg("stage_kind"))
-      .def("exchange_halo_finish", &Simulation::exchange_halo_finish,
-           py::arg("stage_kind"))
       .def("apply_ablexp", &Simulation::apply_ablexp)
       .def("zero_edge", &Simulation::zero_edge)
       .def("rotate_levels", &Simulation::rotate_levels)

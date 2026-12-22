@@ -44,6 +44,34 @@ int64_t TypedTensorView<T>::size() const {
   return n;
 }
 
+FloatTensorViewMut::FloatTensorViewMut(const py::handle& obj,
+                                       const char* name) {
+  if (!is_tensor_like(obj)) {
+    throw std::runtime_error(std::string(name) +
+                             ": expected a torch.Tensor");
+  }
+  py::array arr = py::array::ensure(obj);
+  if (!arr) {
+    throw std::runtime_error(std::string(name) +
+                             ": failed to obtain array view of tensor");
+  }
+  if (!arr.dtype().is(py::dtype::of<float>())) {
+    throw std::runtime_error(std::string(name) +
+                             ": tensor must have dtype torch.float32");
+  }
+  if (!(arr.flags() & py::array::c_style)) {
+    throw std::runtime_error(std::string(name) +
+                             ": tensor must be contiguous");
+  }
+  array_ = arr;
+  int64_t n = 1;
+  for (py::ssize_t i = 0; i < array_.ndim(); i++) {
+    n *= static_cast<int64_t>(array_.shape(i));
+  }
+  size_ = n;
+  data_ = static_cast<float*>(array_.mutable_data());
+}
+
 template class TypedTensorView<float>;
 template class TypedTensorView<int>;
 

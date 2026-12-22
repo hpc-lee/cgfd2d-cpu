@@ -54,8 +54,6 @@ def main() -> int:
     cases = [
         ("b01", os.path.join(HERE, "cases",
                              "b01_cart_cfspml_analytic_code", "config.json")),
-        ("small_p2_acoustic_code",
-         os.path.join(HERE, "cases", "p2_acoustic_code", "config.json")),
     ]
     out = []
     for name, path in cases:

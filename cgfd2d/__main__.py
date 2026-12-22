@@ -34,7 +34,7 @@ def main(argv=None) -> int:
         default="stepped",
         help=(
             "Time-step orchestration mode: Python stepped loop (default) or "
-            "C++ batch run_chunk path"
+            "C++ batch run_chunk path (serial grids; MPI uses the Python loop)"
         ),
     )
     args = parser.parse_args(argv)

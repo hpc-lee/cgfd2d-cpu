@@ -54,15 +54,6 @@ void update_pml_end_rk(detail::RunContext& ctx, float coef_b) {
   }
 }
 
-int mpi_neighbor(int n) {
-#ifdef CGFD2D_HAVE_MPI
-  return (n < 0) ? MPI_PROC_NULL : n;
-#else
-  (void)n;
-  return -1;
-#endif
-}
-
 LocalSnapBlock compute_local_snap_block(const SnapshotInfo& snap,
                                         int gi0, int gk0, int ni, int nk) {
   LocalSnapBlock lb;
@@ -98,13 +89,8 @@ LocalSnapBlock compute_local_snap_block(const SnapshotInfo& snap,
 
 } // namespace
 
-#ifdef CGFD2D_HAVE_MPI
 Simulation::Simulation(Grid gd, Medium& md, Source src,
-                       const SimulationParams& params, MPI_Comm comm)
-#else
-Simulation::Simulation(Grid gd, Medium& md, Source src,
-                       const SimulationParams& params, int comm)
-#endif
+                       const SimulationParams& params)
     : gd_(gd),
       md_(md),
       src_(src),
@@ -113,11 +99,6 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
       t0_(params.t0),
       fd_(params.fd),
       chunk_steps_(params.chunk_steps) {
-#ifdef CGFD2D_HAVE_MPI
-  comm_ = comm;
-#else
-  (void)comm;
-#endif
   halo_active_ = gd_.mpi_size > 1;
   if (chunk_steps_ < 1) {
     throw std::runtime_error("chunk_steps must be >= 1");
@@ -126,7 +107,6 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
   init_receivers(params);
   init_lines(params);
   init_snapshots(params);
-  init_output_gather_maps();
   init_wavefield(init_boundary(params));
   init_chunk_storage();
 }
@@ -177,21 +157,6 @@ void Simulation::init_receivers(const SimulationParams& params) {
     }
     receivers_[gi_st] = one;
   }
-#ifdef CGFD2D_HAVE_MPI
-  if (gd_.mpi_size > 1 && comm_ != MPI_COMM_NULL && nsta > 0) {
-    std::vector<float> local(2 * nsta, 0.0f), global(2 * nsta, 0.0f);
-    for (int idx : owned_receiver_indices_) {
-      local[static_cast<size_t>(2 * idx)] = receivers_[idx].lam0;
-      local[static_cast<size_t>(2 * idx + 1)] = receivers_[idx].mu0;
-    }
-    MPI_Allreduce(local.data(), global.data(),
-                  static_cast<int>(2 * nsta), MPI_FLOAT, MPI_SUM, comm_);
-    for (size_t idx = 0; idx < nsta; idx++) {
-      receivers_[idx].lam0 = global[2 * idx];
-      receivers_[idx].mu0 = global[2 * idx + 1];
-    }
-  }
-#endif
 }
 
 void Simulation::init_lines(const SimulationParams& params) {
@@ -236,18 +201,6 @@ void Simulation::init_lines(const SimulationParams& params) {
         line.recv_z[static_cast<size_t>(s)] = gd_.coord_get_z(i, k);
       }
     }
-#ifdef CGFD2D_HAVE_MPI
-    if (gd_.mpi_size > 1 && comm_ != MPI_COMM_NULL) {
-      std::vector<float> gx(static_cast<size_t>(nr), 0.0f);
-      std::vector<float> gz(static_cast<size_t>(nr), 0.0f);
-      MPI_Allreduce(line.recv_x.data(), gx.data(), nr, MPI_FLOAT, MPI_SUM,
-                    comm_);
-      MPI_Allreduce(line.recv_z.data(), gz.data(), nr, MPI_FLOAT, MPI_SUM,
-                    comm_);
-      line.recv_x.swap(gx);
-      line.recv_z.swap(gz);
-    }
-#endif
     lines_.push_back(std::move(line));
     local_line_samples_.push_back(std::move(local));
   }
@@ -319,88 +272,6 @@ void Simulation::init_snapshots(const SimulationParams& params) {
   }
 }
 
-void Simulation::block_for_rank(int rank, int& gi0, int& gk0, int& ni,
-                                int& nk) const {
-  int npx = gd_.npx > 0 ? gd_.npx : 1;
-  int npz = gd_.npz > 0 ? gd_.npz : 1;
-  int ix = rank / npz;
-  int iz = rank % npz;
-  if (ix < 0 || ix >= npx || iz < 0 || iz >= npz ||
-      static_cast<int>(gd_.x_part_starts.size()) < npx ||
-      static_cast<int>(gd_.z_part_starts.size()) < npz) {
-    throw std::runtime_error("missing partition metadata for output gather");
-  }
-  gi0 = gd_.x_part_starts[ix];
-  ni = gd_.x_part_sizes[ix];
-  gk0 = gd_.z_part_starts[iz];
-  nk = gd_.z_part_sizes[iz];
-}
-
-LocalSnapBlock Simulation::snap_block_for(const SnapshotInfo& snap,
-                                          int rank) const {
-  int gi0, gk0, ni, nk;
-  block_for_rank(rank, gi0, gk0, ni, nk);
-  return compute_local_snap_block(snap, gi0, gk0, ni, nk);
-}
-
-void Simulation::init_output_gather_maps() {
-  receiver_global_by_rank_.clear();
-  line_slots_by_rank_.clear();
-  snap_blocks_by_rank_.clear();
-  if (gd_.mpi_size <= 1) return;
-  if (gd_.mpi_rank != 0) return;
-  const int nranks = gd_.mpi_size;
-  receiver_global_by_rank_.assign(static_cast<size_t>(nranks), {});
-  for (size_t i = 0; i < receivers_.size(); i++) {
-    const ReceiverInfo& r = receivers_[i];
-    int gi = r.i - gd_.fdx_nghosts;
-    int gk = r.k - gd_.fdz_nghosts;
-    int owner = -1;
-    for (int rank = 0; rank < nranks; rank++) {
-      int gi0, gk0, ni, nk;
-      block_for_rank(rank, gi0, gk0, ni, nk);
-      if (gi >= gi0 && gi < gi0 + ni && gk >= gk0 && gk < gk0 + nk) {
-        owner = rank;
-        break;
-      }
-    }
-    if (owner < 0) {
-      throw std::runtime_error("receiver owner rank not found");
-    }
-    receiver_global_by_rank_[static_cast<size_t>(owner)].push_back(
-        static_cast<int>(i));
-  }
-  line_slots_by_rank_.resize(lines_.size());
-  for (size_t l = 0; l < lines_.size(); l++) {
-    line_slots_by_rank_[l].assign(static_cast<size_t>(nranks), {});
-    for (int s = 0; s < lines_[l].nr; s++) {
-      int gi = lines_[l].recv_gi[static_cast<size_t>(s)];
-      int gk = lines_[l].recv_gk[static_cast<size_t>(s)];
-      int owner = -1;
-      for (int rank = 0; rank < nranks; rank++) {
-        int gi0, gk0, ni, nk;
-        block_for_rank(rank, gi0, gk0, ni, nk);
-        if (gi >= gi0 && gi < gi0 + ni && gk >= gk0 && gk < gk0 + nk) {
-          owner = rank;
-          break;
-        }
-      }
-      if (owner < 0) {
-        throw std::runtime_error("line point owner rank not found");
-      }
-      line_slots_by_rank_[l][static_cast<size_t>(owner)].push_back(s);
-    }
-  }
-  snap_blocks_by_rank_.resize(snapshots_.size());
-  for (size_t n = 0; n < snapshots_.size(); n++) {
-    snap_blocks_by_rank_[n].resize(static_cast<size_t>(nranks));
-    for (int rank = 0; rank < nranks; rank++) {
-      snap_blocks_by_rank_[n][static_cast<size_t>(rank)] =
-          snap_block_for(snapshots_[n], rank);
-    }
-  }
-}
-
 Boundary Simulation::init_boundary(const SimulationParams& params) const {
   Boundary bdry_holder;
   bdry_holder.load(gd_, params.boundary, params.boundary_data,
@@ -441,450 +312,153 @@ void Simulation::init_chunk_storage() {
     chunk_.snapshots[sn].ni = snapshots_[sn].ni;
     chunk_.snapshots[sn].nk = snapshots_[sn].nk;
   }
-  if (halo_active_ && gd_.mpi_size > 1) {
-    size_t cand = static_cast<size_t>(ncmp_) * 3u;
-    // Full rows/columns are exchanged (see exchange_halo_async_finish).
-    size_t cap_x = cand * static_cast<size_t>(gd_.nz);
-    size_t cap_z = cand * static_cast<size_t>(gd_.nx);
-    size_t cap = cap_x > cap_z ? cap_x : cap_z;
-    for (int q = 0; q < 4; q++) {
-      halo_send_[q].assign(cap, 0.0f);
-      halo_recv_[q].assign(cap, 0.0f);
-    }
+}
+
+float* Simulation::halo_level(int stage_kind) {
+  if (stage_kind < 0 || stage_kind > 2) {
+    throw std::runtime_error("halo invalid stage_kind");
   }
+  return (stage_kind == 2) ? w_end_ : w_tmp_;
 }
 
-void Simulation::exchange_halo_async_begin() {
-  if (!halo_active_ || gd_.mpi_size <= 1) return;
-#ifdef CGFD2D_HAVE_MPI
-  const int ncmp = ncmp_;
-  const int gx0 = mpi_neighbor(gd_.neigh_x_low);
-  const int gx1 = mpi_neighbor(gd_.neigh_x_high);
-  const int xcount = ncmp * gd_.nz * 3;
-  halo_req_count_ = 0;
-  auto post_recv = [&](int buf, int src, int count, int tag) {
-    if (src == MPI_PROC_NULL) return;
-    MPI_Irecv(halo_recv_[buf].data(), count, MPI_FLOAT, src, tag, comm_,
-              &halo_req_[halo_req_count_++]);
-  };
-  // x-face receives are registered before the stage kernel.  z-face
-  // receives are posted in finish() after the x ghost columns (including
-  // diagonal corner values) have been unpacked.
-  post_recv(0, gx0, xcount, 101);  // left ghost <- left neighbor right cols
-  post_recv(1, gx1, xcount, 102);  // right ghost <- right neighbor left cols
-#endif
+const float* Simulation::halo_level(int stage_kind) const {
+  if (stage_kind < 0 || stage_kind > 2) {
+    throw std::runtime_error("halo invalid stage_kind");
+  }
+  return (stage_kind == 2) ? w_end_ : w_tmp_;
 }
 
-void Simulation::exchange_halo_async_send(float* w_level) {
+void Simulation::halo_pack_x(int stage_kind, float* left, float* right) const {
   if (!halo_active_ || gd_.mpi_size <= 1) return;
-#ifdef CGFD2D_HAVE_MPI
-  // x faces exchange full z rows so the later z-face exchange can see
-  // updated x-ghost values at interior rows.  z faces are exchanged after
-  // x unpack in finish(); together they populate the diagonal corner ghosts
-  // needed by bilinear station interpolation.
+  const float* w_level = halo_level(stage_kind);
   const int ncmp = ncmp_;
   const int ni1 = gd_.ni1, ni2 = gd_.ni2;
   const int nz = gd_.nz;
   const size_t siz_iz = gd_.siz_iz;
   const size_t siz_icmp = gd_.siz_icmp;
-  const int gx0 = mpi_neighbor(gd_.neigh_x_low);
-  const int gx1 = mpi_neighbor(gd_.neigh_x_high);
-  const int xcount = ncmp * nz * 3;
-
-  auto pack_x_left = [&](std::vector<float>& buf) {
+  if (gd_.neigh_x_low >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int k = 0; k < nz; k++) {
         const float* p = base + static_cast<size_t>(k) * siz_iz + ni1;
-        buf[pos++] = p[0];
-        buf[pos++] = p[1];
-        buf[pos++] = p[2];
+        left[pos++] = p[0];
+        left[pos++] = p[1];
+        left[pos++] = p[2];
       }
     }
-  };
-  auto pack_x_right = [&](std::vector<float>& buf) {
+  }
+  if (gd_.neigh_x_high >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int k = 0; k < nz; k++) {
         const float* p = base + static_cast<size_t>(k) * siz_iz +
                          (ni2 - 2);
-        buf[pos++] = p[0];
-        buf[pos++] = p[1];
-        buf[pos++] = p[2];
+        right[pos++] = p[0];
+        right[pos++] = p[1];
+        right[pos++] = p[2];
       }
     }
-  };
-  auto post_send = [&](int buf, int dest, int count, int tag) {
-    if (dest == MPI_PROC_NULL) return;
-    MPI_Isend(halo_send_[buf].data(), count, MPI_FLOAT, dest, tag, comm_,
-              &halo_req_[halo_req_count_++]);
-  };
-  if (gx0 != MPI_PROC_NULL) pack_x_left(halo_send_[0]);
-  post_send(0, gx0, xcount, 102);
-  if (gx1 != MPI_PROC_NULL) pack_x_right(halo_send_[1]);
-  post_send(1, gx1, xcount, 101);
-#else
-  (void)w_level;
-#endif
+  }
 }
 
-void Simulation::exchange_halo_async_finish(float* w_level) {
+void Simulation::halo_unpack_x(int stage_kind, const float* left,
+                               const float* right) {
   if (!halo_active_ || gd_.mpi_size <= 1) return;
-#ifdef CGFD2D_HAVE_MPI
+  float* w_level = halo_level(stage_kind);
   const int ncmp = ncmp_;
-  const int nk1 = gd_.nk1, nk2 = gd_.nk2;
   const int nx = gd_.nx, nz = gd_.nz;
   const size_t siz_iz = gd_.siz_iz;
   const size_t siz_icmp = gd_.siz_icmp;
-  const int gx0 = mpi_neighbor(gd_.neigh_x_low);
-  const int gx1 = mpi_neighbor(gd_.neigh_x_high);
-  const int gz0 = mpi_neighbor(gd_.neigh_z_low);
-  const int gz1 = mpi_neighbor(gd_.neigh_z_high);
-
-  // Complete the x-face exchange first and unpack all z rows into the x
-  // ghost columns.
-  if (halo_req_count_ > 0) {
-    MPI_Waitall(halo_req_count_, halo_req_, MPI_STATUSES_IGNORE);
-    halo_req_count_ = 0;
-  }
-  auto unpack_x_left = [&](const std::vector<float>& buf) {
+  if (gd_.neigh_x_low >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int k = 0; k < nz; k++) {
         float* p = base + static_cast<size_t>(k) * siz_iz;
-        p[0] = buf[pos++];
-        p[1] = buf[pos++];
-        p[2] = buf[pos++];
+        p[0] = left[pos++];
+        p[1] = left[pos++];
+        p[2] = left[pos++];
       }
     }
-  };
-  auto unpack_x_right = [&](const std::vector<float>& buf) {
+  }
+  if (gd_.neigh_x_high >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int k = 0; k < nz; k++) {
         float* p = base + static_cast<size_t>(k) * siz_iz + (nx - 3);
-        p[0] = buf[pos++];
-        p[1] = buf[pos++];
-        p[2] = buf[pos++];
+        p[0] = right[pos++];
+        p[1] = right[pos++];
+        p[2] = right[pos++];
       }
     }
-  };
-  if (gx0 != MPI_PROC_NULL) unpack_x_left(halo_recv_[0]);
-  if (gx1 != MPI_PROC_NULL) unpack_x_right(halo_recv_[1]);
+  }
+}
 
-  // Then exchange z faces across all nx columns (including the just-updated
-  // x ghost columns) so diagonal corner ghosts receive neighbor values.
-  const int zcount = ncmp * 3 * nx;
-  halo_req_count_ = 0;
-  auto post_recv = [&](int buf, int src, int count, int tag) {
-    if (src == MPI_PROC_NULL) return;
-    MPI_Irecv(halo_recv_[buf].data(), count, MPI_FLOAT, src, tag, comm_,
-              &halo_req_[halo_req_count_++]);
-  };
-  auto post_send = [&](int buf, int dest, int count, int tag) {
-    if (dest == MPI_PROC_NULL) return;
-    MPI_Isend(halo_send_[buf].data(), count, MPI_FLOAT, dest, tag, comm_,
-              &halo_req_[halo_req_count_++]);
-  };
-  post_recv(2, gz0, zcount, 104);  // bottom ghost <- bottom neighbor top rows
-  post_recv(3, gz1, zcount, 103);  // top ghost <- top neighbor bottom rows
-  auto pack_z_low = [&](std::vector<float>& buf) {
+void Simulation::halo_pack_z(int stage_kind, float* low, float* high) const {
+  if (!halo_active_ || gd_.mpi_size <= 1) return;
+  const float* w_level = halo_level(stage_kind);
+  const int ncmp = ncmp_;
+  const int nk1 = gd_.nk1, nk2 = gd_.nk2;
+  const int nx = gd_.nx;
+  const size_t siz_iz = gd_.siz_iz;
+  const size_t siz_icmp = gd_.siz_icmp;
+  if (gd_.neigh_z_low >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         const float* row = base + static_cast<size_t>(nk1 + r) * siz_iz;
-        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+        for (int i = 0; i < nx; i++) low[pos++] = row[i];
       }
     }
-  };
-  auto pack_z_high = [&](std::vector<float>& buf) {
+  }
+  if (gd_.neigh_z_high >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       const float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
-        const float* row = base + static_cast<size_t>(nk2 - 2 + r) * siz_iz;
-        for (int i = 0; i < nx; i++) buf[pos++] = row[i];
+        const float* row =
+            base + static_cast<size_t>(nk2 - 2 + r) * siz_iz;
+        for (int i = 0; i < nx; i++) high[pos++] = row[i];
       }
     }
-  };
-  if (gz0 != MPI_PROC_NULL) pack_z_low(halo_send_[2]);
-  post_send(2, gz0, zcount, 103);
-  if (gz1 != MPI_PROC_NULL) pack_z_high(halo_send_[3]);
-  post_send(3, gz1, zcount, 104);
-  if (halo_req_count_ > 0) {
-    MPI_Waitall(halo_req_count_, halo_req_, MPI_STATUSES_IGNORE);
-    halo_req_count_ = 0;
   }
-  auto unpack_z_low = [&](const std::vector<float>& buf) {
+}
+
+void Simulation::halo_unpack_z(int stage_kind, const float* low,
+                               const float* high) {
+  if (!halo_active_ || gd_.mpi_size <= 1) return;
+  float* w_level = halo_level(stage_kind);
+  const int ncmp = ncmp_;
+  const int nx = gd_.nx, nz = gd_.nz;
+  const size_t siz_iz = gd_.siz_iz;
+  const size_t siz_icmp = gd_.siz_icmp;
+  if (gd_.neigh_z_low >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         float* row = base + static_cast<size_t>(r) * siz_iz;
-        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
+        for (int i = 0; i < nx; i++) row[i] = low[pos++];
       }
     }
-  };
-  auto unpack_z_high = [&](const std::vector<float>& buf) {
+  }
+  if (gd_.neigh_z_high >= 0) {
     size_t pos = 0;
     for (int ic = 0; ic < ncmp; ic++) {
       float* base = w_level + static_cast<size_t>(ic) * siz_icmp;
       for (int r = 0; r < 3; r++) {
         float* row = base + static_cast<size_t>(nz - 3 + r) * siz_iz;
-        for (int i = 0; i < nx; i++) row[i] = buf[pos++];
+        for (int i = 0; i < nx; i++) row[i] = high[pos++];
       }
     }
-  };
-  if (gz0 != MPI_PROC_NULL) unpack_z_low(halo_recv_[2]);
-  if (gz1 != MPI_PROC_NULL) unpack_z_high(halo_recv_[3]);
-#else
-  (void)w_level;
-#endif
+  }
 }
 
 Simulation::~Simulation() = default;
-
-void Simulation::gather_chunk_outputs() {
-  SimulationChunk& chunk = chunk_;
-  const int n = chunk.nsteps;
-  if (n <= 0) return;
-  const int ncmp = ncmp_;
-  const int rec_size = ncmp * n;
-  bool distributed = false;
-#ifdef CGFD2D_HAVE_MPI
-  distributed = gd_.mpi_size > 1 && comm_ != MPI_COMM_NULL;
-#endif
-  if (!distributed) {
-    chunk.receiver_count = static_cast<int>(receivers_.size());
-    for (size_t l = 0; l < lines_.size(); l++) {
-      chunk.line_nr[l] = lines_[l].nr;
-    }
-    for (size_t sn = 0; sn < snapshots_.size(); sn++) {
-      chunk.snapshots[sn] = local_snap_chunks_[sn];
-      chunk.snapshots[sn].index = static_cast<int>(sn);
-      chunk.snapshots[sn].ni = snapshots_[sn].ni;
-      chunk.snapshots[sn].nk = snapshots_[sn].nk;
-    }
-    return;
-  }
-#ifdef CGFD2D_HAVE_MPI
-  const int rank = gd_.mpi_rank;
-  const int nranks = gd_.mpi_size;
-  const bool is_root = rank == 0;
-  float dummy = 0.0f;
-
-  // Receivers
-  {
-    int local_count = static_cast<int>(
-        owned_receiver_indices_.size()) * rec_size;
-    if (is_root) {
-      std::vector<int> counts(static_cast<size_t>(nranks), 0);
-      std::vector<int> displs(static_cast<size_t>(nranks), 0);
-      int cursor = 0;
-      for (int r = 0; r < nranks; r++) {
-        counts[static_cast<size_t>(r)] =
-            static_cast<int>(
-                receiver_global_by_rank_[static_cast<size_t>(r)].size()) *
-            rec_size;
-        displs[static_cast<size_t>(r)] = cursor;
-        cursor += counts[static_cast<size_t>(r)];
-      }
-      std::vector<float> gathered(static_cast<size_t>(cursor), 0.0f);
-      const float* sendptr =
-          chunk.receivers.empty() ? &dummy : chunk.receivers.data();
-      float* recvptr = gathered.empty() ? &dummy : gathered.data();
-      MPI_Gatherv(sendptr, local_count, MPI_FLOAT, recvptr, counts.data(),
-                  displs.data(), MPI_FLOAT, 0, comm_);
-      std::vector<float> global(
-          receivers_.size() * static_cast<size_t>(rec_size), 0.0f);
-      for (int r = 0; r < nranks; r++) {
-        const auto& slots = receiver_global_by_rank_[static_cast<size_t>(r)];
-        for (size_t j = 0; j < slots.size(); j++) {
-          size_t gslot = static_cast<size_t>(slots[j]);
-          std::memcpy(global.data() + gslot * static_cast<size_t>(rec_size),
-                      gathered.data() + static_cast<size_t>(displs[static_cast<size_t>(r)]) +
-                          j * static_cast<size_t>(rec_size),
-                      static_cast<size_t>(rec_size) * sizeof(float));
-        }
-      }
-      chunk.receivers.swap(global);
-      chunk.receiver_count = static_cast<int>(receivers_.size());
-    } else {
-      const float* sendptr =
-          chunk.receivers.empty() ? &dummy : chunk.receivers.data();
-      MPI_Gatherv(sendptr, local_count, MPI_FLOAT, nullptr, nullptr, nullptr,
-                  MPI_FLOAT, 0, comm_);
-      chunk.receiver_count = static_cast<int>(owned_receiver_indices_.size());
-    }
-  }
-
-  // Receiver lines
-  for (size_t l = 0; l < lines_.size(); l++) {
-    int local_nr = chunk.line_nr[l];
-    int local_count = local_nr * rec_size;
-    const float* sendptr =
-        chunk.lines[l].empty() ? &dummy : chunk.lines[l].data();
-    if (is_root) {
-      std::vector<int> counts(static_cast<size_t>(nranks), 0);
-      std::vector<int> displs(static_cast<size_t>(nranks), 0);
-      int cursor = 0;
-      for (int r = 0; r < nranks; r++) {
-        counts[static_cast<size_t>(r)] = static_cast<int>(
-            line_slots_by_rank_[l][static_cast<size_t>(r)].size()) * rec_size;
-        displs[static_cast<size_t>(r)] = cursor;
-        cursor += counts[static_cast<size_t>(r)];
-      }
-      std::vector<float> gathered(static_cast<size_t>(cursor), 0.0f);
-      float* recvptr = gathered.empty() ? &dummy : gathered.data();
-      MPI_Gatherv(sendptr, local_count, MPI_FLOAT, recvptr, counts.data(),
-                  displs.data(), MPI_FLOAT, 0, comm_);
-      std::vector<float> global(
-          static_cast<size_t>(lines_[l].nr) * static_cast<size_t>(rec_size),
-          0.0f);
-      for (int r = 0; r < nranks; r++) {
-        const auto& slots = line_slots_by_rank_[l][static_cast<size_t>(r)];
-        for (size_t j = 0; j < slots.size(); j++) {
-          size_t slot = static_cast<size_t>(slots[j]);
-          std::memcpy(
-              global.data() + slot * static_cast<size_t>(rec_size),
-              gathered.data() +
-                  static_cast<size_t>(displs[static_cast<size_t>(r)]) +
-                  j * static_cast<size_t>(rec_size),
-              static_cast<size_t>(rec_size) * sizeof(float));
-        }
-      }
-      chunk.lines[l].swap(global);
-      chunk.line_nr[l] = lines_[l].nr;
-    } else {
-      MPI_Gatherv(sendptr, local_count, MPI_FLOAT, nullptr, nullptr, nullptr,
-                  MPI_FLOAT, 0, comm_);
-    }
-  }
-
-  // Snapshots
-  for (size_t sn = 0; sn < snapshots_.size(); sn++) {
-    const SnapshotInfo& info = snapshots_[sn];
-    SnapshotChunk& loc = local_snap_chunks_[sn];
-    const int nframes = static_cast<int>(loc.times.size());
-    if (is_root) {
-      SnapshotChunk& out = chunk.snapshots[sn];
-      out = SnapshotChunk();
-      out.index = static_cast<int>(sn);
-      out.ni = info.ni;
-      out.nk = info.nk;
-      out.times = loc.times;
-    }
-    if (nframes > 0) {
-      auto gather_field = [&](const std::vector<float>& local_vec,
-                              std::vector<float>& out_vec) {
-        const int local_count = static_cast<int>(local_vec.size());
-        const float* sendptr =
-            local_vec.empty() ? &dummy : local_vec.data();
-        if (is_root) {
-          const int gframe = info.nk * info.ni;
-          std::vector<int> counts(static_cast<size_t>(nranks), 0);
-          std::vector<int> displs(static_cast<size_t>(nranks), 0);
-          int cursor = 0;
-          for (int r = 0; r < nranks; r++) {
-            const LocalSnapBlock& lb =
-                snap_blocks_by_rank_[sn][static_cast<size_t>(r)];
-            int lcount = lb.active ? nframes * lb.lnk * lb.lni : 0;
-            counts[static_cast<size_t>(r)] = lcount;
-            displs[static_cast<size_t>(r)] = cursor;
-            cursor += lcount;
-          }
-          std::vector<float> gathered(static_cast<size_t>(cursor), 0.0f);
-          float* recvptr = gathered.empty() ? &dummy : gathered.data();
-          MPI_Gatherv(sendptr, local_count, MPI_FLOAT, recvptr, counts.data(),
-                      displs.data(), MPI_FLOAT, 0, comm_);
-          out_vec.assign(
-              static_cast<size_t>(nframes) * static_cast<size_t>(gframe),
-              0.0f);
-          for (int r = 0; r < nranks; r++) {
-            const LocalSnapBlock& lb =
-                snap_blocks_by_rank_[sn][static_cast<size_t>(r)];
-            if (!lb.active || lb.lni <= 0 || lb.lnk <= 0) continue;
-            const int lframe = lb.lnk * lb.lni;
-            const float* seg =
-                gathered.data() + static_cast<size_t>(displs[static_cast<size_t>(r)]);
-            for (int f = 0; f < nframes; f++) {
-              const float* src = seg + static_cast<size_t>(f * lframe);
-              float* dst = out_vec.data() +
-                           static_cast<size_t>(f) * static_cast<size_t>(gframe);
-              for (int kk = 0; kk < lb.lnk; kk++) {
-                std::memcpy(
-                    dst + static_cast<size_t>(lb.out_k0 + kk) *
-                              static_cast<size_t>(info.ni) +
-                        static_cast<size_t>(lb.out_i0),
-                    src + static_cast<size_t>(kk) * static_cast<size_t>(lb.lni),
-                    static_cast<size_t>(lb.lni) * sizeof(float));
-              }
-            }
-          }
-        } else {
-          MPI_Gatherv(sendptr, local_count, MPI_FLOAT, nullptr, nullptr,
-                      nullptr, MPI_FLOAT, 0, comm_);
-        }
-      };
-      if (info.out_vel == 1) {
-        if (is_root) {
-          gather_field(loc.Vx, chunk.snapshots[sn].Vx);
-          gather_field(loc.Vz, chunk.snapshots[sn].Vz);
-        } else {
-          std::vector<float> scratch;
-          gather_field(loc.Vx, scratch);
-          gather_field(loc.Vz, scratch);
-        }
-      }
-      if (info.out_stress == 1) {
-        if (info.is_acoustic == 1) {
-          if (is_root) {
-            gather_field(loc.Tii, chunk.snapshots[sn].Tii);
-          } else {
-            std::vector<float> scratch;
-            gather_field(loc.Tii, scratch);
-          }
-        } else {
-          if (is_root) {
-            gather_field(loc.Txx, chunk.snapshots[sn].Txx);
-            gather_field(loc.Tzz, chunk.snapshots[sn].Tzz);
-            gather_field(loc.Txz, chunk.snapshots[sn].Txz);
-          } else {
-            std::vector<float> scratch;
-            gather_field(loc.Txx, scratch);
-            gather_field(loc.Tzz, scratch);
-            gather_field(loc.Txz, scratch);
-          }
-        }
-      }
-      if (info.out_strain == 1 && info.is_acoustic == 0) {
-        if (is_root) {
-          gather_field(loc.Exx, chunk.snapshots[sn].Exx);
-          gather_field(loc.Ezz, chunk.snapshots[sn].Ezz);
-          gather_field(loc.Exz, chunk.snapshots[sn].Exz);
-        } else {
-          std::vector<float> scratch;
-          gather_field(loc.Exx, scratch);
-          gather_field(loc.Ezz, scratch);
-          gather_field(loc.Exz, scratch);
-        }
-      }
-    }
-    if (!is_root) {
-      SnapshotChunk& out = chunk.snapshots[sn];
-      out = local_snap_chunks_[sn];
-      out.index = static_cast<int>(sn);
-      out.ni = local_snap_blocks_[sn].lni;
-      out.nk = local_snap_blocks_[sn].lnk;
-    }
-  }
-#endif
-}
 
 void Simulation::onestage(int it, int istage) {
   if (it < 0 || it >= steps_) {
@@ -966,26 +540,6 @@ std::vector<float> Simulation::debug_wavefield(int level) const {
     default: throw std::runtime_error("debug_wavefield invalid level");
   }
   return std::vector<float>(p, p + siz_ilevel_);
-}
-
-void Simulation::exchange_halo_begin() {
-  exchange_halo_async_begin();
-}
-
-void Simulation::exchange_halo_send(int stage_kind) {
-  if (stage_kind < 0 || stage_kind > 2) {
-    throw std::runtime_error("exchange_halo_send invalid stage_kind");
-  }
-  float* w_level = (stage_kind == 2) ? w_end_ : w_tmp_;
-  exchange_halo_async_send(w_level);
-}
-
-void Simulation::exchange_halo_finish(int stage_kind) {
-  if (stage_kind < 0 || stage_kind > 2) {
-    throw std::runtime_error("exchange_halo_finish invalid stage_kind");
-  }
-  float* w_level = (stage_kind == 2) ? w_end_ : w_tmp_;
-  exchange_halo_async_finish(w_level);
 }
 
 void Simulation::apply_ablexp() {
@@ -1208,6 +762,18 @@ const SimulationChunk& Simulation::finish_chunk() {
     sc.Ezz.clear();
     sc.Exz.clear();
   };
+  auto copy_local_snapshots = [&]() {
+    for (size_t sn = 0; sn < snapshots_.size(); sn++) {
+      SnapshotChunk& sc = local_snap_chunks_[sn];
+      sc.index = static_cast<int>(sn);
+      sc.ni = local_snap_blocks_[sn].lni;
+      sc.nk = local_snap_blocks_[sn].lnk;
+      chunk_.snapshots[sn] = sc;
+      chunk_.snapshots[sn].index = static_cast<int>(sn);
+      chunk_.snapshots[sn].ni = sc.ni;
+      chunk_.snapshots[sn].nk = sc.nk;
+    }
+  };
   if (!chunk_open_) {
     chunk_.start_step = step_cursor_;
     chunk_.nsteps = 0;
@@ -1220,13 +786,10 @@ const SimulationChunk& Simulation::finish_chunk() {
       chunk_.lines[l].clear();
     }
     for (size_t sn = 0; sn < snapshots_.size(); sn++) {
-      SnapshotChunk& sc = local_snap_chunks_[sn];
-      sc.index = static_cast<int>(sn);
-      sc.ni = local_snap_blocks_[sn].lni;
-      sc.nk = local_snap_blocks_[sn].lnk;
-      clear_snapshot(sc);
+      clear_snapshot(local_snap_chunks_[sn]);
       clear_snapshot(chunk_.snapshots[sn]);
     }
+    copy_local_snapshots();
     return chunk_;
   }
   const int n = chunk_len_;
@@ -1264,7 +827,7 @@ const SimulationChunk& Simulation::finish_chunk() {
       chunk_.lines[l].swap(line_compact);
     }
   }
-  gather_chunk_outputs();
+  copy_local_snapshots();
   chunk_open_ = false;
   chunk_len_ = 0;
   return chunk_;
@@ -1273,6 +836,11 @@ const SimulationChunk& Simulation::finish_chunk() {
 const SimulationChunk& Simulation::run_chunk(int max_steps) {
   if (chunk_open_) {
     throw std::runtime_error("run_chunk called while a chunk is open");
+  }
+  if (halo_active_) {
+    throw std::runtime_error(
+        "run_chunk is only supported for serial grids; use the Python "
+        "orchestration loop for distributed grids");
   }
   const int start = step_cursor_;
   int n = 0;
@@ -1288,7 +856,6 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
   for (int local = 0; local < n; local++) {
     const int it = start + local;
     for (int istage = 0; istage < fd_.num_rk_stages; istage++) {
-      exchange_halo_begin();
       onestage(it, istage);
       const int stage_kind =
           (istage == 0) ? 0
@@ -1306,8 +873,6 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
         rk_combine(0.0f, coef_b, 2);
         apply_ablexp();
       }
-      exchange_halo_send(stage_kind);
-      exchange_halo_finish(stage_kind);
     }
     sample_step(it);
     zero_edge();

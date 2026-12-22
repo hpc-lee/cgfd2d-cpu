@@ -217,40 +217,48 @@ Time stepping is orchestrated in Python (`cgfd2d/solver/runner.py`) while the
 C++ `Simulation` object owns the wavefield arrays and exposes non-looping
 operators.  The operator call order is part of the interface contract:
 
-1. `exchange_halo_begin()` before the stage kernel (registers x receives);
+1. Python `HaloExchange.begin()` posts x-face receives with `mpi4py` before
+   the stage kernel;
 2. `onestage(it, istage)` computes the right-hand side;
 3. `rk_combine(coef_a, coef_b, stage_kind)` updates intermediate/end levels
    and PML auxiliary levels (`stage_kind`: 0=first, 1=middle, 2=final);
-4. `exchange_halo_send(stage_kind)` publishes the updated level (the final
-   stage calls `apply_ablexp()` before this send);
-5. `exchange_halo_finish(stage_kind)` waits/unpacks x faces, then exchanges
-   and unpacks z faces;
+4. Python `HaloExchange.send(stage_kind)` packs x slabs with C++
+   `halo_pack_x` and posts `mpi4py` sends (the final stage calls
+   `apply_ablexp()` before this send);
+5. Python `HaloExchange.finish(stage_kind)` waits/unpacks x faces with C++
+   `halo_unpack_x`, then packs, exchanges, and unpacks z faces through
+   `halo_pack_z` / `halo_unpack_z`;
 6. after the last RK stage: `sample_step(it)`, `zero_edge()`,
    `rotate_levels()`; `finish_chunk()` gathers and returns the output chunk.
 
 `run_rk_stage` / `run_time_step` in `runner.py` are the reference Python
 helpers implementing this order; `Simulation.run_chunk(n)` is the optional
-batch wrapper using the same operators.  The two paths produce bitwise
-identical outputs.
+batch wrapper using the same operators for serial grids.  Under MPI both
+`--mode stepped` and `--mode batch` use the Python loop with
+`HaloExchange`; all paths produce bitwise identical outputs.
 
 Time stepping exchanges all wavefield components after each RK stage using
-nonblocking `MPI_Irecv`/`MPI_Isend`. The x-face exchange is registered before
-the stage kernel and posts full z rows after the wavefield update;
-end-level/PML work runs while x messages are in flight, then `MPI_Waitall` +
-x-ghost unpacking completes the x phase. The z-face exchange follows
-sequentially: full x columns are packed (including the just-updated x ghost
-columns), exchanged, and unpacked into the z ghost rows. This sequential
-order populates all four diagonal corner ghost blocks, which are read by
-bilinear station interpolation for stations in an interior process corner
-cell; finite-difference operators themselves are axis-aligned and do not use
-corner ghosts. PML auxiliary arrays remain local because they depend only on
-local point updates. The final-level exchange is posted after ABLEXP damping
-and overlapped with the final PML update.
+nonblocking `mpi4py` calls; the C++ extension has no MPI dependency and only
+packs/unpacks preallocated Python/torch buffers. The x-face exchange is
+registered before the stage kernel and full z rows are sent after the
+wavefield update; end-level/PML work runs while x messages are in flight,
+then `Request.Waitall` + x-ghost unpacking completes the x phase. The z-face
+exchange follows sequentially: full x columns are packed (including the
+just-updated x ghost columns), exchanged, and unpacked into the z ghost
+rows. This sequential order populates all four diagonal corner ghost blocks,
+which are read by bilinear station interpolation for stations in an interior
+process corner cell; finite-difference operators themselves are axis-aligned
+and do not use corner ghosts. PML auxiliary arrays remain local because they
+depend only on local point updates. The final-level exchange is posted after
+ABLEXP damping and overlapped with the final PML update.
 
 Stations, receiver lines, and snapshots are sampled on local owned
-blocks/points and gathered to rank 0 with `MPI_Gatherv`; rank 0 writes output
-files identical in format and content to serial runs. Interpolation weights
-are computed directly from the cell-local fractional sample offsets
+blocks/points. Receiver stiffness and line coordinates are combined across
+ranks with an `mpi4py` allgather; each output chunk is gathered to rank 0
+with `mpi4py`, using buffer-based `Gatherv` for snapshot fields so large
+grids avoid Python pickling overhead. Rank 0 writes output files identical
+in format and content to serial runs. Interpolation weights are computed
+directly from the cell-local fractional sample offsets
 (`frac_i/frac_k = sample_index / 100`) rather than by subtracting large
 absolute grid indices, so the weights are independent of the local block
 origin. With identical point-update arithmetic on every local block, all
@@ -262,9 +270,9 @@ storage, uses temporary full arrays on rank 0 (approximately
 `4 * nfields * global_ni * global_nk` bytes plus staged blocks), and is never
 used by computation. The stability timestep
 is reduced as the minimum local `dtmax` over all processes (equivalently the
-worst local stability check); only rank 0 prints progress logs. C++ receives
-an optional mpi4py communicator from Python via `Simulation(inputs, medium,
-params, comm=...)`; serial calls omit it.
+worst local stability check); only rank 0 prints progress logs. The C++
+extension has no MPI dependency and registers no MPI communicator; Python
+passes only grid/partition metadata to `Simulation(inputs, medium, params)`.
 
 ## Python/C++ data exchange
 
@@ -277,10 +285,11 @@ partition/layout metadata. C++ borrows pointers to these buffers through
 pybind11's array interface without copying; all arrays must be CPU,
 contiguous, float32 (or int32 for index tables). The C++ module exposes
 `build_medium`, `Medium.export`, `Medium.estimate_dtmax`,
-`Simulation(inputs, medium, params, comm=None)`, its stepping operators
-(`exchange_halo_begin`, `onestage`, `rk_combine`, `exchange_halo_send`,
-`exchange_halo_finish`, `apply_ablexp`, `zero_edge`, `rotate_levels`,
-`sample_step`, `finish_chunk`), `Simulation.run_chunk`, and `metadata`,
+`Simulation(inputs, medium, params)`, its stepping operators
+(`onestage`, `rk_combine`, `apply_ablexp`, `zero_edge`, `rotate_levels`,
+`sample_step`, `finish_chunk`), the halo accessors (`halo_plan`,
+`halo_pack_x/unpack_x/pack_z/unpack_z`), `Simulation.run_chunk` (serial
+batch wrapper), and `metadata`,
 plus `Medium.raw_component/set_gmb_coeffs/nmaxwell` for Python GMB setup and
 the test-only helpers `_debug_wavefield`, `_policy_rates`, and `_media_tables`. `_policy_rates` exists only for
 `tests/test_media_policy_consistency.py`: keeping it in the production

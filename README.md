@@ -59,10 +59,10 @@ through runnable examples under `example/`.
 - `numpy` only for the unit tests (declared as the optional `test`
   dependency in `pyproject.toml`; not imported by the package)
 - A C++17 compiler (extension compiled with `-std=c++17 -O3`)
-- Optional for MPI runs: an MPI implementation (OpenMPI 4.1.5 is available
-  at `/data/apps/openmpi/4.1.5-cuda-aware`), an MPI C/C++ wrapper (`mpicc`),
-  and `mpi4py`. If `mpicc`/`mpi4py` are present at build time, the C++
-  extension links MPI and accepts an optional communicator; serial runs
+- Optional for MPI runs: an MPI runtime (OpenMPI 4.1.5 is available at
+  `/data/apps/openmpi/4.1.5-cuda-aware`) and the Python package `mpi4py`.
+  The C++ extension does not link MPI and needs neither `mpicc` nor MPI
+  headers; all MPI calls are made from Python with `mpi4py`. Serial runs
   never initialize MPI.
 
 Build the extension in place from the repository root:
@@ -91,10 +91,11 @@ implemented in C++.  The split is:
 | Imported medium NetCDF reading (MPI local slice + ghost symmetry) | Python (`netCDF4`, torch) | `io/netcdf.py` | One-time I/O; serial installs need no system NetCDF C library |
 | Boundary coefficients (CFSPML profiles, ABLEXP masks, free-surface matrices) | Python (torch, mpi4py geometry reductions) | `boundary.py` | One-time setup; MPI reductions use the existing communicator |
 | GMB viscoelastic relaxation coefficients (`lambda`, `mu`, `Ylam/Ymu`, `wl`) | Python | `gmb.py` | One-time material setup; no time-step coupling |
-| Time-step / RK-stage / output-loop orchestration | Python | `solver/runner.py` (`run_rk_stage`, `run_time_step`) | Keeps control flow easy to inspect and modify; `--mode batch` retains the C++ batch path |
+| Time-step / RK-stage / output-loop orchestration | Python | `solver/runner.py` (`run_rk_stage`, `run_time_step`) | Keeps control flow easy to inspect and modify; `--mode batch` retains the C++ batch path for serial runs and uses the same Python loop under MPI |
+| MPI halo transport and output gathering (`Irecv/Isend/Gatherv`) | Python (`mpi4py`) | `solver/distributed.py` | All MPI communication is issued from Python; preallocated torch buffers avoid extra copies |
+| Wavefield halo slab pack/unpack | C++ | `solver/simulation.cpp` | Zero-copy access to the C++-owned wavefield called by the Python halo helper |
 | Medium container; per-point `loc`/`har`/`ari` grid evaluation; Thomsen/Bond parameter-to-stiffness conversion; formula media | C++ | `medium/` | Evaluated per grid point; large loops belong in C++ |
 | Spatial stencils, free surface, CFSPML kernels, viscoelastic attenuation, source injection, RK/PML updates, ABLEXP damping, sampling | C++ | `solver/kernels.cpp`, `solver/simulation.cpp`, `boundary/boundary.cpp` | Called every RK stage/time step |
-| MPI halo exchange and output gathering (`MPI_Irecv/Isend`, `Gatherv`) | C++ | `solver/simulation.cpp` | Per-stage communication must stay close to the kernels and avoid Python GIL/crossing overhead |
 
 Prepared grid/metric/source inputs are assembled into `SolverInputs`
 (`cgfd2d/solver/inputs.py`) and passed to C++ once.  Python computes
@@ -112,13 +113,14 @@ The C++ public interface has these callables/constructors:
   `components`/`region` data for grid/import media), `Medium.export()`,
   `Medium.raw_component(name)`, `Medium.set_gmb_coeffs(data)`,
   `Medium.nmaxwell`, and `Medium.estimate_dtmax(inputs, cfl)`
-- `Simulation(inputs, medium, params, comm=None)` with `.metadata()` and
-  non-looping time-stepping operators: `.exchange_halo_begin()`,
-  `.onestage(it, istage)`, `.rk_combine(coef_a, coef_b, stage_kind)`,
-  `.exchange_halo_send(kind)`, `.exchange_halo_finish(kind)`,
-  `.apply_ablexp()`, `.zero_edge()`, `.rotate_levels()`,
-  `.sample_step(it)`, `.finish_chunk()`, plus the batch wrapper
-  `.run_chunk(n)` (`comm` is an optional mpi4py communicator for MPI runs)
+- `Simulation(inputs, medium, params)` with `.metadata()` and non-looping
+  time-stepping operators: `.onestage(it, istage)`,
+  `.rk_combine(coef_a, coef_b, stage_kind)`, `.apply_ablexp()`,
+  `.zero_edge()`, `.rotate_levels()`, `.sample_step(it)`, `.finish_chunk()`;
+  halo access is provided by `.halo_plan()` and the zero-copy pack/unpack
+  methods `.halo_pack_x/unpack_x/pack_z/unpack_z(stage_kind, buffers)`; the
+  batch wrapper `.run_chunk(n)` is serial-only (distributed runs use the
+  Python orchestration loop)
 - `_debug_wavefield(...)` (test-only copy of one internal wavefield level)
 - `_policy_rates(...)` (test-only pointwise constitutive-consistency helper;
   retained in the compiled extension so tests exercise the same policy code as
@@ -231,17 +233,21 @@ Localization and I/O in parallel runs:
   together with `depth_from_surface: true` is rejected with an error; use
   absolute indices with `depth_from_surface: false`.
 - Each RK stage exchanges the full wavefield halo, all wavefield components,
-  using nonblocking MPI calls. The x-face phase (full z rows) is posted
-  before the stage kernel and overlapped with wavefield update/boundary work;
-  after its wait/unpack, the z-face phase exchanges full x columns including
-  the updated x ghost columns. This populates the four diagonal corner ghost
-  blocks, which are required by bilinear station interpolation in a process
-  corner cell (finite-difference stencils themselves are axis-aligned). PML/
-  ABLEXP profile geometry is reduced over global side extents so curvilinear
+  using nonblocking `mpi4py` calls from `solver/distributed.py:HaloExchange`.
+  C++ exposes zero-copy pack/unpack operators on its wavefield; the x-face
+  phase (full z rows) posts receives before the stage kernel and overlaps
+  them with wavefield update/boundary work; after wait/unpack, the z-face
+  phase exchanges full x columns including the updated x ghost columns.
+  This populates the four diagonal corner ghost blocks, which are required
+  by bilinear station interpolation in a process corner cell
+  (finite-difference stencils themselves are axis-aligned). PML/ABLEXP
+  profile geometry is reduced over global side extents so curvilinear
   boundaries match serial.
 - Stations, receiver lines, and snapshots are sampled on the owning blocks
-  and gathered to rank 0; output files have the same names, dimensions,
-  variables, attributes, and values as serial runs.
+  and gathered to rank 0 with `mpi4py` (snapshot fields use buffer-based
+  `Gatherv`); output files have the same names, dimensions, variables,
+  attributes, and values as serial runs. Receiver stiffness and line
+  coordinates are combined across ranks with a metadata allgather.
 - The global maximum stable time step is the minimum over processes; the
   stability check uses this global value; only rank 0 prints progress logs.
 - `export_grid`, `export_metric`, and `export_medium` are an output-only
@@ -251,25 +257,33 @@ Localization and I/O in parallel runs:
   serial format. These arrays are never used for computation. The extra
   peak memory on rank 0 is approximately `4 * nfields * global_ni *
   global_nk` bytes for the assembled arrays plus the staged local blocks
-  received by `MPI_Gather` (for example, 2 fields for coordinates, 5 for
+  received by `mpi4py` allgather (for example, 2 fields for coordinates, 5 for
   metrics, or all medium components; about 12.8 MB per field for an
   801 x 401 grid). Computation arrays remain local to each process.
 
-Measured b01 wall times on this machine (OpenMPI 4.1.5, 96 logical CPUs):
+Measured b01 timings on this machine (OpenMPI 4.1.5, 96 logical CPUs)
+with the Python `mpi4py` transport:
 
-| MPI processes | b01 wall time (s) | solve time (s) |
-|---|---|---|
-| 1 | 43.2 | 40.6 |
-| 2 | 23.5 | 21.0 |
-| 4 | 15.3 | 12.4 |
-| 8 | 12.7 | 10.0 |
-| 16 | 9.3 | 6.4 |
+| Grid | MPI processes | wall time (s) | solve time (s) |
+|---|---:|---:|---:|
+| 801 x 401 | 1 (serial) | 42.4 | 40.0 |
+| 801 x 401 | 2 | 23.8 | 21.3 |
+| 801 x 401 | 4 | 15.6 | 13.0 |
+| 801 x 401 | 8 | 13.6 | 10.9 |
+| 2000 x 1000 | 4 | 66.6 | 63.6 |
 
-For b01, 1/2/4/8/16-process outputs and for b03 (curvilinear imported grid)
-2/4/8-process outputs are bitwise identical to serial outputs in all output
-files (verified with `diff -rq` and `cmp`; maximum absolute difference 0,
-acceptance threshold 1e-6), including station interpolation weights. They
-satisfy the reference comparison target `5e-5` / limit `1e-4`.
+At 2000 x 1000 with 4 processes, the previous C++ MPI C API build measured
+65.9 s wall / 62.9 s solve, so the Python `mpi4py` transport adds about
+1.1% wall time and 1.3% solve time there (the per-stage Python call overhead
+is roughly fixed, so it is proportionally smaller as the local grid grows).
+
+For b01 (801 x 401), 1/2/4/8-process outputs and for b03 (curvilinear
+imported grid) 2/4/8-process outputs are bitwise identical to serial outputs
+in all output files (verified with `diff -rq` and `cmp`; maximum absolute
+difference 0, acceptance threshold 1e-6), including station interpolation
+weights. The 2000 x 1000, 4-process b01 output was also bitwise identical to
+the previous version. They satisfy the reference comparison target `5e-5` /
+limit `1e-4`.
 
 ## Input and output formats
 
@@ -389,9 +403,9 @@ parsers and the standalone media converter, source/station I/O, station/line
 NetCDF output, media policy consistency, end-to-end solver runs, MPI
 partition/local-preparation/localization tests, operator interface and
 stepped-vs-batch bitwise tests, Python boundary/GMB coefficient tests, a
-6-process MPI corner-cell station regression test (skipped when
-`mpirun`/mpi4py are unavailable), compiled-extension freshness checking, and
-plotting/gather helpers. Tests use
+6-process MPI corner-cell station regression test on the 801x401 grid
+(skipped when `mpirun`/mpi4py are unavailable), compiled-extension freshness
+checking, and plotting/gather helpers. Tests use
 temporary synthetic fixtures and do not depend on any external benchmark data.
 
 Numerical comparisons against stored reference outputs are maintained by
@@ -419,7 +433,7 @@ src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers
   medium/               media container, pointwise grid evaluation, parameter conversion
   boundary/             boundary coefficient loader and ABLEXP per-step kernel
-  solver/               numerical kernels, operator interface, MPI support
+  solver/               numerical kernels, operator interface, halo pack/unpack
   bindings/             pybind11 tensor bridge and compact module bindings
 example/                runnable example (main usage entry point)
   README.md             example overview and instructions
