@@ -213,6 +213,26 @@ Preparation and localization are local:
   serial. Only physical boundary processes enable those sides; only top-row
   processes enable the free surface.
 
+Time stepping is orchestrated in Python (`cgfd2d/solver/runner.py`) while the
+C++ `Simulation` object owns the wavefield arrays and exposes non-looping
+operators.  The operator call order is part of the interface contract:
+
+1. `exchange_halo_begin()` before the stage kernel (registers x receives);
+2. `onestage(it, istage)` computes the right-hand side;
+3. `rk_combine(coef_a, coef_b, stage_kind)` updates intermediate/end levels
+   and PML auxiliary levels (`stage_kind`: 0=first, 1=middle, 2=final);
+4. `exchange_halo_send(stage_kind)` publishes the updated level (the final
+   stage calls `apply_ablexp()` before this send);
+5. `exchange_halo_finish(stage_kind)` waits/unpacks x faces, then exchanges
+   and unpacks z faces;
+6. after the last RK stage: `sample_step(it)`, `zero_edge()`,
+   `rotate_levels()`; `finish_chunk()` gathers and returns the output chunk.
+
+`run_rk_stage` / `run_time_step` in `runner.py` are the reference Python
+helpers implementing this order; `Simulation.run_chunk(n)` is the optional
+batch wrapper using the same operators.  The two paths produce bitwise
+identical outputs.
+
 Time stepping exchanges all wavefield components after each RK stage using
 nonblocking `MPI_Irecv`/`MPI_Isend`. The x-face exchange is registered before
 the stage kernel and posts full z rows after the wavefield update;
@@ -255,11 +275,13 @@ finite-difference tables (`cgfd2d/fd.py`), source injection arrays
 (`cgfd2d/source.py`, built from wavelets/localization in Python), and MPI
 partition/layout metadata. C++ borrows pointers to these buffers through
 pybind11's array interface without copying; all arrays must be CPU,
-contiguous, float32 (or int32 for index tables). The C++ module exposes only
+contiguous, float32 (or int32 for index tables). The C++ module exposes
 `build_medium`, `Medium.export`, `Medium.estimate_dtmax`,
-`Simulation(inputs, medium, params, comm=None)`, `Simulation.run_chunk`,
-`Simulation.metadata`, and the test-only helpers `_policy_rates` and
-`_media_tables`. `_policy_rates` exists only for
+`Simulation(inputs, medium, params, comm=None)`, its stepping operators
+(`exchange_halo_begin`, `onestage`, `rk_combine`, `exchange_halo_send`,
+`exchange_halo_finish`, `apply_ablexp`, `zero_edge`, `rotate_levels`,
+`sample_step`, `finish_chunk`), `Simulation.run_chunk`, and `metadata`,
+plus the test-only helpers `_policy_rates` and `_media_tables`. `_policy_rates` exists only for
 `tests/test_media_policy_consistency.py`: keeping it in the production
 extension lets the tests call the compiled policy formulas directly instead
 of duplicating them in Python. `_media_tables` exists only for

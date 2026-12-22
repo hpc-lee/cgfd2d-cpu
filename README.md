@@ -5,8 +5,9 @@ Cartesian or curvilinear finite-difference grids, with optional MPI
 parallelism (each process runs single-threaded). It combines
 a Python package (`cgfd2d`) for configuration, I/O, torch-based grid/metric/
 operator/source/station preprocessing, orchestration, and post-processing,
-with a pybind11 C++17 extension (`cgfd2d._core`) for media construction,
-boundary setup, and time stepping.
+with a pybind11 C++17 extension (`cgfd2d._core`) providing the time-critical
+operators (spatial stencil, RK/PML updates, boundary damping, halo exchange,
+and sampling); the time-step and output-loop orchestration lives in Python.
 
 The project is configured through JSON files and is intended to be used
 through runnable examples under `example/`.
@@ -49,10 +50,10 @@ through runnable examples under `example/`.
 ## Requirements and installation
 
 - Python >= 3.8
-- `torch`, `netCDF4`, `pybind11`, and the NetCDF C development library
-  (`libnetcdf-dev` on Debian/Ubuntu, headers plus `-lnetcdf`) for the C++
-  medium file readers; `matplotlib` and `Pillow` for example and
-  post-processing plotting
+- `torch`, `netCDF4`, and `pybind11`; `matplotlib` and `Pillow` for example
+  and post-processing plotting. The C++ extension no longer links a system
+  NetCDF library, so serial installation needs no system science library
+  beyond the Python wheels.
 - `numpy` only for the unit tests (declared as the optional `test`
   dependency in `pyproject.toml`; not imported by the package)
 - A C++17 compiler (extension compiled with `-std=c++17 -O3`)
@@ -84,24 +85,30 @@ implemented in Python using FP32 PyTorch tensors (`cgfd2d/grid.py`,
 Serial runs use the full grid; MPI runs prepare only each process's local
 block (plus its 3-cell halo) and pass the partition metadata to C++ for halo
 exchange and output gathering.
-All medium handling is implemented in C++: reading grid-media tables and
-imported medium NetCDF components, `loc` pointwise interpolation, and
-`har`/`ari` cell-subdivision averaging. Python only reads configuration,
-calls `build_medium`, and provides the separate standalone torch tool
-`cgfd2d/prepare_medium.py` for converting `.md2lay` layer descriptions or
-raw regular Cartesian-grid `.bin` arrays into `.md2grd` tables; the converter
-is not part of simulation startup and Python performs no medium interpolation
-during a run.
+Imported medium NetCDF components are read in Python (`cgfd2d.io.netcdf`)
+with local start/count slicing under MPI and passed to C++ for
+`Medium::set_component_physical_region`. Grid-media table reading and
+`loc`/`har`/`ari` pointwise evaluation remain in C++ because they are
+preprocessing/per-point work on the solver grid; `cgfd2d/prepare_medium.py`
+is the separate standalone torch converter for `.md2lay`/`.bin` to `.md2grd`.
+Python owns the time-step, RK-stage, and output-loop orchestration; C++
+provides the non-looping numerical operators called from that loop as well
+as the collective MPI communication.
 Torch tensors cross the pybind11 boundary through pybind11's array/buffer
 interface without copying; C++ verifies float32 CPU contiguous tensors and
 returns torch tensors through the same interface.
 
-The C++ public interface has eight callables/constructors:
+The C++ public interface has these callables/constructors:
 
 - `build_medium(inputs, params)` and `Medium.export()`
 - `Medium.estimate_dtmax(inputs, cfl)`
 - `Simulation(inputs, medium, params, comm=None)` with `.metadata()` and
-  `.run_chunk(n)` (`comm` is an optional mpi4py communicator for MPI runs)
+  time-stepping operators: `.exchange_halo_begin()`, `.onestage(it, istage)`,
+  `.rk_combine(coef_a, coef_b, stage_kind)`, `.exchange_halo_send(kind)`,
+  `.exchange_halo_finish(kind)`, `.apply_ablexp()`, `.zero_edge()`,
+  `.rotate_levels()`, `.sample_step(it)`, `.finish_chunk()`, plus the batch
+  wrapper `.run_chunk(n)` (`comm` is an optional mpi4py communicator for MPI
+  runs)
 - `_policy_rates(...)` (test-only pointwise constitutive-consistency helper;
   retained in the compiled extension so tests exercise the same policy code as
   the solver; it is not called by the simulation or CLI and is not a
@@ -158,8 +165,8 @@ documents its files and exact command sequence.
 CLI usage (after `pip install .`, the `cgfd2d` command is also available):
 
 ```bash
-python3 -m cgfd2d <config.json> [--verbose LEVEL]
-cgfd2d <config.json> [--verbose LEVEL]
+python3 -m cgfd2d <config.json> [--verbose LEVEL] [--mode stepped|batch]
+cgfd2d <config.json> [--verbose LEVEL] [--mode stepped|batch]
 ```
 
 A run prints a one-line summary before solving and progress messages during
@@ -238,11 +245,11 @@ Measured b01 wall times on this machine (OpenMPI 4.1.5, 96 logical CPUs):
 
 | MPI processes | b01 wall time (s) | solve time (s) |
 |---|---|---|
-| 1 | 40.9 | 38.5 |
-| 2 | 22.4 | 20.0 |
-| 4 | 14.7 | 11.9 |
-| 8 | 12.3 | 9.6 |
-| 16 | 9.1 | 6.2 |
+| 1 | 42.9 | 40.4 |
+| 2 | 23.3 | 20.9 |
+| 4 | 15.0 | 12.5 |
+| 8 | 12.6 | 9.9 |
+| 16 | 9.3 | 6.4 |
 
 For b01, 1/2/4/8/16-process outputs and for b03 (curvilinear imported grid)
 2/4/8-process outputs are bitwise identical to serial outputs in all output
@@ -360,14 +367,15 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 89 tests cover configuration validation and unknown-key warnings, CLI
+The 94 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
 parsers and the standalone media converter, source/station I/O, station/line
 NetCDF output, media policy consistency, end-to-end solver runs, MPI
-partition/local-preparation/localization tests, a 6-process MPI corner-cell
-station regression test (skipped when `mpirun`/mpi4py are unavailable),
+partition/local-preparation/localization tests, operator interface and
+stepped-vs-batch bitwise tests, a 6-process MPI corner-cell station
+regression test (skipped when `mpirun`/mpi4py are unavailable),
 compiled-extension freshness checking, and plotting/gather helpers. Tests use
 temporary synthetic fixtures and do not depend on any external benchmark data.
 
