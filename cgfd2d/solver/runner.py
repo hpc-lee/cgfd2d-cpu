@@ -6,8 +6,6 @@ import time
 from typing import Any, Dict, Optional
 import warnings
 
-import torch
-
 from .. import _core
 from .. import fd as fd_mod
 from .. import grid as grid_mod
@@ -262,7 +260,6 @@ def _run_solver_chunks(sim, cfg: SimulationConfig, fd_tables, dt: float,
 
 def _run_simulation(cfg: SimulationConfig, verbose: int,
                     parallel: Optional[ParallelContext]) -> Dict[str, Any]:
-    torch.set_num_threads(1)
     t_start = time.perf_counter()
     is_root = parallel is None or parallel.rank == 0
     set_log_enabled(is_root)
