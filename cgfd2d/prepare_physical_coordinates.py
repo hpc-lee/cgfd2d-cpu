@@ -18,9 +18,12 @@ For every point the tool:
    points already marked physical keep their z unchanged;
 2. checks the resulting physical ``(x, z)`` coordinate against the grid
    domain (``grid.coord_to_local_index``);
-3. prints the converted depth points as physical ``x z`` lines to stdout;
-4. prints and saves every out-of-grid point (in physical coordinates) to the
-   ``--outside-out`` file (default ``outside_points.txt``).
+3. prints the converted depth points as ``point_index x z`` lines to stdout,
+   where ``point_index`` is the 1-based ordinal of the point in the input
+   file (comments and blank lines are not counted);
+4. prints and saves every out-of-grid point as ``point_index x z`` (in
+   resolved physical coordinates) to the ``--outside-out`` file (default
+   ``outside_points.txt``).
 
 The point file argument defaults to stdin when omitted or set to ``-``.
 Input comments start with ``#`` and blank lines are ignored.  This tool only
@@ -111,20 +114,23 @@ def prepare_points(
     """Convert depth points and collect out-of-grid physical points.
 
     Returns ``(converted_lines, outside_points)`` where ``converted_lines``
-    are physical ``x z`` strings for depth-converted input points and
-    ``outside_points`` are ``(line_no, x, z)`` resolved physical points that
-    lie outside the grid.
+    are ``point_index x z`` strings for depth-converted input points and
+    ``outside_points`` are ``(point_index, line_no, x, z)`` resolved
+    physical points that lie outside the grid.
     """
     grid_cfg = load_grid_config(grid_path)
     grid = _build_grid(grid_cfg)
     xs, zs, xmin, xmax = _surface_row(grid)
     converted: List[str] = []
-    outside: List[Tuple[int, float, float]] = []
-    # Parse one point per line: x z z_type.  Empty lines and # comments skip.
+    outside: List[Tuple[int, int, float, float]] = []
+    point_index = 0
+    # Parse one point per line: x z flag.  Empty lines and # comments skip;
+    # point_index counts only actual points (1-based).
     for line_no, raw_line in enumerate(text.splitlines(), 1):
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
+        point_index += 1
         tokens = line.replace(",", " ").split()
         if len(tokens) != 3:
             raise ValueError(
@@ -144,7 +150,9 @@ def prepare_points(
             z = grid_mod.depth_to_axis_values(
                 xs, zs, xmin, xmax, x, zin
             )
-            converted.append(f"{tokens[0]} {_fmt_f32(z)}")
+            converted.append(
+                f"{point_index} {tokens[0]} {_fmt_f32(z)}"
+            )
         else:
             # Already an absolute physical z coordinate.
             z = zin
@@ -154,7 +162,7 @@ def prepare_points(
             grid, x, z, local_claim=False
         )
         if not inside:
-            outside.append((line_no, x, z))
+            outside.append((point_index, line_no, x, z))
     return converted, outside
 
 
@@ -212,13 +220,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if converted:
             sys.stdout.write("\n".join(converted) + "\n")
         with open(args.outside_out, "w", encoding="utf-8") as out_fp:
-            for _, x, z in outside:
-                out_fp.write(f"{_fmt_f32(x)} {_fmt_f32(z)}\n")
+            for point_index, _, x, z in outside:
+                out_fp.write(
+                    f"{point_index} {_fmt_f32(x)} {_fmt_f32(z)}\n"
+                )
         # Also print out-of-grid points so they are visible in the terminal;
         # keep stdout clean for the converted depth points.
-        for line_no, x, z in outside:
+        for point_index, line_no, x, z in outside:
             print(
-                f"outside grid line {line_no}: "
+                f"outside grid point {point_index} (line {line_no}): "
                 f"({_fmt_f32(x)}, {_fmt_f32(z)})",
                 file=sys.stderr,
             )

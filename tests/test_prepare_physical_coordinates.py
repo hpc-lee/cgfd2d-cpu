@@ -66,9 +66,11 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                      if line.strip()]
             self.assertEqual(len(lines), 2)
             expected = self._expected_z(points)
-            for (x_tok, z_tok), (x_in, _), z_expected in zip(
-                lines, points, expected
+            expected_indices = ["1", "3"]
+            for (idx_tok, x_tok, z_tok), idx, (x_in, _), z_expected in zip(
+                lines, expected_indices, points, expected
             ):
+                self.assertEqual(idx_tok, idx)
                 self.assertEqual(f32(float(x_tok)), f32(x_in))
                 self.assertEqual(f32(float(z_tok)), f32(z_expected))
             with open(outside_path, encoding="utf-8") as f:
@@ -95,18 +97,21 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
             lines = [line.split() for line in out.getvalue().splitlines()
                      if line.strip()]
             self.assertEqual(len(lines), 1)
-            self.assertEqual(f32(float(lines[0][0])), 4000.0)
-            self.assertEqual(f32(float(lines[0][1])), -5000.0)
-            # Out-of-grid points are saved in resolved physical coordinates.
+            self.assertEqual(lines[0][0], "1")
+            self.assertEqual(f32(float(lines[0][1])), 4000.0)
+            self.assertEqual(f32(float(lines[0][2])), -5000.0)
+            # Out-of-grid points are saved with 1-based point index.
             with open(outside_path, encoding="utf-8") as f:
                 saved = [line.split() for line in f if line.strip()]
             self.assertEqual(len(saved), 2)
-            self.assertEqual(f32(float(saved[0][0])), 4000.0)
-            self.assertEqual(f32(float(saved[0][1])), -5000.0)
-            self.assertEqual(f32(float(saved[1][0])), -100.0)
-            self.assertEqual(f32(float(saved[1][1])), -10.0)
-            self.assertIn("outside grid line 1", err.getvalue())
-            self.assertIn("outside grid line 2", err.getvalue())
+            self.assertEqual(saved[0][0], "1")
+            self.assertEqual(f32(float(saved[0][1])), 4000.0)
+            self.assertEqual(f32(float(saved[0][2])), -5000.0)
+            self.assertEqual(saved[1][0], "2")
+            self.assertEqual(f32(float(saved[1][1])), -100.0)
+            self.assertEqual(f32(float(saved[1][2])), -10.0)
+            self.assertIn("outside grid point 1", err.getvalue())
+            self.assertIn("outside grid point 2", err.getvalue())
 
     def test_reads_stdin_and_writes_stdout(self):
         with tempfile.TemporaryDirectory() as td:
@@ -121,7 +126,8 @@ class TestPreparePhysicalCoordinates(unittest.TestCase):
                 ])
             self.assertEqual(rc, 0)
             self.assertEqual(len(out.getvalue().strip().splitlines()), 1)
-            x_tok, z_tok = out.getvalue().split()
+            idx_tok, x_tok, z_tok = out.getvalue().split()
+            self.assertEqual(idx_tok, "1")
             self.assertEqual(f32(float(x_tok)), 4000.0)
             self.assertEqual(
                 f32(float(z_tok)),

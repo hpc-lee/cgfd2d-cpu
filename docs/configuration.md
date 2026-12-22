@@ -472,9 +472,10 @@ Each input line is `x z flag` (`1` = depth, `0` = physical; blank/`#` lines
 are ignored).  Depth points are converted to absolute physical `z` using the
 grid top surface row (`depth_to_axis_values`); physical points stay
 unchanged.  Every resulting physical point is checked against the grid
-domain.  Converted depth points are printed to stdout as `x z`; out-of-grid
-points are printed to stderr and saved in resolved physical coordinates to
-`--outside-out` (default `outside_points.txt`).  The tool handles physical
+domain.  Converted depth points are printed to stdout as `point_index x z`
+(1-based point ordinal, comments/blank lines ignored); out-of-grid points
+are printed to stderr and saved in resolved physical coordinates as
+`point_index x z` to `--outside-out` (default `outside_points.txt`).  The tool handles physical
 points only, not grid-index points or source/station JSON files.
 ### Layer media `.md2lay` (converter input only)
 

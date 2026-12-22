@@ -153,9 +153,11 @@ python3 -m cgfd2d.prepare_physical_coordinates \
 The script converts every depth point to absolute physical `z` using the
 same FP32 surface-row algorithm as the solver, keeps physical points as-is,
 and checks every resulting physical point against the grid domain.  It
-prints the depth-converted physical points (`x z`) to stdout and prints plus
-saves all out-of-grid points to `outside_points.txt` (or the path given by
-`--outside-out`; out-of-grid points are also listed on stderr).  Input
+prints the depth-converted physical points as `point_index x z` to stdout
+(1-based point ordinal; comments and blank lines are not counted) and prints
+plus saves all out-of-grid points as `point_index x z` to
+`outside_points.txt` (or the path given by `--outside-out`; out-of-grid
+points are also listed on stderr).  Input
 comments start with `#`, blank lines are ignored, and omitting the points
 argument or using `-` reads stdin.  `--grid` accepts either a full
 simulation configuration JSON (using its `grid` section) or a grid-only JSON
