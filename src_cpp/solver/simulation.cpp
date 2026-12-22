@@ -9,6 +9,39 @@
 
 namespace cgfd2d {
 
+namespace {
+
+template <bool UpdateTmp, bool AccumulateEnd>
+void update_pml_rk(detail::RunContext& ctx, float coef_a, float coef_b) {
+  if (ctx.bdry.is_enable_pml != 1) return;
+  for (int idim = 0; idim < 2; idim++) {
+    for (int iside = 0; iside < 2; iside++) {
+      if (ctx.bdry.is_sides_pml[idim][iside] == 0) continue;
+      PmlSide& ps = ctx.bdry.pml[idim][iside];
+      const float* __restrict__ pre = ps.aux_level(ps.pre_lvl);
+      const float* __restrict__ rhs = ps.aux_level(2);
+      if constexpr (UpdateTmp) {
+        float* __restrict__ tmp = ps.aux_level(1);
+        for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
+          tmp[iptr] = pre[iptr] + coef_a * rhs[iptr];
+        }
+      }
+      float* __restrict__ end = ps.aux_level(ps.end_lvl);
+      if constexpr (AccumulateEnd) {
+        for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
+          end[iptr] += coef_b * rhs[iptr];
+        }
+      } else {
+        for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
+          end[iptr] = pre[iptr] + coef_b * rhs[iptr];
+        }
+      }
+    }
+  }
+}
+
+} // namespace
+
 Simulation::Simulation(Grid gd, Medium& md, Source src,
                        const SimulationParams& params)
     : gd_(gd),
@@ -297,38 +330,9 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_tmp[iptr] = w_pre[iptr] + coef_a * w_rhs[iptr];
         }
-        if (ctx.bdry.is_enable_pml == 1) {
-          for (int idim = 0; idim < 2; idim++) {
-            for (int iside = 0; iside < 2; iside++) {
-              if (ctx.bdry.is_sides_pml[idim][iside] == 1) {
-                PmlSide& ps = ctx.bdry.pml[idim][iside];
-                float* pre = ps.aux_level(ps.pre_lvl);
-                float* tmp = ps.aux_level(1);
-                float* rhs = ps.aux_level(2);
-                for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
-                  tmp[iptr] = pre[iptr] + coef_a * rhs[iptr];
-                }
-              }
-            }
-          }
-        }
+        update_pml_rk<true, false>(ctx, coef_a, coef_b);
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_end[iptr] = w_pre[iptr] + coef_b * w_rhs[iptr];
-        }
-        if (ctx.bdry.is_enable_pml == 1) {
-          for (int idim = 0; idim < 2; idim++) {
-            for (int iside = 0; iside < 2; iside++) {
-              if (ctx.bdry.is_sides_pml[idim][iside] == 1) {
-                PmlSide& ps = ctx.bdry.pml[idim][iside];
-                float* pre = ps.aux_level(ps.pre_lvl);
-                float* rhs = ps.aux_level(2);
-                float* end = ps.aux_level(ps.end_lvl);
-                for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
-                  end[iptr] = pre[iptr] + coef_b * rhs[iptr];
-                }
-              }
-            }
-          }
         }
       } else if (istage < fd_.num_rk_stages - 1) {
         float coef_a = fd_.rk_a[istage] * dt;
@@ -336,37 +340,9 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_tmp[iptr] = w_pre[iptr] + coef_a * w_rhs[iptr];
         }
-        if (ctx.bdry.is_enable_pml == 1) {
-          for (int idim = 0; idim < 2; idim++) {
-            for (int iside = 0; iside < 2; iside++) {
-              if (ctx.bdry.is_sides_pml[idim][iside] == 1) {
-                PmlSide& ps = ctx.bdry.pml[idim][iside];
-                float* pre = ps.aux_level(ps.pre_lvl);
-                float* tmp = ps.aux_level(1);
-                float* rhs = ps.aux_level(2);
-                for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
-                  tmp[iptr] = pre[iptr] + coef_a * rhs[iptr];
-                }
-              }
-            }
-          }
-        }
+        update_pml_rk<true, true>(ctx, coef_a, coef_b);
         for (size_t iptr = 0; iptr < siz_ilevel; iptr++) {
           w_end[iptr] += coef_b * w_rhs[iptr];
-        }
-        if (ctx.bdry.is_enable_pml == 1) {
-          for (int idim = 0; idim < 2; idim++) {
-            for (int iside = 0; iside < 2; iside++) {
-              if (ctx.bdry.is_sides_pml[idim][iside] == 1) {
-                PmlSide& ps = ctx.bdry.pml[idim][iside];
-                float* rhs = ps.aux_level(2);
-                float* end = ps.aux_level(ps.end_lvl);
-                for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
-                  end[iptr] += coef_b * rhs[iptr];
-                }
-              }
-            }
-          }
         }
       } else {
         float coef_b = fd_.rk_b[istage] * dt;
@@ -389,20 +365,7 @@ const SimulationChunk& Simulation::run_chunk(int max_steps) {
             }
           }
         }
-        if (ctx.bdry.is_enable_pml == 1) {
-          for (int idim = 0; idim < 2; idim++) {
-            for (int iside = 0; iside < 2; iside++) {
-              if (ctx.bdry.is_sides_pml[idim][iside] == 1) {
-                PmlSide& ps = ctx.bdry.pml[idim][iside];
-                float* rhs = ps.aux_level(2);
-                float* end = ps.aux_level(ps.end_lvl);
-                for (size_t iptr = 0; iptr < ps.aux_siz_ilevel; iptr++) {
-                  end[iptr] += coef_b * rhs[iptr];
-                }
-              }
-            }
-          }
-        }
+        update_pml_rk<false, true>(ctx, coef_b, coef_b);
       }
     }
 
