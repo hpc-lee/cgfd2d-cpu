@@ -22,6 +22,15 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
   if (chunk_steps_ < 1) {
     throw std::runtime_error("chunk_steps must be >= 1");
   }
+  init_medium_metadata();
+  init_receivers(params);
+  init_lines(params);
+  init_snapshots(params);
+  init_wavefield(init_boundary(params));
+  init_chunk_storage();
+}
+
+void Simulation::init_medium_metadata() {
   is_acoustic_ = detail::medium_is_acoustic(md_);
   ncmp_ = detail::medium_ncmp(md_);
   medium_type_ = static_cast<int>(md_.kind);
@@ -29,7 +38,9 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
   detail::medium_component_names(md_, cmp_names_);
   siz_icmp_ = gd_.siz_icmp;
   siz_ilevel_ = static_cast<size_t>(ncmp_) * siz_icmp_;
+}
 
+void Simulation::init_receivers(const SimulationParams& params) {
   // Setup receivers
   for (const StationLocation& loc : params.stations) {
     ReceiverInfo one;
@@ -48,7 +59,9 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
                                       one.mu0);
     receivers_.push_back(std::move(one));
   }
+}
 
+void Simulation::init_lines(const SimulationParams& params) {
   // Setup lines
   for (size_t n = 0; n < params.lines.size(); n++) {
     const LineInput& li = params.lines[n];
@@ -85,7 +98,9 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
       lines_.push_back(std::move(line));
     }
   }
+}
 
+void Simulation::init_snapshots(const SimulationParams& params) {
   // Setup snapshots
   for (size_t n = 0; n < params.snapshots.size(); n++) {
     const SnapshotInput& si = params.snapshots[n];
@@ -138,14 +153,18 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
       snapshots_.push_back(std::move(snap));
     }
   }
+}
 
-  // Boundaries and wavefield state
+Boundary Simulation::init_boundary(const SimulationParams& params) const {
   Boundary bdry_holder;
   bdry_holder.init(gd_, params.boundary, dt_, is_acoustic_ ? 3 : 5);
   if (bdry_holder.is_sides_free[1][1] == 1 && !is_acoustic_) {
     bdry_holder.calc_free_matrix(gd_, md_);
   }
+  return bdry_holder;
+}
 
+void Simulation::init_wavefield(Boundary&& boundary) {
   md_.prepare_for_time_stepping();
 
   wav_.assign(4 * siz_ilevel_, 0.0f);
@@ -155,8 +174,10 @@ Simulation::Simulation(Grid gd, Medium& md, Source src,
   w_end_ = wav_.data() + 3 * siz_ilevel_;
 
   ctx_ = std::make_unique<detail::RunContext>(
-      gd_, md_, src_, fd_, std::move(bdry_holder), w_rhs_, ncmp_);
+      gd_, md_, src_, fd_, std::move(boundary), w_rhs_, ncmp_);
+}
 
+void Simulation::init_chunk_storage() {
   // Preallocate reusable chunk storage for chunk_steps_ steps.
   chunk_.times.reserve(static_cast<size_t>(chunk_steps_));
   chunk_.receivers.reserve(

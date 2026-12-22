@@ -127,6 +127,14 @@ class Simulation {
   const SimulationChunk& run_chunk(int max_steps);
 
  private:
+  void init_medium_metadata();
+  void init_receivers(const SimulationParams& params);
+  void init_lines(const SimulationParams& params);
+  void init_snapshots(const SimulationParams& params);
+  Boundary init_boundary(const SimulationParams& params) const;
+  void init_wavefield(Boundary&& boundary);
+  void init_chunk_storage();
+
   Grid gd_;
   Medium& md_;
   Source src_;
