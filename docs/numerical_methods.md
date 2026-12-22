@@ -172,18 +172,74 @@ The complete configuration reference is in
 [`docs/configuration.md`](configuration.md).
 
 
+## Parallel execution (MPI)
+
+Serial execution without `mpirun` is the default and initializes no MPI.
+With `mpirun -np N python3 -m cgfd2d config.json`, each process runs
+single-threaded on a 2D Cartesian process grid of `npx x npz = N` processes.
+The factorization is chosen among valid decompositions to minimize the halo
+seam length `(npx-1)*nk + (npz-1)*ni` (ties prefer a more square process
+grid).
+
+Each axis is partitioned by the reference `gd_info_set` rule: the effective
+count `total + pml_low + pml_high` is divided by the process count, the
+remainder goes to lower process coordinates, physical boundary processes
+subtract their PML layers, and every local block must have at least
+`2*nghosts = 6` points and at least its PML layer count. The local solver
+arrays are sized `(local_ni + 6) x (local_nk + 6)`, with 3 ghost layers on
+each side. Physical outer sides use geometric symmetry; split-side ghosts
+hold neighbor values.
+
+Preparation and localization are local:
+
+- Grid coordinates, metric terms, and media are generated/read and evaluated
+  only on the local block (with a temporary padded margin for metric
+  stencils and metric-split ghosts); the temporary padded coordinates are
+  released before time stepping.
+- If source/station input uses physical coordinates with
+  `depth_from_surface: true`, rank 0 converts depth to absolute z using only
+  the top surface row and broadcasts the converted coordinates; all ranks
+  rebuild the input records as absolute physical coordinates without depth.
+  Absolute-coordinate points are located with `coord_to_local_index` on each
+  local block and claimed only by the process owning the containing cell.
+  Grid-index input supports absolute indices only; index+depth is rejected.
+- Boundary profiles (CFSPML/ABLEXP) use geometry sums reduced across the
+  global physical boundary extent, so curvilinear boundary coefficients match
+  serial. Only physical boundary processes enable those sides; only top-row
+  processes enable the free surface.
+
+Time stepping exchanges all wavefield components after each RK stage using
+nonblocking `MPI_Irecv`/`MPI_Isend`: receives are registered before the stage
+kernel, sends are packed/posted after the wavefield update, independent
+end-level/PML work runs while messages are in flight, and `MPI_Waitall` +
+ghost unpacking completes the exchange before the next stage. PML auxiliary
+arrays remain local because they depend only on local point updates. The
+final-level exchange is posted after ABLEXP damping and overlapped with the
+final PML update.
+
+Stations, receiver lines, and snapshots are sampled on local owned
+blocks/points and gathered to rank 0 with `MPI_Gatherv`; rank 0 writes output
+files identical in format and content to serial runs. Exported coordinates,
+metrics, and media are likewise gathered to rank 0. The stability timestep
+is reduced as the minimum local `dtmax` over all processes (equivalently the
+worst local stability check); only rank 0 prints progress logs. C++ receives
+an optional mpi4py communicator from Python via `Simulation(inputs, medium,
+params, comm=...)`; serial calls omit it.
+
 ## Python/C++ data exchange
 
 Prepared solver inputs live in `cgfd2d/solver/inputs.py` (`SolverInputs`):
-full-grid torch tensors (`x`, `z`, `jac`, `xi_x`, `xi_z`, `zeta_x`,
-`zeta_z`), finite-difference tables (`cgfd2d/fd.py`), and source injection
-arrays (`cgfd2d/source.py`, built from wavelets/localization in Python).
-C++ borrows pointers to these buffers through pybind11's array interface
-without copying; all arrays must be CPU, contiguous, float32 (or int32 for
-index tables). The C++ module exposes only `build_medium`, `Medium.export`,
-`Medium.estimate_dtmax`, `Simulation(inputs, medium, params)`,
-`Simulation.run_chunk`, `Simulation.metadata`, and the test-only helpers
-`_policy_rates` and `_media_tables`. `_policy_rates` exists only for
+torch tensors (`x`, `z`, `jac`, `xi_x`, `xi_z`, `zeta_x`, `zeta_z`) covering
+the full grid in serial or the local block (including ghosts) under MPI,
+finite-difference tables (`cgfd2d/fd.py`), source injection arrays
+(`cgfd2d/source.py`, built from wavelets/localization in Python), and MPI
+partition/layout metadata. C++ borrows pointers to these buffers through
+pybind11's array interface without copying; all arrays must be CPU,
+contiguous, float32 (or int32 for index tables). The C++ module exposes only
+`build_medium`, `Medium.export`, `Medium.estimate_dtmax`,
+`Simulation(inputs, medium, params, comm=None)`, `Simulation.run_chunk`,
+`Simulation.metadata`, and the test-only helpers `_policy_rates` and
+`_media_tables`. `_policy_rates` exists only for
 `tests/test_media_policy_consistency.py`: keeping it in the production
 extension lets the tests call the compiled policy formulas directly instead
 of duplicating them in Python. `_media_tables` exists only for

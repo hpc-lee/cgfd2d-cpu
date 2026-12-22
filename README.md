@@ -1,7 +1,8 @@
 # cgfd2d-cpu
 
-`cgfd2d-cpu` is a single-core CPU simulator for 2D elastic/acoustic wave
-propagation on Cartesian or curvilinear finite-difference grids. It combines
+`cgfd2d-cpu` is a CPU simulator for 2D elastic/acoustic wave propagation on
+Cartesian or curvilinear finite-difference grids, with optional MPI
+parallelism (each process runs single-threaded). It combines
 a Python package (`cgfd2d`) for configuration, I/O, torch-based grid/metric/
 operator/source/station preprocessing, orchestration, and post-processing,
 with a pybind11 C++17 extension (`cgfd2d._core`) for media construction,
@@ -42,6 +43,8 @@ through runnable examples under `example/`.
   written incrementally during time stepping.
 - Post-processing helpers in `cgfd2d.post` for gathering and plotting
   grids, media, metrics, snapshots, and seismograms.
+- Optional 2D MPI parallel execution over an x/z Cartesian process grid,
+  producing the same output files as serial runs.
 
 ## Requirements and installation
 
@@ -53,6 +56,11 @@ through runnable examples under `example/`.
 - `numpy` only for the unit tests (declared as the optional `test`
   dependency in `pyproject.toml`; not imported by the package)
 - A C++17 compiler (extension compiled with `-std=c++17 -O3`)
+- Optional for MPI runs: an MPI implementation (OpenMPI 4.1.5 is available
+  at `/data/apps/openmpi/4.1.5-cuda-aware`), an MPI C/C++ wrapper (`mpicc`),
+  and `mpi4py`. If `mpicc`/`mpi4py` are present at build time, the C++
+  extension links MPI and accepts an optional communicator; serial runs
+  never initialize MPI.
 
 Build the extension in place from the repository root:
 
@@ -73,6 +81,9 @@ tables, source wavelets/injection arrays, and station/source localization are
 implemented in Python using FP32 PyTorch tensors (`cgfd2d/grid.py`,
 `cgfd2d/fd.py`, `cgfd2d/source.py`). They are assembled into one
 `SolverInputs` object (`cgfd2d/solver/inputs.py`) and handed to C++ once.
+Serial runs use the full grid; MPI runs prepare only each process's local
+block (plus its 3-cell halo) and pass the partition metadata to C++ for halo
+exchange and output gathering.
 All medium handling is implemented in C++: reading grid-media tables and
 imported medium NetCDF components, `loc` pointwise interpolation, and
 `har`/`ari` cell-subdivision averaging. Python only reads configuration,
@@ -89,7 +100,8 @@ The C++ public interface has eight callables/constructors:
 
 - `build_medium(inputs, params)` and `Medium.export()`
 - `Medium.estimate_dtmax(inputs, cfl)`
-- `Simulation(inputs, medium, params)` with `.metadata()` and `.run_chunk(n)`
+- `Simulation(inputs, medium, params, comm=None)` with `.metadata()` and
+  `.run_chunk(n)` (`comm` is an optional mpi4py communicator for MPI runs)
 - `_policy_rates(...)` (test-only pointwise constitutive-consistency helper;
   retained in the compiled extension so tests exercise the same policy code as
   the solver; it is not called by the simulation or CLI and is not a
@@ -157,6 +169,70 @@ detailed setup diagnostics (grid, metric, medium, timing, source/output
 counts), and values greater than `1000` add extra export/stability/result
 diagnostics. Errors return a non-zero exit status with a message on stderr.
 Outputs are written to the directory specified by `output.directory` in the configuration.
+
+## MPI parallel runs
+
+Run the same JSON configuration with an MPI launcher (for example
+OpenMPI 4.1.5):
+
+```bash
+mpirun -np 4 python3 -m cgfd2d config.json
+```
+
+Each process still runs single-threaded. Without `mpirun`, behavior is
+unchanged (serial path, no MPI initialization). Under `mpirun`, the domain
+is split in x and z over an `npx x npz` Cartesian process grid whose
+factorization is selected to minimize halo seam length among valid
+decompositions. The partition follows the reference `gd_info_set` rule: the
+effective point count includes both PML sides, the average and remainder
+(lower process coordinates receive the remainder) are formed, physical
+boundary processes subtract their PML layers, each local block has at least
+6 points and at least its PML layer count, and each block carries 3 ghost
+layers on every side.
+
+Localization and I/O in parallel runs:
+
+- If a source or station uses physical coordinates with
+  `depth_from_surface: true`, rank 0 converts its depth to an absolute z
+  coordinate using only the top surface row (`depth_to_axis` algorithm),
+  broadcasts the converted coordinates, and all processes rebuild the input
+  records in memory as absolute physical coordinates without depth. No
+  process builds a complete grid.
+- Absolute physical-coordinate points are located on each local block with
+  `coord_to_local_index`; a point is claimed only by the process owning the
+  containing cell, so each point is claimed once.
+- Grid-index input supports absolute indices only. `coordinate_type: "index"`
+  together with `depth_from_surface: true` is rejected with an error; use
+  absolute indices with `depth_from_surface: false`.
+- Each RK stage exchanges the full wavefield halo, all wavefield components,
+  with nonblocking `MPI_Irecv`/`MPI_Isend` calls overlapped with wavefield
+  update/boundary work. PML/ABLEXP profile geometry is reduced over global
+  side extents so curvilinear boundaries match serial.
+- Stations, receiver lines, and snapshots are sampled on the owning blocks
+  and gathered to rank 0; output files have the same names, dimensions,
+  variables, attributes, and values as serial runs.
+- The global maximum stable time step is the minimum over processes; the
+  stability check uses this global value; only rank 0 prints progress logs.
+- Exported coordinates, metrics, and media are gathered to rank 0 and
+  written with the same format as serial.
+
+Measured b01 wall times on this machine (OpenMPI 4.1.5, 96 logical CPUs):
+
+| MPI processes | b01 wall time (s) | solve time (s) |
+|---|---|---|
+| 1 | 40.5 | 38.1 |
+| 2 | 22.5 | 20.1 |
+| 4 | 14.8 | 12.1 |
+| 8 | 12.5 | 9.7 |
+| 16 | 9.1 | 6.2 |
+
+For b01, 1/2/4/8/16-process outputs are bitwise identical (maximum
+absolute difference 0; acceptance threshold 1e-6) and satisfy the reference
+comparison target `5e-5` / limit `1e-4`.
+
+Serial and 1/2/4/8-process runs of the smoke, subset-snapshot, and
+curvilinear imported-grid cases matched serial outputs bitwise in local
+testing.
 
 ## Input and output formats
 
@@ -268,14 +344,15 @@ Run unit tests serially:
 MPLBACKEND=Agg python3 -m unittest discover -s tests -v
 ```
 
-The 67 tests cover configuration validation and unknown-key warnings, CLI
+The 85 tests cover configuration validation and unknown-key warnings, CLI
 options and a small end-to-end run, grid/time refinement convergence, PML
 reflection energy, acoustic free-surface pressure, media preparation/state
 invariance, FP32 strain conversion, grid/metric/media setup, media file
 parsers and the standalone media converter, source/station I/O, station/line
-NetCDF output, media policy consistency, end-to-end solver runs, and
-plotting/gather helpers. Tests use temporary synthetic fixtures and do not depend on any
-external benchmark data.
+NetCDF output, media policy consistency, end-to-end solver runs, MPI
+partition/local-preparation/localization tests, and plotting/gather helpers.
+Tests use temporary synthetic fixtures and do not depend on any external
+benchmark data.
 
 Numerical comparisons against stored reference outputs are maintained by
 developers under `dev/benchmark/` (development-only; not required to install,
@@ -294,6 +371,7 @@ cgfd2d/                 Python package
   grid.py               torch grid generation, metric calculation, localization
   fd.py                 torch finite-difference operator tables
   source.py             torch source wavelets and injection arrays
+  parallel.py           MPI domain partition, process grid, runtime context
   prepare_medium.py     standalone torch converter for .md2lay/.bin -> .md2grd
 src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers

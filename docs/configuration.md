@@ -396,8 +396,8 @@ The 2D source file is a JSON object with the following fields:
 | Key | Type | Description |
 |---|---|---|
 | `event` | string | Event name used in output NetCDF filenames. |
-| `coordinate_type` | string | `physical` for physical `x,z` or `index` for grid indices. |
-| `depth_from_surface` | bool | Default `false`. For `coordinate_type: "physical"`, true means `z` is depth below the surface (positive downward) and false means `z` is the physical z coordinate. For `coordinate_type: "index"`, true means `z` is a grid index counted downward from the top row (`0` = top), and false means `z` is the bottom-based grid index (`0` = bottom). |
+| `coordinate_type` | string | `physical` for physical `x,z` or `index` for absolute grid indices. |
+| `depth_from_surface` | bool | Default `false`. For `coordinate_type: "physical"`, true means `z` is depth below the surface (positive downward) and false means `z` is the physical z coordinate. For `coordinate_type: "index"`, only `false` (absolute bottom-based grid index) is supported; `true` is rejected with an error prompting absolute indices. |
 | `mechanism` | string | `force`, `moment`, or `both`. |
 | `stf` | object | Source-time function mode: `{"type":"analytic","length":...}` or `{"type":"discrete","dt":...,"nt":...}`. |
 | `sources` | list | One object per source. |
@@ -454,12 +454,19 @@ arrays. Each sample array must have exactly `stf.nt` values.
 
 | Key | Type | Description |
 |---|---|---|
-| `coordinate_type` | string | `physical` for physical `x,z` or `index` for grid indices. |
-| `depth_from_surface` | bool | Default `false`. Same semantics as in the source JSON (`physical`: `z` is depth below surface; `index`: `z` counts downward from top row when true). |
+| `coordinate_type` | string | `physical` for physical `x,z` or `index` for absolute grid indices. |
+| `depth_from_surface` | bool | Default `false`. Same semantics as in the source JSON: for `physical`, `z` is depth below surface when true; for `index`, only `false` (absolute bottom-based grid index) is supported and `true` is rejected. |
 | `stations` | list | Non-empty list of `{"name", "x", "z"}` station entries. Station names must be unique. |
 
 `is_coord` and `is_depth` are derived from `coordinate_type` and
 `depth_from_surface`.
+
+`coordinate_type: "index"` accepts absolute grid indices only; combining it
+with `depth_from_surface: true` is no longer supported and raises an error
+directing you to use absolute indices (`depth_from_surface: false`). Under
+MPI, physical depth-from-surface coordinates are converted to absolute `z`
+on rank 0 using only the top surface row (`depth_to_axis`), broadcast, and
+then localized and claimed on each process's local grid block.
 
 ### Layer media `.md2lay` (converter input only)
 
