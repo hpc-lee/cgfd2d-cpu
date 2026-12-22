@@ -319,6 +319,9 @@ def localize_sources_local(grid: Grid, src_cfg):
     for isrc, rec in enumerate(src_cfg.sources):
         sx = _t32(rec["x"])
         sz = _t32(rec["z"])
+        # di/dk are exact fractional offsets relative to the nearest node;
+        # their sign selects the containing cell's lower-left node, and the
+        # values do not depend on the local array index magnitude.
         inside, si_l, sk_l, di, dk = coord_to_local_index(
             grid, float(sx), float(sz), local_claim=not full_grid
         )

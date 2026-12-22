@@ -469,9 +469,8 @@ def _is_point_in_quad(px: torch.Tensor, py: torch.Tensor,
 
 
 def _coord2index_sample(sx: torch.Tensor, sz: torch.Tensor,
-                        points_x: torch.Tensor, points_z: torch.Tensor,
-                        points_i: torch.Tensor,
-                        points_k: torch.Tensor) -> Tuple[float, float]:
+                        points_x: torch.Tensor,
+                        points_z: torch.Tensor) -> Tuple[float, float]:
     n1 = torch.arange(101, dtype=torch.float32)
     n3 = torch.arange(101, dtype=torch.float32)
     denom = _f32_t(100.0)
@@ -494,9 +493,13 @@ def _coord2index_sample(sx: torch.Tensor, sz: torch.Tensor,
     flat = int(torch.argmin(dist))
     min_k = flat // 101
     min_i = flat % 101
-    si_curv = points_i[0] + _f32_t(min_i) / denom
-    sk_curv = points_k[0] + _f32_t(min_k) / denom
-    return float(si_curv), float(sk_curv)
+    # Return fractional offsets relative to the cell lower-left corner; the
+    # caller combines them with its small corner offset.  Do not add the
+    # absolute grid index and subtract it later: float32 rounding at large
+    # indices makes the weight depend on the process block origin.
+    frac_i = _f32_t(min_i) / denom
+    frac_k = _f32_t(min_k) / denom
+    return float(frac_i), float(frac_k)
 
 
 def depth_to_axis_values(xs: torch.Tensor, zs: torch.Tensor,
@@ -605,29 +608,24 @@ def coord_to_local_index(
                 continue
             pxs = []
             pzs = []
-            pis = []
-            pks = []
             for n3 in range(2):
                 for n1 in range(2):
                     gi = cur_i + n1
                     gk = cur_k + n3
                     pxs.append(grid.x[gk, gi])
                     pzs.append(grid.z[gk, gi])
-                    pis.append(_f32_t(cur_i + n1))
-                    pks.append(_f32_t(cur_k + n3))
             px = torch.stack(pxs)
             pz = torch.stack(pzs)
-            pi_arr = torch.stack(pis)
-            pk_arr = torch.stack(pks)
             if _is_point_in_quad(sx_t, sz_t, px, pz):
-                si_curv, sk_curv = _coord2index_sample(
-                    sx_t, sz_t, px, pz, pi_arr, pk_arr
+                frac_i, frac_k = _coord2index_sample(
+                    sx_t, sz_t, px, pz
                 )
-                return (
-                    1, min_i, min_k,
-                    float(_f32_t(si_curv) - _f32_t(min_i)),
-                    float(_f32_t(sk_curv) - _f32_t(min_k)),
-                )
+                # Combine the small cell-corner offset (-1 or 0 relative to
+                # the nearest node) with the cell-local fraction instead of
+                # subtracting two large absolute indices.
+                di = _f32_t(cur_i - min_i) + _f32_t(frac_i)
+                dk = _f32_t(cur_k - min_k) + _f32_t(frac_k)
+                return 1, min_i, min_k, float(di), float(dk)
     return 1, -1000, -1000, 0.0, 0.0
 
 
@@ -688,6 +686,8 @@ def resolve_stations(grid: Grid, stations, local_claim: bool = False,
                 })
                 continue
         else:
+            # rxi/rzi are exact nearest-node-relative offsets computed from
+            # the cell-local fractional sample (no large-index subtraction).
             _, ix, iz, rxi, rzi = coord_to_local_index(
                 grid, float(rx), float(rz), local_claim=local_claim
             )

@@ -236,19 +236,17 @@ Measured b01 wall times on this machine (OpenMPI 4.1.5, 96 logical CPUs):
 
 | MPI processes | b01 wall time (s) | solve time (s) |
 |---|---|---|
-| 1 | 40.5 | 38.1 |
+| 1 | 40.6 | 38.3 |
 | 2 | 22.5 | 20.1 |
-| 4 | 14.8 | 12.1 |
-| 8 | 12.5 | 9.7 |
-| 16 | 9.1 | 6.2 |
+| 4 | 14.5 | 11.8 |
+| 8 | 12.4 | 9.6 |
+| 16 | 9.3 | 6.2 |
 
-For b01, 1/2/4/8/16-process outputs are bitwise identical (maximum
-absolute difference 0; acceptance threshold 1e-6) and satisfy the reference
-comparison target `5e-5` / limit `1e-4`.
-
-Serial and 1/2/4/8-process runs of the smoke, subset-snapshot, and
-curvilinear imported-grid cases matched serial outputs bitwise in local
-testing.
+For b01, 1/2/4/8/16-process outputs and for b03 (curvilinear imported grid)
+2/4/8-process outputs are bitwise identical to serial outputs in all output
+files (verified with `diff -rq` and `cmp`; maximum absolute difference 0,
+acceptance threshold 1e-6), including station interpolation weights. They
+satisfy the reference comparison target `5e-5` / limit `1e-4`.
 
 ## Input and output formats
 

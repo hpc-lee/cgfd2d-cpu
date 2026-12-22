@@ -226,7 +226,13 @@ posted after ABLEXP damping and overlapped with the final PML update.
 
 Stations, receiver lines, and snapshots are sampled on local owned
 blocks/points and gathered to rank 0 with `MPI_Gatherv`; rank 0 writes output
-files identical in format and content to serial runs. Exported coordinates,
+files identical in format and content to serial runs. Interpolation weights
+are computed directly from the cell-local fractional sample offsets
+(`frac_i/frac_k = sample_index / 100`) rather than by subtracting large
+absolute grid indices, so the weights are independent of the local block
+origin. With identical point-update arithmetic on every local block, all
+multi-process output files are bitwise identical to serial outputs, including
+station interpolation weights. Exported coordinates,
 metrics, and media are gathered to rank 0 with `_gather_blocks` only for
 writing files in serial format; this is an output-only exception to local
 storage, uses temporary full arrays on rank 0 (approximately

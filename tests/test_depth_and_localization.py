@@ -347,6 +347,41 @@ class TestLocalClaiming(unittest.TestCase):
             expected["skipped"],
         )
 
+    def test_local_station_weights_independent_of_index_origin(self):
+        ni, nk = 801, 21
+        grid_cfg = GridConfig(
+            shape=(ni, nk), type="cartesian",
+            origin=(0.0, -200.0), spacing=(10.0, 10.0),
+        )
+        full = grid_mod.generate_cartesian(
+            ni, nk, 10.0, 10.0, 0.0, -200.0
+        )
+        # Far from the global origin, with fractional offsets near 0.95.
+        stations = [{
+            "name": "far", "is_coord": 1, "is_depth": 0,
+            "x": 7009.5, "z": -90.5,
+        }]
+        expected = grid_mod.resolve_stations(full, stations)
+        self.assertEqual(len(expected["stations"]), 1)
+        part = make_partition(
+            (ni, nk), 4, boundaries=None, process_grid=(4, 1)
+        )
+        claims = {}
+        for rank in range(4):
+            ix, iz = part.coords(rank)
+            gi0, gk0, lni, lnk = part.block(ix, iz)
+            physical = (ix == 0, ix == part.npx - 1, True, True)
+            lgd, _ = grid_mod.generate_local_grid(
+                grid_cfg, gi0, lni, gk0, lnk, physical, (ni, nk)
+            )
+            res = grid_mod.resolve_stations(
+                lgd, stations, local_claim=True, global_shape=(ni, nk)
+            )
+            for entry in res["stations"]:
+                self.assertNotIn(entry["name"], claims)
+                claims[entry["name"]] = entry
+        self.assertEqual([claims["far"]], expected["stations"])
+
     def test_local_source_claim_matches_serial(self):
         ni, nk = 31, 21
         grid_cfg = GridConfig(
