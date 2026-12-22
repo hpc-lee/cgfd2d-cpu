@@ -19,7 +19,6 @@ from ..io import source as source_io
 from ..io.station import parse_station_file
 from ..parallel import ParallelContext, local_boundary_dict
 from ..boundary import prepare_boundary
-from .depth import convert_depth_inputs, validate_depth_inputs
 from .distributed import (
     HaloExchange,
     complete_parallel_metadata,
@@ -89,12 +88,11 @@ def run_time_step(sim, fd_tables, dt: float, it: int, halo=None) -> None:
 
 
 def _load_input_records(cfg: SimulationConfig):
-    """Parse source/station files and validate index-depth combinations."""
+    """Parse source/station files; depth inputs are rejected by the parsers."""
     src_cfg = source_io.parse_source_file(cfg.source_file)
     stations = (
         parse_station_file(cfg.station_file) if cfg.station_file else []
     )
-    validate_depth_inputs(stations, src_cfg)
     return src_cfg, stations
 
 
@@ -287,9 +285,6 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
     src_cfg, stations = _load_input_records(cfg)
 
     gd = prepare_grid(cfg, verbose=verbose, parallel=parallel)
-    stations, src_cfg = convert_depth_inputs(
-        cfg, stations, src_cfg, gd, parallel
-    )
     fd_tables = fd_mod.build_fd_tables()
     prepare_metric(cfg, gd, fd_tables=fd_tables, verbose=verbose,
                    parallel=parallel)

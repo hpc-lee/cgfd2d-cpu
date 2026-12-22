@@ -1,30 +1,26 @@
-"""Pre-convert station/source depth coordinates to absolute z coordinates.
+"""Convert depth-below-surface points to absolute physical z coordinates.
 
-This is a standalone preparation tool; it is independent of simulation and
-MPI.  It needs only the grid description plus the source and station JSON
-files.  For physical inputs with ``depth_from_surface: true``, each ``z``
-value is replaced by the absolute physical z computed from the grid's top
-surface row (the same FP32 algorithm used by the solver).  Output files keep
-the input filenames in ``--output-dir`` and set ``depth_from_surface`` to
-``false`` so the simulation reads absolute coordinates directly.
+This standalone tool only needs the grid description and a list of points.
+Each input line contains ``x depth`` (whitespace or comma separated); the
+corresponding output line contains ``x z`` with ``z`` converted from depth
+below the grid's top surface to the absolute physical z using the same FP32
+algorithm as the solver.  Input defaults to stdin and output defaults to
+stdout; optional positional input and ``-o`` output files can be used.
+Converted physical points are checked against the grid domain and the tool
+fails with an error listing any point outside the grid.
 """
 
 from __future__ import annotations
 
 import argparse
-import copy
 import json
-import os
 import sys
-from types import SimpleNamespace
-from typing import Any, Dict, Optional, Sequence, Tuple
+from typing import Any, Optional, Sequence, TextIO, Tuple
 
 from . import grid as grid_mod
 from .config.sections import parse_grid
 from .io import netcdf as io_netcdf
-from .io import station as station_io
-from .io import source as source_io
-from .solver.depth import validate_depth_inputs
+from .numeric import f32
 
 
 def _load_json(path: str) -> Any:
@@ -72,103 +68,67 @@ def _surface_row(grid: grid_mod.Grid) -> Tuple[Any, Any, float, float]:
     return xs, zs, float(grid.xmin), float(grid.xmax)
 
 
-def _convert_z(xs, zs, xmin: float, xmax: float, x: float,
-               depth: float) -> float:
-    return grid_mod.depth_to_axis_values(
-        xs, zs, xmin, xmax, float(x), float(depth)
-    )
+def _fmt_f32(value: float) -> str:
+    return format(float(f32(value)), ".9g")
 
 
-def _output_path(output_dir: str, input_path: str) -> str:
-    return os.path.join(output_dir, os.path.basename(input_path))
-
-
-def prepare_depth_files(grid_path: str, source_path: Optional[str],
-                        station_path: Optional[str],
-                        output_dir: str) -> Dict[str, int]:
-    """Convert depth-bearing source/station files into absolute-coordinate files."""
-    if not source_path and not station_path:
-        raise ValueError("at least one of --source or --station is required")
+def convert_points_text(grid_path: str, text: str) -> str:
+    """Convert ``x depth`` lines to ``x z`` physical-coordinate lines."""
     grid_cfg = load_grid_config(grid_path)
     grid = _build_grid(grid_cfg)
     xs, zs, xmin, xmax = _surface_row(grid)
-
-    src_cfg = (
-        source_io.parse_source_file(source_path) if source_path else None
-    )
-    stations = (
-        station_io.parse_station_file(station_path) if station_path else []
-    )
-    if src_cfg is None:
-        validate_depth_inputs(
-            stations, SimpleNamespace(is_coord=1, is_depth=0)
+    out = []
+    outside = []
+    for line_no, raw_line in enumerate(text.splitlines(), 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        tokens = line.replace(",", " ").split()
+        if len(tokens) != 2:
+            raise ValueError(
+                f"points line {line_no}: expected 'x depth', got {raw_line!r}"
+            )
+        try:
+            x = float(tokens[0])
+            depth = float(tokens[1])
+        except ValueError as exc:
+            raise ValueError(
+                f"points line {line_no}: expected numeric x and depth"
+            ) from exc
+        z = grid_mod.depth_to_axis_values(xs, zs, xmin, xmax, x, depth)
+        inside, _, _, _, _ = grid_mod.coord_to_local_index(
+            grid, x, z, local_claim=False
         )
-    else:
-        validate_depth_inputs(stations, src_cfg)
+        if not inside:
+            outside.append(
+                f"line {line_no}: ({_fmt_f32(x)}, {_fmt_f32(z)})"
+            )
+        out.append(f"{tokens[0]} {_fmt_f32(z)}")
+    if outside:
+        raise ValueError(
+            "physical point(s) outside grid: " + "; ".join(outside)
+        )
+    return "\n".join(out) + ("\n" if out else "")
 
-    out_source = (
-        _output_path(output_dir, source_path) if source_path else None
-    )
-    out_station = (
-        _output_path(output_dir, station_path) if station_path else None
-    )
-    if out_source and source_path and (
-        os.path.abspath(out_source) == os.path.abspath(source_path)
-    ):
-        raise ValueError("output source file would overwrite the input")
-    if out_station and station_path and (
-        os.path.abspath(out_station) == os.path.abspath(station_path)
-    ):
-        raise ValueError("output station file would overwrite the input")
-    if out_source and out_station and (
-        os.path.abspath(out_source) == os.path.abspath(out_station)
-    ):
-        raise ValueError("source and station output filenames collide")
 
-    converted = {"stations": 0, "sources": 0}
-    if source_path:
-        raw = copy.deepcopy(_load_json(source_path))
-        if src_cfg.is_coord == 1 and src_cfg.is_depth == 1:
-            for i, rec in enumerate(raw["sources"]):
-                parsed = src_cfg.sources[i]
-                rec["z"] = _convert_z(
-                    xs, zs, xmin, xmax,
-                    float(parsed["x"]), float(parsed["z"]),
-                )
-                converted["sources"] += 1
-        raw["depth_from_surface"] = False
-        os.makedirs(output_dir, exist_ok=True)
-        with open(out_source, "w", encoding="utf-8") as f:
-            json.dump(raw, f, indent=2)
-            f.write("\n")
+def _open_input(path: Optional[str]) -> Tuple[TextIO, bool]:
+    if path is None or path == "-":
+        return sys.stdin, False
+    return open(path, "r", encoding="utf-8"), True
 
-    if station_path:
-        raw = copy.deepcopy(_load_json(station_path))
-        if stations and int(stations[0]["is_coord"]) == 1 and (
-            int(stations[0]["is_depth"]) == 1
-        ):
-            for i, rec in enumerate(raw["stations"]):
-                st = stations[i]
-                rec["z"] = _convert_z(
-                    xs, zs, xmin, xmax,
-                    float(st["x"]), float(st["z"]),
-                )
-                converted["stations"] += 1
-        raw["depth_from_surface"] = False
-        os.makedirs(output_dir, exist_ok=True)
-        with open(out_station, "w", encoding="utf-8") as f:
-            json.dump(raw, f, indent=2)
-            f.write("\n")
 
-    return converted
+def _open_output(path: Optional[str]) -> Tuple[TextIO, bool]:
+    if path is None or path == "-":
+        return sys.stdout, False
+    return open(path, "w", encoding="utf-8"), True
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cgfd2d-prepare-depth",
         description=(
-            "Convert depth_from_surface coordinates in station/source JSON "
-            "files to absolute physical z using the grid top surface row."
+            "Convert points given as 'x depth' (depth below the grid top "
+            "surface) to absolute physical coordinates 'x z'."
         ),
     )
     parser.add_argument(
@@ -178,13 +138,16 @@ def _build_parser() -> argparse.ArgumentParser:
             "config with a 'grid' section or a grid-only JSON object"
         ),
     )
-    parser.add_argument("--source", default=None,
-                        help="input source JSON file")
-    parser.add_argument("--station", default=None,
-                        help="input station JSON file")
     parser.add_argument(
-        "--output-dir", required=True,
-        help="directory for converted source/station JSON files",
+        "points", nargs="?", default="-",
+        help=(
+            "input points file with one 'x depth' pair per line; omit or use "
+            "'-' to read stdin"
+        ),
+    )
+    parser.add_argument(
+        "-o", "--output", default="-",
+        help="output file for 'x z' lines; omit or use '-' to write stdout",
     )
     return parser
 
@@ -192,23 +155,24 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+    in_fp = None
+    out_fp = None
+    close_in = False
+    close_out = False
     try:
-        converted = prepare_depth_files(
-            args.grid, args.source, args.station, args.output_dir
-        )
+        in_fp, close_in = _open_input(args.points)
+        text = in_fp.read()
+        out_text = convert_points_text(args.grid, text)
+        out_fp, close_out = _open_output(args.output)
+        out_fp.write(out_text)
     except Exception as exc:
         print(f"cgfd2d-prepare-depth: error: {exc}", file=sys.stderr)
         return 1
-    if args.source:
-        print(
-            f"wrote {_output_path(args.output_dir, args.source)}: "
-            f"converted_sources={converted['sources']}"
-        )
-    if args.station:
-        print(
-            f"wrote {_output_path(args.output_dir, args.station)}: "
-            f"converted_stations={converted['stations']}"
-        )
+    finally:
+        if close_in and in_fp is not None:
+            in_fp.close()
+        if close_out and out_fp is not None:
+            out_fp.close()
     return 0
 
 

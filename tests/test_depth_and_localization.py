@@ -1,12 +1,10 @@
-"""Tests for depth pre-conversion and local cell claiming."""
+"""Tests for local cell claiming."""
 
 from __future__ import annotations
 
 import os
 import tempfile
 import unittest
-from types import SimpleNamespace
-from unittest import mock
 
 import torch
 
@@ -20,10 +18,6 @@ from cgfd2d.config.models import (
 )
 from cgfd2d.io import netcdf as io_netcdf
 from cgfd2d.parallel import make_partition
-from cgfd2d.solver.depth import (
-    convert_depth_inputs,
-    validate_depth_inputs,
-)
 
 
 def _boundaries():
@@ -65,7 +59,7 @@ def _source_cfg(is_coord, is_depth, points):
     )
 
 
-def _station_records(x_values, z_values, is_coord=1, is_depth=1):
+def _station_records(x_values, z_values, is_coord=1, is_depth=0):
     return [
         {"name": f"s{i}", "is_coord": is_coord, "is_depth": is_depth,
          "x": x, "z": z}
@@ -73,151 +67,20 @@ def _station_records(x_values, z_values, is_coord=1, is_depth=1):
     ]
 
 
-class _FakeComm:
-    def __init__(self, payload=None):
-        self.payload = payload
-
-    def bcast(self, obj, root=0):
-        if obj is None:
-            return self.payload
-        return obj
-
-
-class _FakeParallel:
-    def __init__(self, rank, size=2, payload=None):
-        self.rank = rank
-        self.size = size
-        self.comm = _FakeComm(payload)
-
-
-def _depth_to_axis(full, x, depth):
-    xs = full.x[full.nk2, full.ni1:full.ni2 + 1]
-    zs = full.z[full.nk2, full.ni1:full.ni2 + 1]
-    return grid_mod.depth_to_axis_values(
-        xs, zs, float(full.xmin), float(full.xmax), x, depth
-    )
-
-
-class TestDepthConversion(unittest.TestCase):
-    def test_surface_coords_matches_full_grid_cartesian_and_import(self):
-        ni, nk = 21, 11
-        grid_cfg = GridConfig(
-            shape=(ni, nk), type="cartesian",
-            origin=(5.0, -100.0), spacing=(10.0, 8.0),
-        )
-        gd = grid_mod.generate_cartesian(ni, nk, 10.0, 8.0, 5.0, -100.0)
-        xs, zs = grid_mod.surface_coords(grid_cfg, (ni, nk))
-        self.assertTrue(torch.equal(xs, gd.x[gd.nk2, gd.ni1:gd.ni2 + 1]))
-        self.assertTrue(torch.equal(zs, gd.z[gd.nk2, gd.ni1:gd.ni2 + 1]))
-
-        x, z = _coords(ni, nk)
-        with tempfile.TemporaryDirectory() as td:
-            io_netcdf.write_coord_file(td, x, z, ni, nk)
-            imported = grid_mod.import_coords(ni, nk, x, z)
-            icfg = GridConfig(shape=(ni, nk), type="import", directory=td)
-            xs2, zs2 = grid_mod.surface_coords(icfg, (ni, nk))
-            self.assertTrue(torch.equal(
-                xs2, imported.x[imported.nk2, imported.ni1:imported.ni2 + 1]
-            ))
-            self.assertTrue(torch.equal(
-                zs2, imported.z[imported.nk2, imported.ni1:imported.ni2 + 1]
-            ))
-
-    def test_depth_conversion_matches_surface_row_algorithm(self):
-        ni, nk = 31, 21
-        grid_cfg = GridConfig(
-            shape=(ni, nk), type="cartesian",
-            origin=(0.0, -200.0), spacing=(10.0, 10.0),
-        )
-        full = grid_mod.generate_cartesian(ni, nk, 10.0, 10.0, 0.0, -200.0)
-        cfg = SimpleNamespace(grid=grid_cfg)
-        xs = [40.0, 150.0, 250.0]
-        zs = [10.0, 50.0, 20.0]
-        stations = _station_records(xs, zs)
-        src = _source_cfg(1, 1, [(30.0, 15.0), (200.0, 40.0)])
-        new_stations, new_src = convert_depth_inputs(
-            cfg, stations, src, full, parallel=None
-        )
-        for st, x, depth in zip(new_stations, xs, zs):
-            self.assertEqual(st["is_depth"], 0)
-            expected = _depth_to_axis(full, x, depth)
-            self.assertEqual(st["z"], expected)
-        self.assertEqual(new_src.is_depth, 0)
-        for rec, orig in zip(new_src.sources, src.sources):
-            expected = _depth_to_axis(
-                full, orig["x"], orig["z"]
-            )
-            self.assertEqual(rec["z"], expected)
-
-    def test_mpi_depth_conversion_rank_broadcast_without_full_grid(self):
-        ni, nk = 31, 21
-        grid_cfg = GridConfig(
-            shape=(ni, nk), type="cartesian",
-            origin=(0.0, -200.0), spacing=(10.0, 10.0),
-        )
-        full = grid_mod.generate_cartesian(ni, nk, 10.0, 10.0, 0.0, -200.0)
-        cfg = SimpleNamespace(grid=grid_cfg)
-        stations = _station_records([40.0], [10.0])
-        src = _source_cfg(1, 1, [(30.0, 15.0)])
-        expected_storum = _depth_to_axis(full, 40.0, 10.0)
-        expected_src_z = _depth_to_axis(full, 30.0, 15.0)
-
-        # Rank 0 computes from surface row only (full grid untouched).
-        local0 = grid_mod.Grid(
-            5, 5, torch.zeros((11, 11)), torch.zeros((11, 11)),
-            gi0=0, gk0=0, global_shape=(ni, nk),
-        )
-        local0.global_xmin = float(full.xmin)
-        local0.global_xmax = float(full.xmax)
-        p0 = _FakeParallel(rank=0, size=2, payload=None)
-        with mock.patch.object(
-            grid_mod, "generate_cartesian",
-            side_effect=AssertionError("full grid generated"),
-        ):
-            st0, sc0 = convert_depth_inputs(
-                cfg, stations, src, local0, parallel=p0
-            )
-        self.assertEqual(st0[0]["z"], expected_storum)
-        self.assertEqual(sc0.sources[0]["z"], expected_src_z)
-
-        # Rank 1 must take the broadcast values without computing coords.
-        p1 = _FakeParallel(
-            rank=1, size=2,
-            payload=([expected_storum], [expected_src_z]),
-        )
-        with mock.patch.object(
-            grid_mod, "surface_coords",
-            side_effect=AssertionError("non-root built surface coords"),
-        ):
-            st1, sc1 = convert_depth_inputs(
-                cfg, stations, src, local0, parallel=p1
-            )
-        self.assertEqual(st1[0]["z"], expected_storum)
-        self.assertEqual(sc1.sources[0]["z"], expected_src_z)
-        self.assertEqual(st1[0]["is_depth"], 0)
-        self.assertEqual(sc1.is_depth, 0)
-
-    def test_index_depth_inputs_rejected(self):
-        st = _station_records([3], [4], is_coord=0, is_depth=1)
-        src = _source_cfg(0, 1, [(3, 4)])
-        with self.assertRaises(ValueError) as cm:
-            validate_depth_inputs(st, src)
-        self.assertIn("absolute grid indices", str(cm.exception))
-        st_ok = _station_records([3], [4], is_coord=0, is_depth=0)
-        src_bad = _source_cfg(0, 1, [(3, 4)])
-        with self.assertRaises(ValueError):
-            validate_depth_inputs(st_ok, src_bad)
-
+class TestDepthGuards(unittest.TestCase):
+    def test_localization_rejects_unconverted_depth_inputs(self):
         gd = grid_mod.generate_cartesian(11, 7, 10.0, 10.0, 0.0, -60.0)
-        with self.assertRaises(ValueError):
+        st = _station_records([3], [4], is_coord=1, is_depth=1)
+        src = _source_cfg(1, 1, [(3, 4)])
+        with self.assertRaises(ValueError) as cm:
+            grid_mod.resolve_stations(gd, st)
+        self.assertIn("prepare_depth", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
             source_mod.build_source_data(
-                gd, src_bad, 0.0, 0.001,
+                gd, src, 0.0, 0.001,
                 torch.tensor([0.0, 0.5, 0.5, 1.0]),
             )
-        with self.assertRaises(ValueError):
-            grid_mod.resolve_stations(gd, st)
-        with self.assertRaises(ValueError):
-            source_mod.localize_sources_index(src_bad, (11, 7))
+        self.assertIn("prepare_depth", str(cm.exception))
 
 
 class TestLocalClaiming(unittest.TestCase):

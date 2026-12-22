@@ -18,18 +18,27 @@ class TestStationIO(unittest.TestCase):
     def test_parse_physical(self):
         stations = _parse({
             "coordinate_type": "physical",
-            "depth_from_surface": True,
+            "depth_from_surface": False,
             "stations": [
-                {"name": "sta1", "x": 250.0, "z": 10.0},
-                {"name": "sta2", "x": 150.0, "z": 20.0},
+                {"name": "sta1", "x": 250.0, "z": -10.0},
+                {"name": "sta2", "x": 150.0, "z": -20.0},
             ],
         })
         self.assertEqual(len(stations), 2)
         self.assertEqual(stations[0]["name"], "sta1")
         self.assertEqual(stations[0]["is_coord"], 1)
-        self.assertEqual(stations[0]["is_depth"], 1)
+        self.assertEqual(stations[0]["is_depth"], 0)
         self.assertEqual(stations[1]["x"], 150.0)
-        self.assertEqual(stations[1]["z"], 20.0)
+        self.assertEqual(stations[1]["z"], -20.0)
+
+    def test_depth_from_surface_true_is_rejected(self):
+        with self.assertRaises(ValueError) as cm:
+            _parse({
+                "coordinate_type": "physical",
+                "depth_from_surface": True,
+                "stations": [{"name": "sta1", "x": 250.0, "z": 10.0}],
+            })
+        self.assertIn("prepare_depth", str(cm.exception))
 
     def test_parse_index_without_depth_flag(self):
         stations = _parse({

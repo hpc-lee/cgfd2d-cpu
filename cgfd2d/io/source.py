@@ -1,8 +1,8 @@
 """Parser for the 2D JSON source input file.
 
-For ``coordinate_type == "index"``, ``depth_from_surface: true`` means the
-vertical index is counted downward from the top row (0 = top); with
-``depth_from_surface: false`` it is the bottom-based grid index (0 = bottom).
+``depth_from_surface: true`` is no longer supported in simulation inputs;
+pre-convert depth points with :mod:`cgfd2d.prepare_depth` and supply
+absolute physical coordinates or absolute grid indices.
 """
 
 from __future__ import annotations
@@ -237,6 +237,12 @@ def parse_source_file(path: str) -> SourceConfig:
         raw.get("depth_from_surface", False),
         "source.depth_from_surface",
     )
+    if depth_from_surface:
+        raise ValueError(
+            "source.depth_from_surface: depth_from_surface=true is no longer "
+            "supported in simulation inputs; pre-convert points with "
+            "cgfd2d.prepare_depth and set depth_from_surface to false"
+        )
     mechanism = _string(
         _required(raw, "mechanism", "source"), "source.mechanism"
     )

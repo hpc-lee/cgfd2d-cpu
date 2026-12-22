@@ -397,7 +397,7 @@ The 2D source file is a JSON object with the following fields:
 |---|---|---|
 | `event` | string | Event name used in output NetCDF filenames. |
 | `coordinate_type` | string | `physical` for physical `x,z` or `index` for absolute grid indices. |
-| `depth_from_surface` | bool | Default `false`. For `coordinate_type: "physical"`, true means `z` is depth below the surface (positive downward) and false means `z` is the physical z coordinate. For `coordinate_type: "index"`, only `false` (absolute bottom-based grid index) is supported; `true` is rejected with an error prompting absolute indices. |
+| `depth_from_surface` | bool | Must be `false` (default). `true` is rejected by the simulation; convert physical depth points beforehand with `cgfd2d.prepare_depth` and use absolute physical `z` coordinates or absolute grid indices. |
 | `mechanism` | string | `force`, `moment`, or `both`. |
 | `stf` | object | Source-time function mode: `{"type":"analytic","length":...}` or `{"type":"discrete","dt":...,"nt":...}`. |
 | `sources` | list | One object per source. |
@@ -444,10 +444,10 @@ arrays. Each sample array must have exactly `stf.nt` values.
 ```json
 {
   "coordinate_type": "physical",
-  "depth_from_surface": true,
+  "depth_from_surface": false,
   "stations": [
-    {"name": "recv01", "x": 340.0, "z": 100.0},
-    {"name": "recv02", "x": 370.0, "z": 100.0}
+    {"name": "recv01", "x": 340.0, "z": -100.0},
+    {"name": "recv02", "x": 370.0, "z": -100.0}
   ]
 }
 ```
@@ -455,22 +455,24 @@ arrays. Each sample array must have exactly `stf.nt` values.
 | Key | Type | Description |
 |---|---|---|
 | `coordinate_type` | string | `physical` for physical `x,z` or `index` for absolute grid indices. |
-| `depth_from_surface` | bool | Default `false`. Same semantics as in the source JSON: for `physical`, `z` is depth below surface when true; for `index`, only `false` (absolute bottom-based grid index) is supported and `true` is rejected. |
+| `depth_from_surface` | bool | Must be `false` (default); `true` is rejected. Convert depth points beforehand with `cgfd2d.prepare_depth`. |
 | `stations` | list | Non-empty list of `{"name", "x", "z"}` station entries. Station names must be unique. |
 
 `is_coord` and `is_depth` are derived from `coordinate_type` and
-`depth_from_surface`.  For standalone offline conversion, run
-`python3 -m cgfd2d.prepare_depth --grid <grid-or-config-json> --source
-<source.json> --station <station.json> --output-dir <dir>`; it only reads
-grid information, writes converted copies with `depth_from_surface: false`,
-and leaves the original files unchanged.
+`depth_from_surface`; the simulation requires `is_depth == 0`.  To convert
+depth points, run the standalone script, which accepts only the grid
+description and points with physical `x depth` pairs:
 
-`coordinate_type: "index"` accepts absolute grid indices only; combining it
-with `depth_from_surface: true` is no longer supported and raises an error
-directing you to use absolute indices (`depth_from_surface: false`). Under
-MPI, physical depth-from-surface coordinates are converted to absolute `z`
-on rank 0 using only the top surface row (`depth_to_axis_values`),
-broadcast, and then localized and claimed on each process's local grid block.
+```bash
+python3 -m cgfd2d.prepare_depth --grid <grid-or-config-json> points.txt -o physical.txt
+```
+
+Input defaults to stdin and output to stdout; lines are `x depth` (whitespace
+or comma separated, blank/`#` lines ignored) and output lines are `x z`.
+The script converts using the grid top surface row (`depth_to_axis_values`)
+and rejects any converted physical point outside the grid domain, reporting
+the offending input line(s).  The resulting `x z` values can be written
+directly into absolute-coordinate source/station JSON files.
 
 ### Layer media `.md2lay` (converter input only)
 

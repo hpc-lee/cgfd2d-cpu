@@ -652,11 +652,10 @@ def resolve_stations(grid: Grid, stations, local_claim: bool = False,
         rz = _f32_t(st["z"])
         is_coord = int(st["is_coord"])
         is_depth = int(st["is_depth"])
-        if is_coord == 0 and is_depth == 1:
+        if is_depth == 1:
             raise ValueError(
-                "coordinate_type 'index' with depth_from_surface=true is no "
-                "longer supported; use absolute grid indices "
-                "(depth_from_surface=false) instead"
+                "depth_from_surface=true is no longer supported; pre-convert "
+                "points with cgfd2d.prepare_depth"
             )
         rx_inc = _f32_t(0.0)
         rz_inc = _f32_t(0.0)

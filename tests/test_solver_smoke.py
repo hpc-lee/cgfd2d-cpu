@@ -58,10 +58,10 @@ def _write_smoke_inputs(td, ablexp=False, discrete=False):
     station_path = os.path.join(td, "station.json")
     station = {
         "coordinate_type": "physical",
-        "depth_from_surface": True,
+        "depth_from_surface": False,
         "stations": [
-            {"name": "sta1", "x": 250.0, "z": 10.0},
-            {"name": "sta2", "x": 150.0, "z": 20.0},
+            {"name": "sta1", "x": 250.0, "z": -10.0},
+            {"name": "sta2", "x": 150.0, "z": -20.0},
         ],
     }
     with open(station_path, "w", encoding="utf-8") as f:

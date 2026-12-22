@@ -45,7 +45,7 @@
     "file": "dev/benchmark/assets/source_discrete.json"
   },
   "stations": {
-    "file": "dev/benchmark/assets/station.json"
+    "file": "dev/benchmark/assets/station_import.json"
   },
   "receiver_lines": [
     {

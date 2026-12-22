@@ -318,8 +318,8 @@ class TestConvergenceAndBoundaries(unittest.TestCase):
         }
         sta_cfg = {
             "coordinate_type": "physical",
-            "depth_from_surface": True,
-            "stations": [{"name": "recv", "x": 140.0, "z": 60.0}],
+            "depth_from_surface": False,
+            "stations": [{"name": "recv", "x": 140.0, "z": -60.0}],
         }
         with tempfile.TemporaryDirectory() as td:
             src = os.path.join(td, "src.json")
