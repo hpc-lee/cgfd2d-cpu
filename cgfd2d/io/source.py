@@ -1,7 +1,7 @@
 """Parser for the 2D JSON source input file.
 
 ``depth_from_surface: true`` is no longer supported in simulation inputs;
-pre-convert depth points with :mod:`cgfd2d.prepare_depth` and supply
+pre-convert depth points with :mod:`cgfd2d.prepare_physical_coordinates` and supply
 absolute physical coordinates or absolute grid indices.
 """
 
@@ -241,7 +241,7 @@ def parse_source_file(path: str) -> SourceConfig:
         raise ValueError(
             "source.depth_from_surface: depth_from_surface=true is no longer "
             "supported in simulation inputs; pre-convert points with "
-            "cgfd2d.prepare_depth and set depth_from_surface to false"
+            "cgfd2d.prepare_physical_coordinates and set depth_from_surface to false"
         )
     mechanism = _string(
         _required(raw, "mechanism", "source"), "source.mechanism"

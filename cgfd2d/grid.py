@@ -655,7 +655,7 @@ def resolve_stations(grid: Grid, stations, local_claim: bool = False,
         if is_depth == 1:
             raise ValueError(
                 "depth_from_surface=true is no longer supported; pre-convert "
-                "points with cgfd2d.prepare_depth"
+                "points with cgfd2d.prepare_physical_coordinates"
             )
         rx_inc = _f32_t(0.0)
         rz_inc = _f32_t(0.0)

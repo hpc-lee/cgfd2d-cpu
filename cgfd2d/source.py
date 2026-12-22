@@ -256,7 +256,7 @@ def localize_sources_index(src_cfg, global_shape):
     if int(src_cfg.is_depth) == 1:
         raise ValueError(
             "depth_from_surface=true is no longer supported; pre-convert "
-            "points with cgfd2d.prepare_depth"
+            "points with cgfd2d.prepare_physical_coordinates"
         )
     gn_i, gn_k = int(global_shape[0]), int(global_shape[1])
     ni1 = nk1 = 3
@@ -306,7 +306,7 @@ def localize_sources_local(grid: Grid, src_cfg):
     if int(src_cfg.is_depth) == 1:
         raise ValueError(
             "depth_from_surface=true is no longer supported; pre-convert "
-            "points with cgfd2d.prepare_depth"
+            "points with cgfd2d.prepare_physical_coordinates"
         )
     gi0 = int(getattr(grid, "gi0", 0))
     gk0 = int(getattr(grid, "gk0", 0))
@@ -353,7 +353,7 @@ def build_local_source_data(grid, global_shape, locs, src_cfg, t0: float,
     if int(src_cfg.is_depth) == 1:
         raise ValueError(
             "depth_from_surface=true is no longer supported; pre-convert "
-            "points with cgfd2d.prepare_depth"
+            "points with cgfd2d.prepare_physical_coordinates"
         )
     gn_i, gn_k = int(global_shape[0]), int(global_shape[1])
     len_ext = 2 * npoint_half_ext + 1

@@ -1,4 +1,4 @@
-"""Tests for the standalone depth-to-physical-point preparation script."""
+"""Tests for the physical-coordinate preparation/validation script."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from unittest import mock
 
 from cgfd2d import grid as grid_mod
 from cgfd2d.numeric import f32
-from cgfd2d.prepare_depth import main
+from cgfd2d.prepare_physical_coordinates import main
 
 
-class TestPrepareDepth(unittest.TestCase):
+class TestPreparePhysicalCoordinates(unittest.TestCase):
     def _write_json(self, path, raw):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(raw, f, indent=2)

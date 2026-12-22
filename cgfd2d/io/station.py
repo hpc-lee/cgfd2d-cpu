@@ -89,7 +89,7 @@ def parse_station_file(path: str) -> List[Dict[str, Any]]:
         raise ValueError(
             "station_file.depth_from_surface: depth_from_surface=true is no "
             "longer supported in simulation inputs; pre-convert points with "
-            "cgfd2d.prepare_depth and set depth_from_surface to false"
+            "cgfd2d.prepare_physical_coordinates and set depth_from_surface to false"
         )
     raw_stations = raw.get("stations")
     if not isinstance(raw_stations, list) or not raw_stations:

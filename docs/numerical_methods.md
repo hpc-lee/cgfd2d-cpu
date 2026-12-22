@@ -198,7 +198,7 @@ Preparation and localization are local:
   released before time stepping.
 - Source/station inputs must use absolute physical coordinates or absolute
   grid indices; `depth_from_surface: true` is rejected by the parsers.
-  Depth points are converted offline with `cgfd2d.prepare_depth`, which
+  Depth points are converted offline with `cgfd2d.prepare_physical_coordinates`, which
   takes the grid description and `x depth` point pairs, outputs physical
   `x z` points, and checks that each converted point is inside the grid.
   Absolute-coordinate points are located with `coord_to_local_index` on each

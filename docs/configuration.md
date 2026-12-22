@@ -397,7 +397,7 @@ The 2D source file is a JSON object with the following fields:
 |---|---|---|
 | `event` | string | Event name used in output NetCDF filenames. |
 | `coordinate_type` | string | `physical` for physical `x,z` or `index` for absolute grid indices. |
-| `depth_from_surface` | bool | Must be `false` (default). `true` is rejected by the simulation; convert physical depth points beforehand with `cgfd2d.prepare_depth` and use absolute physical `z` coordinates or absolute grid indices. |
+| `depth_from_surface` | bool | Must be `false` (default). `true` is rejected by the simulation; convert physical depth points beforehand with `cgfd2d.prepare_physical_coordinates` and use absolute physical `z` coordinates or absolute grid indices. |
 | `mechanism` | string | `force`, `moment`, or `both`. |
 | `stf` | object | Source-time function mode: `{"type":"analytic","length":...}` or `{"type":"discrete","dt":...,"nt":...}`. |
 | `sources` | list | One object per source. |
@@ -455,7 +455,7 @@ arrays. Each sample array must have exactly `stf.nt` values.
 | Key | Type | Description |
 |---|---|---|
 | `coordinate_type` | string | `physical` for physical `x,z` or `index` for absolute grid indices. |
-| `depth_from_surface` | bool | Must be `false` (default); `true` is rejected. Convert depth points beforehand with `cgfd2d.prepare_depth`. |
+| `depth_from_surface` | bool | Must be `false` (default); `true` is rejected. Convert depth points beforehand with `cgfd2d.prepare_physical_coordinates`. |
 | `stations` | list | Non-empty list of `{"name", "x", "z"}` station entries. Station names must be unique. |
 
 `is_coord` and `is_depth` are derived from `coordinate_type` and
@@ -464,7 +464,7 @@ depth points, run the standalone script, which accepts only the grid
 description and points with physical `x depth` pairs:
 
 ```bash
-python3 -m cgfd2d.prepare_depth --grid <grid-or-config-json> points.txt -o physical.txt
+python3 -m cgfd2d.prepare_physical_coordinates --grid <grid-or-config-json> points.txt -o physical.txt
 ```
 
 Input defaults to stdin and output to stdout; lines are `x depth` (whitespace

@@ -87,7 +87,7 @@ implemented in C++.  The split is:
 |---|---|---|---|
 | Configuration, CLI, progress, output writers/post-processing | Python | `cgfd2d/config`, `__main__.py`, `solver/outputs.py`, `post/` | Control/I/O logic, low cost |
 | Grid/metric generation and import, FD tables, source wavelets/injection, station/source localization | Python (torch FP32) | `grid.py`, `fd.py`, `source.py` | One-time setup and flexible orchestration |
-| Standalone depth-point preprocessing and physical-domain check | Python | `prepare_depth.py` | Offline tool for `x depth` points; simulation inputs no longer accept `depth_from_surface: true` |
+| Standalone depth-point preprocessing and physical-domain check | Python | `prepare_physical_coordinates.py` | Offline tool for `x depth` points; simulation inputs no longer accept `depth_from_surface: true` |
 | Source/station JSON, `.md2grd` text reading and format validation | Python | `io/source.py`, `io/station.py`, `io/media.py` | One-time file parsing; no runtime cost |
 | Imported medium NetCDF reading (MPI local slice + ghost symmetry) | Python (`netCDF4`, torch) | `io/netcdf.py` | One-time I/O; serial installs need no system NetCDF C library |
 | Boundary coefficients (CFSPML profiles, ABLEXP masks, free-surface matrices) | Python (torch, mpi4py geometry reductions) | `boundary.py` | One-time setup; MPI reductions use the existing communicator |
@@ -136,7 +136,7 @@ Simulation station/source files no longer accept
 `depth_from_surface: true`; they must contain absolute physical `z`
 coordinates (with `depth_from_surface: false`) or absolute grid indices.
 To convert depth points ahead of simulation, use the standalone script
-`cgfd2d.prepare_depth`.  It takes the grid description and a list of points
+`cgfd2d.prepare_physical_coordinates`.  It takes the grid description and a list of points
 with physical `x depth` pairs, converts each depth to absolute physical `z`,
 and checks that every resulting physical point lies inside the grid domain.
 For example:
@@ -146,7 +146,7 @@ cat > points.txt <<'EOF'
 3000 10
 4000 100
 EOF
-python3 -m cgfd2d.prepare_depth --grid config.json points.txt -o physical.txt
+python3 -m cgfd2d.prepare_physical_coordinates --grid config.json points.txt -o physical.txt
 ```
 
 Each input line is `x depth` (whitespace or comma separated; blank lines and
@@ -248,7 +248,7 @@ Localization and I/O in parallel runs:
 
 - Source/station inputs use absolute physical coordinates or absolute grid
   indices; `depth_from_surface: true` is rejected. Pre-convert physical
-  depth points with the standalone `cgfd2d.prepare_depth` script before
+  depth points with the standalone `cgfd2d.prepare_physical_coordinates` script before
   running the simulation.
 - Absolute physical-coordinate points are located on each local block with
   `coord_to_local_index` and claimed only by one block. Stations first find
@@ -459,7 +459,7 @@ cgfd2d/                 Python package
   boundary.py           Python CFSPML/ABLEXP/free-surface coefficient setup
   gmb.py                Python GMB viscoelastic coefficient setup
   prepare_medium.py     standalone torch converter for .md2lay/.bin -> .md2grd
-  prepare_depth.py      standalone depth-point converter and grid-domain check
+  prepare_physical_coordinates.py      standalone depth-point converter and grid-domain check
 src_cpp/                C++17 extension sources
   include/cgfd2d/       public headers
   medium/               media container, pointwise grid evaluation, parameter conversion

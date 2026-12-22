@@ -74,13 +74,13 @@ class TestDepthGuards(unittest.TestCase):
         src = _source_cfg(1, 1, [(3, 4)])
         with self.assertRaises(ValueError) as cm:
             grid_mod.resolve_stations(gd, st)
-        self.assertIn("prepare_depth", str(cm.exception))
+        self.assertIn("prepare_physical_coordinates", str(cm.exception))
         with self.assertRaises(ValueError) as cm:
             source_mod.build_source_data(
                 gd, src, 0.0, 0.001,
                 torch.tensor([0.0, 0.5, 0.5, 1.0]),
             )
-        self.assertIn("prepare_depth", str(cm.exception))
+        self.assertIn("prepare_physical_coordinates", str(cm.exception))
 
 
 class TestLocalClaiming(unittest.TestCase):

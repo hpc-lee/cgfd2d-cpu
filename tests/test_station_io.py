@@ -38,7 +38,7 @@ class TestStationIO(unittest.TestCase):
                 "depth_from_surface": True,
                 "stations": [{"name": "sta1", "x": 250.0, "z": 10.0}],
             })
-        self.assertIn("prepare_depth", str(cm.exception))
+        self.assertIn("prepare_physical_coordinates", str(cm.exception))
 
     def test_parse_index_without_depth_flag(self):
         stations = _parse({

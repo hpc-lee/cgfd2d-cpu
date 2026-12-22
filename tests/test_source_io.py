@@ -101,7 +101,7 @@ class TestSourceIO(unittest.TestCase):
                 json.dump(raw, f)
             with self.assertRaises(ValueError) as cm:
                 source_io.parse_source_file(path)
-        self.assertIn("prepare_depth", str(cm.exception))
+        self.assertIn("prepare_physical_coordinates", str(cm.exception))
 
     def test_invalid_source(self):
         raw = {

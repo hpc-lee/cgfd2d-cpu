@@ -125,7 +125,7 @@ def _open_output(path: Optional[str]) -> Tuple[TextIO, bool]:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cgfd2d-prepare-depth",
+        prog="cgfd2d-prepare-physical-coordinates",
         description=(
             "Convert points given as 'x depth' (depth below the grid top "
             "surface) to absolute physical coordinates 'x z'."
@@ -166,7 +166,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         out_fp, close_out = _open_output(args.output)
         out_fp.write(out_text)
     except Exception as exc:
-        print(f"cgfd2d-prepare-depth: error: {exc}", file=sys.stderr)
+        print(f"cgfd2d-prepare-physical-coordinates: error: {exc}", file=sys.stderr)
         return 1
     finally:
         if close_in and in_fp is not None:
