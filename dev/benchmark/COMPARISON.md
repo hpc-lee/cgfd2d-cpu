@@ -1,6 +1,6 @@
 # Numerical Comparison (cgfd2d vs Reference Solution)
 
-- Generated: 2026-12-22 11:10:14 UTC
+- Generated: 2026-12-22 13:49:59 UTC
 - Reference root: `/data/lihl/code/CGFD2D-elastic/benchmark/output`
 - Candidate root: `dev/benchmark/output`
 - Precision: FP32 single precision end-to-end
@@ -407,7 +407,7 @@ Candidate: `dev/benchmark/output/b09_import_ablexp_discrete_layer_media`
 
 ## p2_acoustic_code
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_code`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_code`  
 Candidate: `dev/benchmark/output/p2_acoustic_code`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 8.163774e-07; worst `rel_L2` = 5.473063e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -436,7 +436,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_code`
 
 ## p2_acoustic_force
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_force`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_force`  
 Candidate: `dev/benchmark/output/p2_acoustic_force`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 1.943816e-06; worst `rel_L2` = 1.140369e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -465,7 +465,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_force`
 
 ## p2_acoustic_grid_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_grid_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_grid_ari`  
 Candidate: `dev/benchmark/output/p2_acoustic_grid_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 8.007976e-07; worst `rel_L2` = 6.062963e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -494,7 +494,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_grid_ari`
 
 ## p2_acoustic_grid_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_grid_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_grid_har`  
 Candidate: `dev/benchmark/output/p2_acoustic_grid_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 7.899238e-07; worst `rel_L2` = 5.839460e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -523,7 +523,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_grid_har`
 
 ## p2_acoustic_grid_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_grid_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_grid_loc`  
 Candidate: `dev/benchmark/output/p2_acoustic_grid_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 6.804570e-07; worst `rel_L2` = 5.333160e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -552,7 +552,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_grid_loc`
 
 ## p2_acoustic_import
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_import`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_import`  
 Candidate: `dev/benchmark/output/p2_acoustic_import`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 7.588455e-07; worst `rel_L2` = 6.498114e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -581,7 +581,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_import`
 
 ## p2_acoustic_layer_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_layer_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_layer_ari`  
 Candidate: `dev/benchmark/output/p2_acoustic_layer_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 1.038675e-06; worst `rel_L2` = 8.342662e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -610,7 +610,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_layer_ari`
 
 ## p2_acoustic_layer_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_layer_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_layer_har`  
 Candidate: `dev/benchmark/output/p2_acoustic_layer_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 6.870116e-07; worst `rel_L2` = 4.593694e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -639,7 +639,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_layer_har`
 
 ## p2_acoustic_layer_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_layer_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_layer_loc`  
 Candidate: `dev/benchmark/output/p2_acoustic_layer_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 6.798810e-07; worst `rel_L2` = 4.605230e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -668,7 +668,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_layer_loc`
 
 ## p2_acoustic_snapshot_strain
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_acoustic_snapshot_strain`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_acoustic_snapshot_strain`  
 Candidate: `dev/benchmark/output/p2_acoustic_snapshot_strain`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 8.163774e-07; worst `rel_L2` = 5.473063e-07; structural check (dims/vars/attrs/file sets): PASS
@@ -695,7 +695,7 @@ Candidate: `dev/benchmark/output/p2_acoustic_snapshot_strain`
 
 ## p2_aniso_code
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_code`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_code`  
 Candidate: `dev/benchmark/output/p2_aniso_code`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 5.674748e-06; worst `rel_L2` = 3.217609e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -735,7 +735,7 @@ Candidate: `dev/benchmark/output/p2_aniso_code`
 
 ## p2_aniso_grid_cij_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_cij_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_cij_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_cij_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.678953e-06; worst `rel_L2` = 2.045743e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -775,7 +775,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_cij_ari`
 
 ## p2_aniso_grid_cij_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_cij_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_cij_har`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_cij_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.844460e-06; worst `rel_L2` = 1.634636e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -815,7 +815,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_cij_har`
 
 ## p2_aniso_grid_cij_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_cij_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_cij_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_cij_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.023446e-06; worst `rel_L2` = 1.586696e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -855,7 +855,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_cij_loc`
 
 ## p2_aniso_grid_tti_bond_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_bond_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_tti_bond_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.082260e-06; worst `rel_L2` = 1.538428e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -895,7 +895,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_ari`
 
 ## p2_aniso_grid_tti_bond_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_bond_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_tti_bond_har`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.292344e-06; worst `rel_L2` = 1.915265e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -935,7 +935,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_har`
 
 ## p2_aniso_grid_tti_bond_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_bond_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_tti_bond_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.207956e-06; worst `rel_L2` = 2.047529e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -975,7 +975,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_tti_bond_loc`
 
 ## p2_aniso_grid_tti_thomsen_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_thomsen_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_tti_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.301755e-06; worst `rel_L2` = 1.817255e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1015,7 +1015,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_ari`
 
 ## p2_aniso_grid_tti_thomsen_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_thomsen_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_tti_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.300229e-06; worst `rel_L2` = 1.672695e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1055,7 +1055,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_har`
 
 ## p2_aniso_grid_tti_thomsen_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_grid_tti_thomsen_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_grid_tti_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.515393e-06; worst `rel_L2` = 1.646202e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1095,7 +1095,7 @@ Candidate: `dev/benchmark/output/p2_aniso_grid_tti_thomsen_loc`
 
 ## p2_aniso_import
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_import`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_import`  
 Candidate: `dev/benchmark/output/p2_aniso_import`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.999450e-06; worst `rel_L2` = 2.063105e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1135,7 +1135,7 @@ Candidate: `dev/benchmark/output/p2_aniso_import`
 
 ## p2_aniso_layer_cij_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_cij_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_cij_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_cij_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.679444e-06; worst `rel_L2` = 1.630577e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1175,7 +1175,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_cij_ari`
 
 ## p2_aniso_layer_cij_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_cij_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_cij_har`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_cij_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.314933e-06; worst `rel_L2` = 1.580279e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1215,7 +1215,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_cij_har`
 
 ## p2_aniso_layer_cij_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_cij_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_cij_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_cij_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.735855e-06; worst `rel_L2` = 1.535736e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1255,7 +1255,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_cij_loc`
 
 ## p2_aniso_layer_tti_bond_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_bond_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_tti_bond_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.776725e-06; worst `rel_L2` = 1.986094e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1295,7 +1295,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_ari`
 
 ## p2_aniso_layer_tti_bond_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_bond_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_tti_bond_har`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.258422e-06; worst `rel_L2` = 1.856744e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1335,7 +1335,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_har`
 
 ## p2_aniso_layer_tti_bond_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_bond_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_tti_bond_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.719110e-06; worst `rel_L2` = 2.048533e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1375,7 +1375,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_tti_bond_loc`
 
 ## p2_aniso_layer_tti_thomsen_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_thomsen_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_tti_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.906087e-06; worst `rel_L2` = 1.661679e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1415,7 +1415,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_ari`
 
 ## p2_aniso_layer_tti_thomsen_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_thomsen_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_tti_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.405300e-06; worst `rel_L2` = 1.608135e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1455,7 +1455,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_har`
 
 ## p2_aniso_layer_tti_thomsen_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_aniso_layer_tti_thomsen_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_aniso_layer_tti_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.320239e-06; worst `rel_L2` = 1.441471e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1495,7 +1495,7 @@ Candidate: `dev/benchmark/output/p2_aniso_layer_tti_thomsen_loc`
 
 ## p2_eliso_grid_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_grid_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_eliso_grid_ari`  
 Candidate: `dev/benchmark/output/p2_eliso_grid_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.159170e-06; worst `rel_L2` = 2.758517e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1534,7 +1534,7 @@ Candidate: `dev/benchmark/output/p2_eliso_grid_ari`
 
 ## p2_eliso_grid_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_grid_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_eliso_grid_har`  
 Candidate: `dev/benchmark/output/p2_eliso_grid_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.203575e-06; worst `rel_L2` = 2.688072e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1573,7 +1573,7 @@ Candidate: `dev/benchmark/output/p2_eliso_grid_har`
 
 ## p2_eliso_layer_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_layer_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_eliso_layer_ari`  
 Candidate: `dev/benchmark/output/p2_eliso_layer_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.908362e-06; worst `rel_L2` = 2.975710e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1612,7 +1612,7 @@ Candidate: `dev/benchmark/output/p2_eliso_layer_ari`
 
 ## p2_eliso_layer_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_eliso_layer_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_eliso_layer_har`  
 Candidate: `dev/benchmark/output/p2_eliso_layer_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.813751e-06; worst `rel_L2` = 2.007796e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1651,7 +1651,7 @@ Candidate: `dev/benchmark/output/p2_eliso_layer_har`
 
 ## p2_visco_gmb_ablexp
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_visco_gmb_ablexp`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_visco_gmb_ablexp`  
 Candidate: `dev/benchmark/output/p2_visco_gmb_ablexp`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 9.563726e-06; worst `rel_L2` = 6.014867e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1705,7 +1705,7 @@ Candidate: `dev/benchmark/output/p2_visco_gmb_ablexp`
 
 ## p2_visco_gmb_code
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_visco_gmb_code`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_visco_gmb_code`  
 Candidate: `dev/benchmark/output/p2_visco_gmb_code`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 7.075673e-06; worst `rel_L2` = 5.808195e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1759,7 +1759,7 @@ Candidate: `dev/benchmark/output/p2_visco_gmb_code`
 
 ## p2_visco_gmb_import
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_visco_gmb_import`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_visco_gmb_import`  
 Candidate: `dev/benchmark/output/p2_visco_gmb_import`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 7.333252e-06; worst `rel_L2` = 5.979117e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1813,7 +1813,7 @@ Candidate: `dev/benchmark/output/p2_visco_gmb_import`
 
 ## p2_visco_graves_code
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_visco_graves_code`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_visco_graves_code`  
 Candidate: `dev/benchmark/output/p2_visco_graves_code`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 5.310520e-06; worst `rel_L2` = 3.195408e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1850,7 +1850,7 @@ Candidate: `dev/benchmark/output/p2_visco_graves_code`
 
 ## p2_vti_code
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_code`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_code`  
 Candidate: `dev/benchmark/output/p2_vti_code`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 5.674748e-06; worst `rel_L2` = 3.217609e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1888,7 +1888,7 @@ Candidate: `dev/benchmark/output/p2_vti_code`
 
 ## p2_vti_grid_cij_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_cij_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_cij_ari`  
 Candidate: `dev/benchmark/output/p2_vti_grid_cij_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.324246e-06; worst `rel_L2` = 2.178775e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1926,7 +1926,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_cij_ari`
 
 ## p2_vti_grid_cij_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_cij_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_cij_har`  
 Candidate: `dev/benchmark/output/p2_vti_grid_cij_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.270011e-06; worst `rel_L2` = 2.516065e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -1964,7 +1964,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_cij_har`
 
 ## p2_vti_grid_cij_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_cij_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_cij_loc`  
 Candidate: `dev/benchmark/output/p2_vti_grid_cij_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.464998e-06; worst `rel_L2` = 1.896200e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2002,7 +2002,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_cij_loc`
 
 ## p2_vti_grid_prem_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_prem_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_prem_ari`  
 Candidate: `dev/benchmark/output/p2_vti_grid_prem_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 5.047487e-06; worst `rel_L2` = 2.964027e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2040,7 +2040,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_prem_ari`
 
 ## p2_vti_grid_prem_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_prem_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_prem_har`  
 Candidate: `dev/benchmark/output/p2_vti_grid_prem_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.043332e-06; worst `rel_L2` = 2.044820e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2078,7 +2078,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_prem_har`
 
 ## p2_vti_grid_prem_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_prem_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_prem_loc`  
 Candidate: `dev/benchmark/output/p2_vti_grid_prem_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.481494e-06; worst `rel_L2` = 2.509376e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2116,7 +2116,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_prem_loc`
 
 ## p2_vti_grid_thomsen_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_thomsen_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.416294e-06; worst `rel_L2` = 2.300761e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2154,7 +2154,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_ari`
 
 ## p2_vti_grid_thomsen_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_thomsen_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.446167e-06; worst `rel_L2` = 3.278949e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2192,7 +2192,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_har`
 
 ## p2_vti_grid_thomsen_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_grid_thomsen_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_grid_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.653243e-06; worst `rel_L2` = 1.786904e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2230,7 +2230,7 @@ Candidate: `dev/benchmark/output/p2_vti_grid_thomsen_loc`
 
 ## p2_vti_import
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_import`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_import`  
 Candidate: `dev/benchmark/output/p2_vti_import`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.018416e-06; worst `rel_L2` = 2.710978e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2268,7 +2268,7 @@ Candidate: `dev/benchmark/output/p2_vti_import`
 
 ## p2_vti_layer_cij_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_cij_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_cij_ari`  
 Candidate: `dev/benchmark/output/p2_vti_layer_cij_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.457711e-06; worst `rel_L2` = 2.413921e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2306,7 +2306,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_cij_ari`
 
 ## p2_vti_layer_cij_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_cij_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_cij_har`  
 Candidate: `dev/benchmark/output/p2_vti_layer_cij_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.226092e-06; worst `rel_L2` = 2.008962e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2344,7 +2344,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_cij_har`
 
 ## p2_vti_layer_cij_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_cij_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_cij_loc`  
 Candidate: `dev/benchmark/output/p2_vti_layer_cij_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.098073e-06; worst `rel_L2` = 2.578008e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2382,7 +2382,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_cij_loc`
 
 ## p2_vti_layer_prem_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_prem_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_prem_ari`  
 Candidate: `dev/benchmark/output/p2_vti_layer_prem_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.639416e-06; worst `rel_L2` = 2.441489e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2420,7 +2420,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_prem_ari`
 
 ## p2_vti_layer_prem_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_prem_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_prem_har`  
 Candidate: `dev/benchmark/output/p2_vti_layer_prem_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 4.287379e-06; worst `rel_L2` = 2.470180e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2458,7 +2458,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_prem_har`
 
 ## p2_vti_layer_prem_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_prem_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_prem_loc`  
 Candidate: `dev/benchmark/output/p2_vti_layer_prem_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.964747e-06; worst `rel_L2` = 2.407907e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2496,7 +2496,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_prem_loc`
 
 ## p2_vti_layer_thomsen_ari
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_thomsen_ari`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_thomsen_ari`  
 Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_ari`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 2.551938e-06; worst `rel_L2` = 2.080878e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2534,7 +2534,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_ari`
 
 ## p2_vti_layer_thomsen_har
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_thomsen_har`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_thomsen_har`  
 Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_har`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.144224e-06; worst `rel_L2` = 1.913227e-06; structural check (dims/vars/attrs/file sets): PASS
@@ -2572,7 +2572,7 @@ Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_har`
 
 ## p2_vti_layer_thomsen_loc
 
-Reference: `/data/lihl/code/CGFD2D-elastic/benchmark/output/p2_vti_layer_thomsen_loc`  
+Reference: `/data/lihl/code/cgfd2d-cpu/dev/benchmark/reference_output/p2_vti_layer_thomsen_loc`  
 Candidate: `dev/benchmark/output/p2_vti_layer_thomsen_loc`
 
 - Overall: **PASS**; worst `max_abs/max|ref|` = 3.425135e-06; worst `rel_L2` = 2.454683e-06; structural check (dims/vars/attrs/file sets): PASS

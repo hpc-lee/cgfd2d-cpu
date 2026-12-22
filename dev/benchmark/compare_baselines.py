@@ -501,11 +501,15 @@ def _discover_cases(ref_root: str, new_root: str, pattern: str = None):
 
 
 def _resolve_ref_dir(ref_root: str, case: str) -> str:
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    local_dir = os.path.join(repo_root, "dev", "benchmark", "reference_output", case)
+    # The external --ref-root supplies b01-b09; p2_* cases use the locally
+    # stored reference outputs when present.
+    if case.startswith("p2_") and os.path.isdir(local_dir):
+        return local_dir
     ref_dir = os.path.join(ref_root, case)
     if os.path.isdir(ref_dir):
         return ref_dir
-    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    local_dir = os.path.join(repo_root, "dev", "benchmark", "reference_output", case)
     if os.path.isdir(local_dir):
         return local_dir
     return ref_dir
