@@ -5,16 +5,19 @@ namespace media_detail {
 
 namespace {
 
-// Legacy coordinate/elevation matching tolerance inherited from the original
-// media discretization. Values within 1.0 model unit are treated as
-// coincident when snapping to x interpolation nodes and detecting
-// duplicated-elevation interfaces; kept unchanged to preserve loc numerics.
-constexpr float kLegacyMatchTolerance = 1.0f;
+// Matching tolerance scales with the local grid spacing instead of using a
+// fixed length. A small fraction of the relevant spacing (horizontal spacing
+// for x-node snapping, vertical spacing for interface detection) is used,
+// with a small absolute floor to absorb FP32 round-off.
+constexpr float kMatchToleranceFraction = 1e-4f;
+constexpr float kMatchToleranceFloor = 1e-6f;
 
 } // namespace
 
-bool isEqual(float a, float b) {
-  return std::fabs(a - b) < kLegacyMatchTolerance;
+bool isEqual(float a, float b, float spacing) {
+  float tolerance = std::max(
+      kMatchToleranceFloor, kMatchToleranceFraction * std::fabs(spacing));
+  return std::fabs(a - b) < tolerance;
 }
 
 float LinearInterpolation(const std::vector<float>& x, const float* v,
@@ -24,7 +27,7 @@ float LinearInterpolation(const std::vector<float>& x, const float* v,
                            x.begin());
   if (i == n) return v[n - 1];
   if (i == 0) return v[i];
-  if (isEqual(xq, x[i])) return v[i];
+  if (isEqual(xq, x[i], x[i] - x[i - 1])) return v[i];
   return v[i - 1] + (v[i] - v[i - 1]) / (x[i] - x[i - 1]) *
                         (xq - x[i - 1]);
 }

@@ -102,7 +102,7 @@ struct GridFieldCache {
   GridFieldCache(const GridModel& gm, int media_type);
 };
 
-bool isEqual(float a, float b);
+bool isEqual(float a, float b, float spacing);
 float LinearInterpolation(const std::vector<float>& x, const float* v,
                           float xq);
 int findLastGreaterEqualIndex(float value, const float* x, int n);
