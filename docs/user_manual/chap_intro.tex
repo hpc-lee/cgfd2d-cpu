@@ -1,0 +1,172 @@
+\chapter{Introduction and Installation}\label{chapter-intro}
+
+\section{Overview}
+
+\texttt{cgfd2d-cpu} is a CPU simulator for two-dimensional (2D) elastic,
+viscoelastic, and acoustic wave propagation on Cartesian or general
+curvilinear finite-difference grids.  The repository follows a three-stage
+organization:
+
+\begin{itemize}
+  \item \texttt{preprocess/}: example inputs and preparation tools for grids,
+        media, sources, and stations;
+  \item \texttt{cgfd2d/}: the Python runtime package (configuration parsing,
+        CLI, preprocessing, time-step orchestration, MPI helpers, and NetCDF
+        output);
+  \item \texttt{post/}: post-processing and plotting helpers for NetCDF
+        outputs;
+  \item \texttt{src\_cpp/}: the pybind11 C++17 extension
+        (\texttt{cgfd2d.\_core}) that implements the per-step CPU operators.
+\end{itemize}
+
+The solver uses a first-order velocity-stress formulation advanced by a
+four-stage DRP/MacCormack Runge-Kutta scheme.  Grid, metric, boundary, and
+medium preparation runs in Python with CPU PyTorch, including imported media,
+\texttt{.md2grd}/\texttt{.md2lay} interpolation and averaging, and GMB
+viscoelastic relaxation coefficients.  The extension receives prepared
+contiguous CPU tensors and primitive metadata once per simulation.  Serial
+runs never initialize MPI; parallel runs use 2D domain decomposition over an
+$x/z$ process grid with Python \texttt{mpi4py} halo exchange.
+
+\section{Supported features}
+
+\begin{itemize}
+  \item Cartesian and imported curvilinear grids; metric calculation or
+        metric import.
+  \item Boundaries: CFSPML, ABLEXP, and a free top surface using the
+        traction-image method.
+  \item Media types: \texttt{acoustic\_iso}, \texttt{elastic\_iso},
+        \texttt{elastic\_vti}, \texttt{elastic\_aniso} (including TTI Bond
+        rotation), and the CPU-only \texttt{viscoelastic\_iso} (Graves Qs and
+        GMB relaxation).
+  \item Media input methods: \texttt{code}, \texttt{import}, \texttt{grid}
+        (\texttt{.md2grd}), and \texttt{layer} (\texttt{.md2lay}).
+  \item Equivalent-medium methods \texttt{loc}, \texttt{har}, and
+        \texttt{ari} for grid and layer media.
+  \item Sources: analytic wavelets (Ricker, Ricker derivative, Gaussian,
+        Gaussian derivative) and discrete source-time functions, with
+        \texttt{force}, \texttt{moment}, or \texttt{both} mechanisms.
+        Isotropic explosion sources are moment tensors with
+        $M_{xx}=M_{zz}$ and $M_{xz}=0$.
+  \item Outputs: NetCDF coordinates, metric, media, snapshots, station
+        traces, and receiver-line traces.
+  \item Optional 2D MPI execution over an $x/z$ process grid using Python
+        \texttt{mpi4py} transport.
+  \item Single precision (FP32) storage and arithmetic throughout.
+  \item Post-processing and plotting tools in \texttt{post/}.
+\end{itemize}
+
+The following features are not supported: the \texttt{tti}
+equivalent-medium method, viscoelastic \texttt{grid}/\texttt{layer} media
+input (use \texttt{code} or \texttt{import}), and snapshot
+\texttt{save\_strain} for VTI/anisotropic media fail with explicit errors;
+acoustic \texttt{Eii} snapshot strain is not populated.
+
+\section{Requirements and build}
+
+\subsection{Python and system dependencies}
+
+\begin{itemize}
+  \item Python $\geq$ 3.8;
+  \item Python packages: \texttt{numpy}, \texttt{torch}, \texttt{netCDF4},
+        and \texttt{pybind11} (build); \texttt{matplotlib} and \texttt{Pillow}
+        for post-processing and plotting; \texttt{mpi4py} for MPI runs;
+  \item A C++17 compiler (\texttt{g++} or \texttt{clang++});
+  \item For MPI runs: an MPI installation with \texttt{mpi4py}.
+\end{itemize}
+
+\subsection{Building the extension}
+
+From the repository root:
+
+\begin{lstlisting}[language=bash,
+ caption={Build the CPU C++ extension in place},
+ label={lst_build}]
+python3 setup.py build_ext --inplace
+\end{lstlisting}
+
+This produces \texttt{cgfd2d/\_core*.so}.  The default portable build uses
+\texttt{-std=c++17 -O3 -fno-math-errno -flto}.  Setting
+\texttt{CGFD2D\_NATIVE=1} adds \texttt{-march=native -ffp-contract=off}.
+Package dependencies are also listed in \texttt{pyproject.toml}.
+
+\subsection{Environment variables}
+
+No environment variable is required for normal builds or runs.  The optional
+build variable is:
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{p{0.23\textwidth}p{0.68\textwidth}}
+\toprule
+Variable & Meaning \\
+\midrule
+\texttt{CGFD2D\_NATIVE} & Set to \texttt{1} to compile with
+\texttt{-march=native -ffp-contract=off} (default portable build). \\
+\bottomrule
+\end{tabular}
+\caption{Optional build environment variable.}
+\label{tab_env}
+\end{table}
+
+\section{Repository layout}
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize,
+ caption={Repository directory layout},
+ label={lst_layout}]
+cgfd2d/                  Python runtime package
+  __main__.py            CLI entry point
+  config/                configuration schema, parser, validation
+  grid.py, locate.py     grid/metric setup and coordinate localization
+  boundary.py            CFSPML, ABLEXP, free-surface coefficients
+  source.py, fd.py       source wavelets/localization and FD tables
+  medium.py              medium container, code/import media, GMB setup
+  medium_grid.py         grid-medium loc/har/ari and stiffness conversion
+  medium_layer.py        layer-medium loc/har/ari
+  gmb.py                 GMB relaxation coefficient computation
+  io/                    JSON, .md2grd/.md2lay, and NetCDF I/O
+  solver/                setup, runners, distributed MPI, outputs
+  parallel.py, numeric.py MPI partition and scalar FP32 helpers
+src_cpp/
+  include/               C++ headers
+  bindings/              pybind11 tensor/parameter helpers
+  boundary/              boundary coefficient loader and per-step kernels
+  solver/                time-step kernels, Simulation, constitutive policies
+preprocess/              example inputs and preparation tools
+post/                    post-processing and plotting helpers
+docs/user_manual/        LaTeX user manual source, figures, build script
+dev/                     development benchmark and validation tools
+tests/                   unit tests
+setup.py, pyproject.toml build configuration
+\end{lstlisting}
+
+\section{Quick workflow}
+
+A complete simulation follows these steps:
+
+\begin{enumerate}
+  \item build the extension (Listing~\ref{lst_build});
+  \item prepare the grid (Chapter~\ref{chapter-grid});
+  \item prepare the medium (Chapter~\ref{chapter-media}, and
+        Chapter~\ref{chapter-visco} for viscoelastic media);
+  \item prepare source and station JSON files
+        (Chapter~\ref{chapter-source});
+  \item write the simulation JSON configuration and run
+        \texttt{python3 -m cgfd2d config.json}
+        (Chapter~\ref{chapter-run});
+  \item inspect and plot NetCDF outputs with \texttt{post/}
+        (Chapter~\ref{chapter-post}).
+\end{enumerate}
+
+The runnable example in \texttt{preprocess/config.json} can be started
+directly after generating its example inputs:
+
+\begin{lstlisting}[language=bash,
+ caption={Run the bundled example},
+ label={lst_example_quick}]
+python3 preprocess/prep_medium/gen_eliso_lay.py
+python3 preprocess/prep_source/gen_source.py
+python3 preprocess/prep_station/gen_station.py
+python3 -m cgfd2d preprocess/config.json
+python3 post/plot_example.py
+\end{lstlisting}

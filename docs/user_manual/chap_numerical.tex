@@ -1,0 +1,271 @@
+\chapter{Numerical Methods}\label{chapter-numerical}
+
+\section{Equations and spatial discretization}
+
+The solver advances the first-order velocity-stress system on a 2D
+curvilinear grid $(x(\xi,\zeta), z(\xi,\zeta))$.  For elastic media the
+constitutive update uses the stiffness components
+\begin{itemize}
+  \item \texttt{elastic\_iso}: $\lambda$, $\mu$;
+  \item \texttt{elastic\_vti}: $c_{11}, c_{13}, c_{33}, c_{55}$;
+  \item \texttt{elastic\_aniso}: $c_{11}, c_{13}, c_{15}, c_{33}, c_{35},
+        c_{55}$;
+  \item \texttt{acoustic\_iso}: scalar pressure update with $\kappa$ and
+        slowness;
+  \item \texttt{viscoelastic\_iso}: $\lambda$, $\mu$, quality factors, and
+        memory variables (Chapter~\ref{chapter-visco}).
+\end{itemize}
+
+Grid generation/import, ghost geometry, and metric derivatives
+($\xi_x,\xi_z,\zeta_x,\zeta_z$) and the Jacobian are prepared in Python with
+vectorized FP32 PyTorch operations (or metric coefficients can be imported).
+Finite-difference operator tables are built in Python
+(\texttt{cgfd2d/fd.py}); index, shift, length, and coefficient tables are
+passed to the C++ extension in \texttt{SolverInputs}.
+
+The interior spatial derivative uses a five-point DRP
+(dispersion-relation-preserving) stencil in both directions, evaluated in
+the reference coordinates and transformed by the metric terms.  Near the
+top free surface, the vertical operator switches to shorter one-sided
+stencils:
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{ll}
+\toprule
+Vertical layer (from free surface) & Stencil width \\
+\midrule
+Surface row & 2-point one-sided \\
+Second row & 2-point one-sided \\
+Third row & 3-point one-sided \\
+Interior & 5-point DRP \\
+\bottomrule
+\end{tabular}
+\caption{Vertical stencil selection near the top free surface.}
+\label{tab_stencil}
+\end{table}
+
+The maximum supported stencil length is \texttt{kMaxStencil = 5}; the
+scheme constructor checks configured operators against this bound.  The
+interior, boundary, source, and RK update kernels are selected by medium
+kind in the extension.
+
+\section{Floating-point precision}
+
+The time-stepping path, wavefield storage, snapshots, station/line traces,
+source wavelets, and station strain conversion use FP32 arithmetic.  Space
+is used for wavefield state, medium arrays, metric arrays, source arrays,
+boundary coefficients, and output buffers; no reduced-precision storage mode
+is implemented.
+
+Geometry and metric setup, media conversion/discretization, and PML/ABLEXP
+profile initialization evaluate some analytic intermediate quantities (for
+example Jacobian square roots, stiffness conversions, and boundary profile
+functions) in double precision before storing results as FP32 coefficients;
+those setup routines do not run inside the time loop.  GMB viscoelastic
+coefficients are computed once in Python with the same FP32/double
+operations as the original C++ setup.
+
+\section{Time stepping}
+
+Time integration uses a four-stage Runge-Kutta scheme with
+\[
+  a = (0.5, 0.5, 1.0), \qquad
+  b = (1/6, 1/3, 1/3, 1/6),
+\]
+and stage times $(0, 0.5, 0.5, 1)\,dt$.  The four-stage scheme uses four
+MacCormack forward/backward operator pairs selected cyclically by the
+time-step index (\texttt{it \% 4}); within each pair, the forward/backward
+orientation of the one-sided difference operators alternates at successive
+RK stages.  The time loop is orchestrated in Python
+(\texttt{cgfd2d/\allowbreak solver/\allowbreak runner.py}); the C++
+\texttt{Simulation} object holds the wavefield state and exposes non-looping
+per-stage operators.  The operator call order is:
+
+\begin{enumerate}
+  \item \texttt{HaloExchange.begin()} posts non-blocking \texttt{mpi4py}
+        receives for both x faces into prepare/pack buffers;
+  \item \texttt{onestage(it, istage)} computes the right-hand side for the
+        current RK stage;
+  \item \texttt{rk\_combine(coef\_a, coef\_b, stage\_kind)} updates the
+        temporary and end-of-step levels; on the final stage, ABLEXP damping
+        is applied if enabled;
+  \item \texttt{HaloExchange.send(stage\_kind)} packs x slabs and posts
+        non-blocking x sends;
+  \item \texttt{HaloExchange.finish(stage\_kind)} waits for and unpacks x
+        faces, then packs and sends z slabs, waits for the z transfers, and
+        unpacks z faces;
+  \item after the last RK stage, \texttt{sample\_step(it)},
+        \texttt{zero\_edge()}, \texttt{rotate\_levels()}, and
+        \texttt{finish\_chunk()} gather the output chunk.
+\end{enumerate}
+
+Receiver, line, and snapshot samples are recorded after the complete step
+and boundary damping, so no $t=0$ state is written.
+
+\section{Stability and time-step selection}
+
+With \texttt{check\_stability = true}, the code estimates the maximum stable
+time step from the local maximum wave speed $V_p$ and the smallest grid
+diagonal distance measured on the curvilinear grid, using a CFL factor of
+1.3:
+\[
+  dt_{\max} = \mathrm{CFL} \cdot d_{\min} / V_p.
+\]
+$V_p$ is $\sqrt{\kappa/\rho}$ for acoustic media,
+$\sqrt{(\lambda+2\mu)/\rho}$ for isotropic elastic media (for GMB
+viscoelastic media a relaxation-enhanced upper bound is also included),
+$\max(\sqrt{c_{11}/\rho},\sqrt{c_{33}/\rho})$ for VTI, and
+$\sqrt{c_{11}/\rho}$ for general anisotropic media.
+
+If \texttt{time.dt} is omitted, the solver chooses \texttt{dt} from the
+first three significant digits of $dt_{\max}$ and derives the number of
+steps from \texttt{time.duration}; \texttt{check\_stability} must be true in
+this mode.  If \texttt{time.dt} is positive, it must not exceed
+$dt_{\max}$; otherwise the run stops with an error.  Setting
+\texttt{check\_stability} to false requires an explicit positive
+\texttt{time.dt} and skips the CFL check.
+
+\section{Boundary conditions}
+
+\subsection{CFSPML}
+
+Each side can be configured independently as \texttt{cfspml}; parameters are
+\texttt{number\_of\_layers} (PML thickness in grid cells, typically about
+10--20), \texttt{ref\_vel} (approximate fastest wave speed near the
+boundary), \texttt{beta\_max} (maximum coordinate-stretching scaling,
+$B(l)=1+(\texttt{beta\_max}-1)(l/L)^2$; a common value is 2.0), and
+\texttt{alpha\_max} (maximum frequency-shift coefficient,
+$A(l)=\texttt{alpha\_max}(1-l/L)$; a common value is
+$\pi\approx 3.14$).  The reflection coefficient is computed from the number
+of layers, and the damping profile is
+$D(l)=D_{\max}(l/L)^2$, where $L$ is the local geometric PML length and
+$l$ is distance into the layer.  $D$ increases toward the outer boundary
+while $A$ decreases toward the inner boundary.
+
+\subsection{ABLEXP}
+
+\texttt{ablexp} is a simple exponential damping sponge controlled by
+\texttt{number\_of\_layers} and \texttt{ref\_vel}.  It is cheaper than
+CFSPML and useful as a quick absorbing layer, but CFSPML generally gives
+lower reflections.  The damping mask is applied to the end-of-step
+wavefield.
+
+\subsection{Free surface}
+
+\texttt{boundaries.z\_top} may be configured as \texttt{\{"type":
+"free"\}}.  The free surface is implemented by mirroring/zeroing the normal
+pressure component for acoustic media and by solving the $2\times2$
+face-velocity matrix for elastic media.  For elastic isotropic media, the
+local stiffness at the surface is also evaluated at station locations to
+output \texttt{Exx/Ezz/Exz} strain traces.
+
+\section{MPI parallel execution}
+
+With \texttt{mpirun -np N python3 -m cgfd2d config.json}, each process runs
+on the 2D Cartesian process grid explicitly configured by
+\texttt{parallel.process\_grid = [npx, npz]} in the JSON configuration;
+$npx \times npz$ must equal $N$ and no automatic factorization is performed.
+
+Each axis is partitioned with the reference \texttt{gd\_info\_set} rule: the
+effective count $\mathrm{total}+\mathrm{pml}_{\mathrm{low}}+
+\mathrm{pml}_{\mathrm{high}}$ is divided by the process count, the remainder
+goes to lower process coordinates, physical boundary processes subtract
+their PML layers, and every local block must have at least
+$2\cdot\mathrm{nghosts}=6$ points and at least its PML layer count.  Local
+solver arrays are sized $(\mathrm{local\_ni}+6)\times(
+\mathrm{local\_nk}+6)$, with 3 ghost layers on each side.  Physical outer
+sides use geometric symmetry; split-side ghosts hold neighbor values.
+
+Preparation and localization are local:
+\begin{itemize}
+  \item grid coordinates, metric terms, and media are generated/read and
+        evaluated only on the local block (with a temporary padded margin for
+        metric stencils); temporary padded coordinates are released before
+        time stepping;
+  \item source/station JSON inputs use absolute physical coordinates or
+        absolute grid indices; absolute-coordinate points are located on
+        each local block and claimed once; the containing-cell lower-left
+        rule is shared by source and station claiming;
+  \item boundary profiles (CFSPML/ABLEXP) use geometry sums reduced across
+        the global physical boundary extent, so curvilinear boundary
+        coefficients match serial; only physical boundary processes enable
+        those sides and only top-row processes enable the free surface.
+\end{itemize}
+
+Halo transport uses Python \texttt{mpi4py} through \texttt{HaloExchange} in
+\texttt{solver/\allowbreak distributed.py}.  The C++ extension provides
+\texttt{halo\_pack\_x}/\texttt{halo\_unpack\_x} and
+\texttt{halo\_pack\_z}/\texttt{halo\_unpack\_z} operators on plain buffer
+arrays; \texttt{HaloExchange} posts non-blocking \texttt{Irecv}/\texttt{Isend}
+calls on the communicator created by \texttt{parallel.py}.  For each RK
+stage, x and z receive requests are registered before the stage update; x
+slabs are packed and sent after the stage update, so stage computation
+overlaps with x transfers.  The z exchange follows x wait/unpack: full x
+columns (including updated x ghost columns) are packed, sent, and unpacked
+into z ghost rows.  This order populates all four diagonal corner ghost
+blocks, which are read by bilinear station interpolation for stations in an
+interior process corner cell; finite-difference operators themselves are
+axis-aligned and do not use corner ghosts.  PML auxiliary arrays remain
+local because they depend only on local point updates.  Without an MPI
+launcher, no MPI communicator is created and no halo calls are made.
+
+Stations, receiver lines, and snapshots are sampled on local owned
+blocks/points.  Receiver stiffness and line coordinates are combined across
+ranks with an \texttt{mpi4py} allgather; each output chunk is gathered to
+rank 0 with \texttt{mpi4py}.  Rank 0 writes output files in the same format
+as serial runs.  Exported coordinates, metrics, and media are gathered to
+rank 0 only for writing files in serial format.  The stability time step is
+reduced as the minimum local $dt_{\max}$ over all processes; only rank 0
+prints progress logs.  Boundary geometry reductions use the communicator
+created by Python (\texttt{mpi4py}) during one-time setup.
+
+\section{Python/C++ data exchange}
+
+Prepared solver inputs live in \texttt{cgfd2d/solver/inputs.py}
+(\texttt{SolverInputs}): CPU torch tensors (\texttt{x}, \texttt{z},
+\texttt{jac}, \texttt{xi\_x}, \texttt{xi\_z}, \texttt{zeta\_x},
+\texttt{zeta\_z}) covering the full grid in serial or the local block
+(including ghosts) under MPI, finite-difference tables
+(\texttt{cgfd2d/fd.py}), source injection arrays
+(\texttt{cgfd2d/source.py}), and MPI partition metadata.
+
+All medium construction runs in Python (\texttt{cgfd2d/medium.py},
+\texttt{medium\_grid.py}, \texttt{medium\_layer.py}, \texttt{gmb.py}); the
+result is a CPU torch-backed \texttt{Medium} container.  The pybind11
+binding copies the prepared component arrays and slowness into a plain data
+container used by the time-step operators; no medium interpolation or
+relaxation-coefficient computation occurs in C++.  Boundary coefficients
+(CFSPML profiles, ABLEXP masks, free-surface matrices) are computed in
+\texttt{cgfd2d/boundary.py}.  Grid-media \texttt{.md2grd} and layer
+\texttt{.md2lay} reading/validation are in
+\texttt{cgfd2d/\allowbreak io/\allowbreak media.py}; imported medium NetCDF
+reading (including MPI local slicing and physical ghost symmetry) is in
+\texttt{cgfd2d/\allowbreak io/\allowbreak netcdf.py}.
+
+The time-step operators are implemented in \texttt{src\_cpp/solver/} and
+\texttt{src\_cpp/boundary/}; the constitutive relations for each medium kind
+are in \texttt{src\_cpp/solver/constitutive.hpp}.  The extension module
+\texttt{cgfd2d.\_core} exposes \texttt{ABI\_VERSION} (currently 1),
+\texttt{build\_medium} (a thin wrapper that calls
+\texttt{cgfd2d.medium.build\_medium}), and the \texttt{Simulation}
+constructor with arguments \texttt{inputs}, \texttt{medium}, \texttt{params},
+and optional \texttt{abi\_version}.  The constructor checks
+\texttt{abi\_version} against the compiled extension ABI.  The
+\texttt{Simulation} object provides stepping operators (\texttt{onestage},
+\texttt{rk\_combine}, \texttt{apply\_ablexp}, \texttt{zero\_edge},
+\texttt{rotate\_levels}, \texttt{sample\_step}, \texttt{finish\_chunk}),
+\texttt{metadata}, halo pack/unpack methods, and test/debug accessors.
+Python retains ownership of the input tensors and medium arrays for the
+lifetime of the \texttt{Simulation}.
+
+\section{Adding a new medium}
+
+Medium support combines configuration and setup in Python
+(\texttt{cgfd2d/\allowbreak config/}, \texttt{io/\allowbreak media.py},
+\texttt{medium.py}, \texttt{medium\_grid.py}, \texttt{medium\_layer.py},
+\texttt{boundary.py}) with C++ time-step operators in
+\texttt{src\_cpp/\allowbreak solver/}.  A new medium requires its
+configuration entry, medium components and pointwise conversion in the
+Python medium modules, and a C++ constitutive policy and time-stepping
+kernel selected by medium kind.

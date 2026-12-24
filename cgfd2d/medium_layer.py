@@ -1,7 +1,6 @@
 """CPU PyTorch implementation of layered-media ``loc``/``har``/``ari``.
 
-The algorithm follows the C++ reference implementation (and the GPU C
-``media_layer2model.cpp``): every interface is an arbitrary elevation curve
+The algorithm follows the original C++ reference implementation: every interface is an arbitrary elevation curve
 with base/gradient/power property profiles, points above the first interface
 take the first active interface, and ``har``/``ari`` average the 9x9
 submesh of cells cut by an interface.
