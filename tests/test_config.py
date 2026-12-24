@@ -118,26 +118,30 @@ class TestConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.parse_config(raw)
 
-    def test_layer_rejected_and_equivalent_methods(self):
+    def test_layer_and_equivalent_methods(self):
         raw = _minimal_raw()
         raw["medium"] = {
             "type": "elastic_iso",
             "input": "layer",
             "layer_file": "m.md2lay",
         }
-        with self.assertRaises(ValueError) as ctx:
-            config.parse_config(raw)
-        self.assertIn("cgfd2d-prepare-medium", str(ctx.exception))
+        cfg = config.parse_config(raw)
+        self.assertEqual(cfg.medium.input, "layer")
+        self.assertEqual(cfg.medium.layer_file, "m.md2lay")
         for method in ("loc", "har", "ari"):
-            raw = _minimal_raw()
-            raw["medium"] = {
-                "type": "elastic_iso",
-                "input": "grid",
-                "grid_file": "m.md2grd",
-                "equivalent_method": method,
-            }
-            cfg = config.parse_config(raw)
-            self.assertEqual(cfg.medium.equivalent_method, method)
+            for input_name, file_field, file_value in (
+                ("grid", "grid_file", "m.md2grd"),
+                ("layer", "layer_file", "m.md2lay"),
+            ):
+                raw = _minimal_raw()
+                raw["medium"] = {
+                    "type": "elastic_iso",
+                    "input": input_name,
+                    file_field: file_value,
+                    "equivalent_method": method,
+                }
+                cfg = config.parse_config(raw)
+                self.assertEqual(cfg.medium.equivalent_method, method)
         raw = _minimal_raw()
         raw["medium"] = {
             "type": "elastic_iso",
