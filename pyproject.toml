@@ -16,7 +16,6 @@ test = ["numpy"]
 
 [project.scripts]
 cgfd2d = "cgfd2d.__main__:main"
-cgfd2d-prepare-physical-coordinates = "cgfd2d.prepare_physical_coordinates:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "cgfd2d._version.__version__"}

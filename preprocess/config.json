@@ -51,13 +51,15 @@
   },
   "medium": {
     "type": "elastic_iso",
-    "input": "code"
+    "input": "layer",
+    "layer_file": "preprocess/prep_medium/basin_el_iso.md2lay",
+    "equivalent_method": "loc"
   },
   "source": {
-    "file": "example/elastic_iso_cfspml_code_analytic/inputs/source.json"
+    "file": "preprocess/source.json"
   },
   "stations": {
-    "file": "example/elastic_iso_cfspml_code_analytic/inputs/station.json"
+    "file": "preprocess/station.json"
   },
   "receiver_lines": [
     {
@@ -108,7 +110,7 @@
     }
   ],
   "output": {
-    "directory": "example/elastic_iso_cfspml_code_analytic/output",
+    "directory": "output",
     "export_grid": true,
     "export_metric": true,
     "export_medium": true
