@@ -113,8 +113,11 @@ py::dict policy_rates(int medium_kind, const py::dict& coeffs,
 
 } // namespace
 
+constexpr int kSimulationAbiVersion = 1;
+
 PYBIND11_MODULE(_core, m) {
   m.doc() = "C++ kernels for the cgfd2d curvilinear-grid elastic wave solver";
+  m.attr("ABI_VERSION") = kSimulationAbiVersion;
 
   m.def("build_medium",
         [](const py::object& inputs, const py::dict& params) {
@@ -125,7 +128,15 @@ PYBIND11_MODULE(_core, m) {
 
   py::class_<Simulation>(m, "Simulation")
       .def(py::init([](const py::object& inputs, const py::object& md_obj,
-                       const py::dict& params) {
+                       const py::dict& params, int abi_version) {
+             if (abi_version != kSimulationAbiVersion) {
+               throw std::runtime_error(
+                   "Simulation ABI version mismatch: Python abi_version=" +
+                   std::to_string(abi_version) + ", extension expects " +
+                   std::to_string(kSimulationAbiVersion) +
+                   "; rebuild the extension with "
+                   "`python3 setup.py build_ext --inplace`");
+             }
              Grid g = read_grid(inputs);
              Medium md = medium_from_py(md_obj);
              Source src = parse_source_data(
@@ -135,6 +146,7 @@ PYBIND11_MODULE(_core, m) {
              return std::make_unique<Simulation>(g, std::move(md), src, p);
            }),
            py::arg("inputs"), py::arg("medium"), py::arg("params"),
+           py::arg("abi_version") = kSimulationAbiVersion,
            py::keep_alive<1, 2>(), py::keep_alive<1, 3>())
       .def("metadata",
            [](const Simulation& s) {

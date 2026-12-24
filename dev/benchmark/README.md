@@ -57,8 +57,8 @@ removed from `cases/` (their stored reference outputs remain in
 
 The former `har` and `ari` cases are restored (32 cases). The 16 layering
 cases among them (`*_layer_har`, `*_layer_ari`) read `.md2grd` tables in
-`assets/converted/` produced by `cgfd2d-prepare-medium layer` from the
-original `.md2lay` files and use `input: "grid"`. The 9 former layer-loc
+`assets/converted/` generated from the original `.md2lay` layer files and
+use `input: "grid"`. The 9 former layer-loc
 cases are converted the same way. `har`/`ari` use the layer structure in the
 `.md2grd` table: adjacent layers repeat the boundary elevation row, which
 marks the interface between layers.

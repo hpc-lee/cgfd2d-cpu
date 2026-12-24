@@ -8,5 +8,5 @@ affecting any user workflow.
   the comparison tool, and the generated comparison report used for
   development validation.
 
-See `dev/benchmark/README.md` for usage. Main user documentation is in
-`README.md`, `example/README.md`, and `docs/configuration.md`.
+See `dev/benchmark/README.md` for usage. Main user documentation is in `README.md`, `preprocess/README.md`, and
+`docs/user_manual/`.

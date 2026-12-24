@@ -24,6 +24,7 @@ from .distributed import (
     gather_chunk_outputs,
 )
 from .inputs import SolverInputs
+from .interface import ABI_VERSION
 from .outputs import OutputWriters, estimate_snapshot_bytes
 from .progress import (
     log_detail,
@@ -38,6 +39,17 @@ from .time import resolve_time
 STAGE_FIRST = 0
 STAGE_MIDDLE = 1
 STAGE_FINAL = 2
+
+
+def _check_core_abi() -> None:
+    core_abi = getattr(_core, "ABI_VERSION", None)
+    if core_abi != ABI_VERSION:
+        raise RuntimeError(
+            "cgfd2d._core ABI mismatch (extension ABI " +
+            repr(core_abi) + ", Python ABI " + str(ABI_VERSION) +
+            "); rebuild the extension with "
+            "`python3 setup.py build_ext --inplace`"
+        )
 
 
 def _stage_kind(istage: int, nstages: int) -> int:
@@ -328,7 +340,8 @@ def _run_simulation(cfg: SimulationConfig, verbose: int,
         verbose,
     )
     log_info("start solver ...", verbose)
-    sim = _core.Simulation(inputs, md, params)
+    _check_core_abi()
+    sim = _core.Simulation(inputs, md, params, ABI_VERSION)
     meta = sim.metadata()
     validate_metadata(meta)
     meta = complete_parallel_metadata(meta, parallel)
