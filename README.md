@@ -15,7 +15,9 @@ repository is organized as three stages:
 The full user manual (configuration reference, file formats, numerical
 methods, viscoelastic media, MPI) is available as
 [`docs/user_manual/manual_CGFD2D.pdf`](docs/user_manual/manual_CGFD2D.pdf);
-its LaTeX sources and build script are in `docs/user_manual/`.
+its LaTeX sources and build script are in `docs/user_manual/`.  The manual
+introduction also lists implementation notes and the current differences from
+the CUDA version.
 
 ## Features
 

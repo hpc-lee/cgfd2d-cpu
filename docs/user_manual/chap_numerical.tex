@@ -53,7 +53,7 @@ kind in the extension.
 \section{Floating-point precision}
 
 The time-stepping path, wavefield storage, snapshots, station/line traces,
-source wavelets, and station strain conversion use FP32 arithmetic.  Space
+source wavelets, and station strain conversion use FP32 arithmetic.  FP32
 is used for wavefield state, medium arrays, metric arrays, source arrays,
 boundary coefficients, and output buffers; no reduced-precision storage mode
 is implemented.
@@ -63,8 +63,8 @@ profile initialization evaluate some analytic intermediate quantities (for
 example Jacobian square roots, stiffness conversions, and boundary profile
 functions) in double precision before storing results as FP32 coefficients;
 those setup routines do not run inside the time loop.  GMB viscoelastic
-coefficients are computed once in Python with the same FP32/double
-operations as the original C++ setup.
+coefficients are computed once in Python with FP32 and double-precision
+intermediate formulas.
 
 \section{Time stepping}
 
@@ -102,6 +102,26 @@ per-stage operators.  The operator call order is:
 
 Receiver, line, and snapshot samples are recorded after the complete step
 and boundary damping, so no $t=0$ state is written.
+
+\subsection{MacCormack derivative coefficients}
+
+The fourth pair of one-sided MacCormack derivative operators (selected
+cyclically by \texttt{it \% 4}, with the forward/backward orientation
+alternating at successive RK stages) uses the coefficient set
+\[
+  (-0.30874,\ -0.6326,\ 1.233,\ -0.3334,\ 0.04168)
+\]
+in one orientation and its reverse-sign mirror
+\[
+  (-0.04168,\ 0.3334,\ -1.233,\ 0.6326,\ 0.30874)
+\]
+in the opposite orientation, exactly as stored in
+\texttt{cgfd2d/fd.py}.  The CUDA version currently uses a different set,
+$(-0.29164704779069994$, $-0.66674514216519998$,
+$1.2501177132452999$, $-0.33341180882999999$,
+$0.041686285540599999)$, with the corresponding reverse-sign mirror.
+This program keeps its own coefficient set; whether the two versions should
+use a single shared set is left to the user.
 
 \section{Stability and time-step selection}
 
@@ -246,11 +266,11 @@ reading (including MPI local slicing and physical ghost symmetry) is in
 The time-step operators are implemented in \texttt{src\_cpp/solver/} and
 \texttt{src\_cpp/boundary/}; the constitutive relations for each medium kind
 are in \texttt{src\_cpp/solver/constitutive.hpp}.  The extension module
-\texttt{cgfd2d.\_core} exposes \texttt{ABI\_VERSION} (currently 1),
-\texttt{build\_medium} (a thin wrapper that calls
-\texttt{cgfd2d.medium.build\_medium}), and the \texttt{Simulation}
-constructor with arguments \texttt{inputs}, \texttt{medium}, \texttt{params},
-and optional \texttt{abi\_version}.  The constructor checks
+\texttt{cgfd2d.\_core} exposes \texttt{ABI\_VERSION} (currently 1) and the
+\texttt{Simulation} constructor with arguments \texttt{inputs},
+\texttt{medium}, \texttt{params}, and optional \texttt{abi\_version};
+medium construction is called directly through
+\texttt{cgfd2d.medium.build\_medium}.  The constructor checks
 \texttt{abi\_version} against the compiled extension ABI.  The
 \texttt{Simulation} object provides stepping operators (\texttt{onestage},
 \texttt{rk\_combine}, \texttt{apply\_ablexp}, \texttt{zero\_edge},

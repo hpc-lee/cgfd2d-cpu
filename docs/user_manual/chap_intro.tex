@@ -140,6 +140,45 @@ tests/                   unit tests
 setup.py, pyproject.toml build configuration
 \end{lstlisting}
 
+\section{Implementation notes and differences from the CUDA version}
+
+This manual describes \texttt{cgfd2d-cpu}.  The current-state differences
+from the CUDA version are:
+
+\begin{itemize}
+  \item \textbf{Precision and storage}: this package is FP32 throughout; it
+        has no FP16 low-memory storage mode and no GPU device-buffer,
+        allocation, scaling, or low-memory state modules.
+  \item \textbf{Viscoelastic media}: \texttt{viscoelastic\_iso} (Graves and
+        GMB attenuation) is CPU-only, together with
+        \texttt{preprocess/prep\_medium/gen\_visco\_gmb\_import.py} and
+        \texttt{gen\_visco\_graves\_import.py}.  The GMB relaxation
+        coefficients and all viscoelastic medium arrays are constructed in
+        Python.
+  \item \textbf{Solver orchestration and transport}: the time loop is
+        orchestrated in Python (\texttt{cgfd2d/solver/runner.py}); the C++
+        extension holds the persistent \texttt{Simulation} and the per-step
+        operators, and MPI halo exchange and output gathering use Python
+        \texttt{mpi4py}.  The extension ABI handshake uses
+        \texttt{ABI\_VERSION = 1}; medium construction is called directly
+        through \texttt{cgfd2d.medium.build\_medium}.
+  \item \textbf{MacCormack coefficients}: the fourth one-sided derivative
+        pair in \texttt{cgfd2d/fd.py} uses
+        $(-0.30874, -0.6326, 1.233, -0.3334, 0.04168)$ and its reverse-sign
+        mirror, whereas the CUDA version uses
+        $(-0.29164704779069994, -0.66674514216519998,
+        1.2501177132452999, -0.33341180882999999,
+        0.041686285540599999)$ and its mirror.  Both are documented in
+        Chapter~\ref{chapter-numerical}; whether to unify them is a user
+        decision.
+  \item \textbf{Rounding conventions}: the CPU package retains its FP32
+        rounding in source wavelets and discrete source-time interpolation,
+        its local-offset rounding for station bilinear interpolation
+        weights, and its Python FP32 free-surface boundary coefficient
+        arithmetic.  Local imported metric arrays use mirror symmetry for
+        outer ghosts consistently between serial and MPI preparation.
+\end{itemize}
+
 \section{Quick workflow}
 
 A complete simulation follows these steps:
