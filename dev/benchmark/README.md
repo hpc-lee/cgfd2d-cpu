@@ -44,21 +44,19 @@ The acceptance criteria are FP32, target `<= 5e-5`, upper limit `<= 1e-4`;
 thresholds are never relaxed. Station and receiver-line traces are written as
 NetCDF and compared against the stored reference SAC waveform arrays.
 
-## Removed cases
+## Cases not included
 
-The four cases that validated the deleted `tti` equivalent method were
-removed from `cases/` (their stored reference outputs remain in
-`reference_output/` for historical reference):
+The four cases for the `tti` equivalent method are not part of `cases/`
+(their stored reference outputs remain in `reference_output/`):
 
 - `p2_aniso_grid_iso_tti`
 - `p2_aniso_grid_vti_tti`
 - `p2_aniso_layer_iso_tti`
 - `p2_aniso_layer_vti_tti`
 
-The former `har` and `ari` cases are restored (32 cases). The 16 layering
-cases among them (`*_layer_har`, `*_layer_ari`) read `.md2grd` tables in
-`assets/converted/` generated from the original `.md2lay` layer files and
-use `input: "grid"`. The 9 former layer-loc
-cases are converted the same way. `har`/`ari` use the layer structure in the
-`.md2grd` table: adjacent layers repeat the boundary elevation row, which
-marks the interface between layers.
+The current benchmark set includes 32 `har`/`ari` cases (16 grid-input and
+16 layer-input variants) and 7 `*_layer_loc` cases.  All layer-named cases
+read `.md2grd` tables in `assets/converted/` generated from the
+corresponding `.md2lay` layer files and use `input: "grid"`.  The `har` and
+`ari` cases use the layer structure in the `.md2grd` table: adjacent layers
+repeat the boundary elevation row, which marks the interface between layers.
