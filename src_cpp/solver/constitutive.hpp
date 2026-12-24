@@ -9,7 +9,8 @@
 namespace cgfd2d {
 namespace detail {
 
-// Compile-time media policies.  A policy defines only the constitutive
+// Compile-time constitutive policies for the time-step operators.
+// A policy defines only the constitutive
 // relation (stress rates from velocity gradients and the face-velocity
 // matrix used at the free surface); loop bounds, boundary regions and the
 // point-update hot paths are shared by all media.

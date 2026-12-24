@@ -129,7 +129,7 @@ struct SimulationChunk {
 
 class Simulation {
  public:
-  Simulation(Grid gd, Medium& md, Source src,
+  Simulation(Grid gd, Medium md, Source src,
              const SimulationParams& params);
   ~Simulation();
 
@@ -190,7 +190,7 @@ class Simulation {
   const float* halo_level(int stage_kind) const;
 
   Grid gd_;
-  Medium& md_;
+  Medium md_;
   Source src_;
   float dt_;
   int steps_;

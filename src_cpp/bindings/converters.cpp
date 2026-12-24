@@ -1,6 +1,5 @@
 #include "converters.hpp"
 
-#include "../medium/media_internal.hpp"
 
 namespace cgfd2d {
 namespace bindings {
@@ -18,96 +17,82 @@ py::list local_line_slots(const LineSamples& samples, size_t index) {
 }
 } // namespace
 
-GridModel grid_model_from_py(const py::dict& d) {
-  GridModel gm;
-  gm.media_type_code = d["media_type_code"].cast<int>();
-  gm.NL = d["NL"].cast<int>();
-  gm.NGz = d["NGz"].cast<std::vector<int>>();
-  gm.NI = d["NI"].cast<int>();
-  gm.NX = d["NX"].cast<int>();
-  gm.COL0 = d["COL0"].cast<int>();
-  gm.MINX = d["MINX"].cast<float>();
-  gm.DX = d["DX"].cast<float>();
-  gm.CONTEXT_IX0 = d["CONTEXT_IX0"].cast<int>();
-  gm.CONTEXT_MINX = d["CONTEXT_MINX"].cast<float>();
-  py::dict fields = d["fields"].cast<py::dict>();
-  for (auto item : fields) {
-    std::string name = py::str(item.first);
-    TensorView view(item.second, name.c_str());
-    check_2d_tensor(view, gm.NI, gm.NX, name.c_str());
-    gm.fields[name] = std::vector<float>(
-        view.data(), view.data() + view.size());
-  }
-  return gm;
-}
+Medium medium_from_py(const py::object& md_obj) {
+  Medium md;
+  md.kind = static_cast<MediumKind>(md_obj.attr("kind").cast<int>());
+  md.visco_kind =
+      static_cast<ViscoKind>(md_obj.attr("visco_kind").cast<int>());
+  md.nmaxwell = md_obj.attr("nmaxwell").cast<int>();
+  md.visco_Qs_freq = md_obj.attr("visco_Qs_freq").cast<float>();
+  md.nx = md_obj.attr("nx").cast<int>();
+  md.nz = md_obj.attr("nz").cast<int>();
+  md.ni = md_obj.attr("ni").cast<int>();
+  md.nk = md_obj.attr("nk").cast<int>();
+  md.siz_iz = static_cast<size_t>(md.nx);
+  md.siz_icmp = md.siz_iz * static_cast<size_t>(md.nz);
 
-Medium build_medium_py(const Grid& gd, const py::dict& d) {
-  const MediumKind kind =
-      static_cast<MediumKind>(d["kind"].cast<int>());
-  const ViscoKind visco_kind =
-      static_cast<ViscoKind>(d["visco_kind"].cast<int>());
-  const int nmaxwell = d["nmaxwell"].cast<int>();
-  Medium md(gd, kind, visco_kind, nmaxwell);
-  if (kind == MediumKind::ViscoelasticIso) {
-    md.set_visco_Qs_freq(d["Qs_freq"].cast<float>());
+  md_obj.attr("prepare_for_time_stepping")();
+  auto raw = [&](const std::string& name) {
+    py::object t = md_obj.attr("raw_component")(name);
+    std::vector<float> v = tensor_to_vec(t, name.c_str());
+    if (v.size() != md.siz_icmp) {
+      throw std::runtime_error("medium component size mismatch: " + name);
+    }
+    return v;
+  };
+  md.density = raw("rho");
+  py::object slow = md_obj.attr("slowness");
+  if (slow.is_none()) {
+    throw std::runtime_error("medium slowness was not prepared");
   }
-  const std::string input = d["input"].cast<std::string>();
-  if (input == "code") {
-    md.set_code();
-  } else if (input == "import") {
-    if (!d.contains("components") || !d.contains("region")) {
-      throw std::runtime_error(
-          "medium.input 'import' requires Python-read components and region");
-    }
-    py::dict components = d["components"].cast<py::dict>();
-    std::vector<int> region = d["region"].cast<std::vector<int>>();
-    if (region.size() != 4 || region[2] <= 0 || region[3] <= 0) {
-      throw std::runtime_error("invalid imported medium region");
-    }
-    const int gi_first = region[0], gk_first = region[1];
-    const int data_ni = region[2], data_nk = region[3];
-    for (const std::string& name : md.component_names()) {
-      py::str key(name);
-      if (!components.contains(key)) {
+  md.slowness = tensor_to_vec(slow, "medium.slowness");
+  if (md.slowness.size() != md.siz_icmp) {
+    throw std::runtime_error("medium slowness size mismatch");
+  }
+  if (md.kind == MediumKind::AcousticIso) {
+    md.kappa = raw("kappa");
+  } else if (md.kind == MediumKind::ElasticIso) {
+    md.lambda = raw("lambda");
+    md.mu = raw("mu");
+  } else if (md.kind == MediumKind::ElasticVti) {
+    md.c11 = raw("c11");
+    md.c13 = raw("c13");
+    md.c33 = raw("c33");
+    md.c55 = raw("c55");
+  } else if (md.kind == MediumKind::ElasticAniso) {
+    md.c11 = raw("c11");
+    md.c13 = raw("c13");
+    md.c15 = raw("c15");
+    md.c33 = raw("c33");
+    md.c35 = raw("c35");
+    md.c55 = raw("c55");
+  } else if (md.kind == MediumKind::ViscoelasticIso) {
+    md.lambda = raw("lambda");
+    md.mu = raw("mu");
+    md.Qs = raw("Qs");
+    if (md.visco_kind == ViscoKind::GMB) {
+      if (md.nmaxwell <= 0) {
         throw std::runtime_error(
-            "missing imported medium component: " + name);
+            "GMB viscoelastic medium requires nmaxwell > 0");
       }
-      TensorView view(components[key], name.c_str());
-      check_2d_tensor(view, data_nk, data_ni, name.c_str());
-      md.set_component_physical_region(
-          gd, name, view.data(), data_nk, data_ni, gi_first, gk_first);
-    }
-  } else if (input == "grid") {
-    std::string method = d.contains("equivalent_method")
-                             ? d["equivalent_method"].cast<std::string>()
-                             : "loc";
-    if (!d.contains("grid_model")) {
-      throw std::runtime_error(
-          "medium.input 'grid' requires Python-read grid_model");
-    }
-    GridModel gm = grid_model_from_py(d["grid_model"].cast<py::dict>());
-    // Emitted from the binding layer because this is where Python's warnings
-    // machinery (RuntimeWarning) is available alongside the parsed layer
-    // count from the Python grid-file reader.
-    if ((method == "har" || method == "ari") && gm.NL < 2) {
-      std::string msg =
-          "medium.equivalent_method '" + method +
-          "': grid media file has " + std::to_string(gm.NL) +
-          " layer(s) and no interface between layers; no averaging will be "
-          "applied";
-      if (PyErr_WarnEx(PyExc_RuntimeWarning, msg.c_str(), 1) != 0) {
-        throw py::error_already_set();
+      md.Qp = raw("Qp");
+      md.Ylam.resize(static_cast<size_t>(md.nmaxwell));
+      md.Ymu.resize(static_cast<size_t>(md.nmaxwell));
+      for (int n = 0; n < md.nmaxwell; n++) {
+        md.Ylam[static_cast<size_t>(n)] =
+            raw("Ylam" + std::to_string(n + 1));
+        md.Ymu[static_cast<size_t>(n)] =
+            raw("Ymu" + std::to_string(n + 1));
+      }
+      py::object wl = md_obj.attr("wl");
+      md.wl = tensor_to_vec(wl, "medium.wl");
+      if (static_cast<int>(md.wl.size()) != md.nmaxwell) {
+        throw std::runtime_error("medium wl size mismatch");
       }
     }
-    md.build_grid_medium(gd, gm, method);
-  } else if (input == "layer") {
-    throw std::runtime_error(
-        "layer medium input is no longer supported; convert the .md2lay "
-        "file with cgfd2d-prepare-medium layer");
   } else {
-    throw std::runtime_error("Unsupported medium input: " + input);
+    throw std::runtime_error("Unsupported medium kind");
   }
-  md.prepare_for_time_stepping();
   return md;
 }
 
@@ -465,22 +450,6 @@ py::dict simulation_metadata_to_dict(const Simulation& sim) {
     snap_list.append(d);
   }
   out["snapshots"] = snap_list;
-  return out;
-}
-
-py::dict media_tables_to_dict() {
-  py::dict out;
-  for (const auto& entry : media_detail::media_type_table()) {
-    int n = 0;
-    const char* const* fields =
-        media_detail::media_field_names(entry.second, n);
-    py::list field_list;
-    for (int i = 0; i < n; i++) field_list.append(fields[i]);
-    py::dict item;
-    item["code"] = entry.second;
-    item["fields"] = field_list;
-    out[py::str(entry.first)] = item;
-  }
   return out;
 }
 

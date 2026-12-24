@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import torch
 
-from .. import _core
 from .. import grid as grid_mod
 from ..io import media as media_io
-from ..gmb import apply_gmb_coefficients
+from ..medium import Medium, build_medium
 
 from ..config.models import SimulationConfig
 from .inputs import SolverInputs
@@ -218,7 +217,7 @@ def prepare_metric(cfg: SimulationConfig, gd: grid_mod.Grid,
 
 
 def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
-                   verbose: int = 1, parallel=None) -> _core.Medium:
+                   verbose: int = 1, parallel=None) -> Medium:
     ni, nk = cfg.grid.shape
     log_info("allocate media vars ...", verbose)
     med_cfg = cfg.medium
@@ -283,18 +282,14 @@ def prepare_medium(cfg: SimulationConfig, inputs: SolverInputs,
             global_xmin, global_xmax,
         )
     elif way == "layer":
-        raise ValueError(
-            "medium.input 'layer' is no longer supported by the simulation; "
-            "convert the .md2lay file with 'cgfd2d-prepare-medium layer'"
-        )
+        log_info("read layer medium file ...", verbose)
+        layer_file = getattr(med_cfg, "layer_file", "")
+        params["layer_file"] = layer_file
+        params["layer_model"] = media_io.read_layer_media_file(layer_file)
     else:
         raise ValueError(f"Unsupported medium input: {way}")
 
-    md = _core.build_medium(inputs, params)
-    if (medium_kind == 5 and visco_cfg is not None
-            and int(visco_cfg.kind) == 2):
-        # GMB relaxation coefficients are one-time setup; computed in Python.
-        apply_gmb_coefficients(md, refer_freq, min_freq, max_freq)
+    md = build_medium(inputs, params)
     if cfg.output.export_medium:
         log_info("export discrete medium to file ...", verbose)
         components = md.export()

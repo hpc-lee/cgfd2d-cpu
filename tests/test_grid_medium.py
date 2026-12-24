@@ -14,7 +14,6 @@ from cgfd2d import grid as grid_mod
 from cgfd2d.solver.inputs import SolverInputs
 from cgfd2d.io import netcdf as io_netcdf
 from cgfd2d.io import media as media_io
-from cgfd2d import prepare_medium as prepare_mod
 
 
 def make_inputs(gd):
@@ -110,7 +109,7 @@ class TestGridMedium(unittest.TestCase):
         self.assertEqual(int(est["i"]), 3)
         self.assertEqual(int(est["k"]), 3)
 
-    def test_converted_layer_medium_uniform_matches_code(self):
+    def test_layer_medium_uniform_matches_code(self):
         content = """elastic_isotropic
 1
 2
@@ -120,11 +119,9 @@ class TestGridMedium(unittest.TestCase):
         gd = grid_mod.generate_cartesian(21, 11, 10.0, 10.0, 0.0, -100.0)
         with tempfile.TemporaryDirectory() as td:
             layer_path = os.path.join(td, "m.md2lay")
-            grid_path = os.path.join(td, "m.md2grd")
             with open(layer_path, "w") as f:
                 f.write(content)
-            prepare_mod.convert_layer_file(layer_path, grid_path)
-            md = build_medium(gd, input="grid", grid_file=grid_path)
+            md = build_medium(gd, input="layer", layer_file=layer_path)
         md_code = build_medium(gd)
         e1, e2 = md.export(), md_code.export()
         for name in ("rho", "lambda", "mu"):

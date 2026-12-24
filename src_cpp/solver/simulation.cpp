@@ -1,5 +1,5 @@
 #include "run_context.hpp"
-#include "media_policy.hpp"
+#include "constitutive.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -47,10 +47,10 @@ LocalSnapBlock compute_local_snap_block(const SnapshotInfo& snap,
 
 } // namespace
 
-Simulation::Simulation(Grid gd, Medium& md, Source src,
+Simulation::Simulation(Grid gd, Medium md, Source src,
                        const SimulationParams& params)
     : gd_(gd),
-      md_(md),
+      md_(std::move(md)),
       src_(src),
       dt_(params.dt),
       steps_(params.steps),
@@ -238,8 +238,6 @@ Boundary Simulation::init_boundary(const SimulationParams& params) const {
 }
 
 void Simulation::init_wavefield(Boundary&& boundary) {
-  md_.prepare_for_time_stepping();
-
   wav_.assign(4 * siz_ilevel_, 0.0f);
   w_pre_ = wav_.data();
   w_tmp_ = wav_.data() + siz_ilevel_;

@@ -22,13 +22,12 @@ namespace bindings {
 
 Grid read_grid(const py::handle& inputs);
 Source parse_source_data(const py::dict& data);
-Medium build_medium_py(const Grid& gd, const py::dict& params);
+Medium medium_from_py(const py::object& md_obj);
 FdScheme parse_fd_scheme(const py::handle& obj);
 SimulationParams parse_params(const py::dict& d);
 py::dict simulation_metadata_to_dict(const Simulation& sim);
 py::dict simulation_chunk_to_dict(const Simulation& sim,
                                   const SimulationChunk& chunk);
-py::dict media_tables_to_dict();
 
 } // namespace bindings
 } // namespace cgfd2d

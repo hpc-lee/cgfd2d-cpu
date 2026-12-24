@@ -42,19 +42,6 @@ def _build_grid_medium(gd, path, **overrides):
 
 
 class TestMediaIO(unittest.TestCase):
-    def test_media_tables_match_python_metadata(self):
-        cpp = _core._media_tables()
-        self.assertEqual(list(cpp.keys()), list(media_io.MEDIA_TYPE_CODES))
-        for name, code in media_io.MEDIA_TYPE_CODES.items():
-            self.assertEqual(cpp[name]["code"], code)
-            self.assertEqual(
-                list(cpp[name]["fields"]), media_io.MEDIA_FIELDS[name]
-            )
-            self.assertEqual(
-                ["elevation"] + list(cpp[name]["fields"]),
-                media_io.GRID_FIELDS[name],
-            )
-
     def test_grid_x_subrange_selection(self):
         # gd full x range is [-30, 130]; table covers [-40, 150] with
         # column-dependent density.  Columns for x=-30..130 are indices 1..17.

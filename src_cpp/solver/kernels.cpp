@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-#include "media_policy.hpp"
+#include "constitutive.hpp"
 
 namespace cgfd2d {
 namespace detail {
