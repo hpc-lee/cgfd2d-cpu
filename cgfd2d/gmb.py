@@ -1,9 +1,9 @@
 """Python computation of GMB viscoelastic relaxation coefficients.
 
-This mirrors the former C++ Medium::cal_gmb_coeffs one-time setup in FP32
-with double-precision intermediate formulas, using torch tensors for the
-grid arrays.  The resulting lambda/mu/Ylam/Ymu/wl arrays are installed into
-the C++ Medium container via set_gmb_coeffs.
+This computes GMB viscoelastic relaxation coefficients once in FP32 with
+double-precision intermediate formulas, using torch tensors for the grid
+arrays.  The resulting lambda/mu/Ylam/Ymu/wl arrays are stored in the Python
+Medium container through set_gmb_coeffs.
 """
 
 from __future__ import annotations
@@ -54,8 +54,7 @@ def _ls_mat_inv(matrix, inverse, n):
 
 
 def _visco_ls(input_m, d: float, m: int, n: int):
-    # matrix dimensions match the former C++ helper: input is m x n,
-    # result length n.
+    # Matrix dimensions: input is m x n, result length n.
     inver = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
     trans = [[input_m[j][i] for j in range(m)] for i in range(n)]
     multi = [[0.0] * n for _ in range(n)]

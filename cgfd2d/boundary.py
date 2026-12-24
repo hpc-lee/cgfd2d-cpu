@@ -1,8 +1,8 @@
 """Python boundary coefficient preparation (CFSPML, ABLEXP, free surface).
 
 All coefficients are one-time setup data computed in Python (torch FP32 /
-double formulas matching the former C++ implementation).  C++ retains only
-the per-step boundary kernels and the ABLEXP damping operator.
+double formulas).  C++ retains only the per-step boundary kernels and the
+ABLEXP damping operator.
 """
 
 from __future__ import annotations

@@ -28,7 +28,7 @@ def _f32(value: float) -> float:
 
 
 class Medium:
-    """CPU torch medium container with the former C++ Medium API."""
+    """CPU torch medium container for solver components."""
 
     def __init__(self, kind: int, ni: int, nk: int, nx: int, nz: int,
                  components: Dict[str, torch.Tensor],
@@ -281,7 +281,7 @@ def build_medium(inputs, params: Dict[str, Any]) -> Medium:
 
 
 def _estimate_dtmax(md: Medium, inputs, cfl: float) -> Dict[str, Any]:
-    """Vectorized CPU torch dtmax estimate (former C++ Medium behavior)."""
+    """Vectorized CPU torch dtmax estimate."""
     kind = md.kind
     x2d = inputs.x.detach().to(dtype=torch.float32).contiguous()
     z2d = inputs.z.detach().to(dtype=torch.float32).contiguous()

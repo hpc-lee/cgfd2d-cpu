@@ -112,9 +112,9 @@ def read_grid_media_file(path: str, xmin_req: float, xmax_req: float,
                          global_xmax: float = 0.0) -> Dict[str, Any]:
     """Read and range-select a regular-grid ``.md2grd`` table in Python.
 
-    This reproduces the former C++ reader's FP32 range selection and format
-    validation exactly; the selected field tensors are passed to the CPU
-    torch ``loc``/``har``/``ari`` evaluator in ``cgfd2d.medium_grid``.
+    This implements FP32 range selection and format validation; the selected
+    field tensors are passed to the CPU torch ``loc``/``har``/``ari``
+    evaluator in ``cgfd2d.medium_grid``.
     """
     try:
         tokens = iter(iter_media_tokens(path))
