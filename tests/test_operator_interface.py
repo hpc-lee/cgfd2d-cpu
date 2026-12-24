@@ -51,8 +51,16 @@ def _make_simulation(steps=2, chunk_steps=2, outputs=False,
         stf_dt=0.0, stf_nt=1, cmp_type=2, is_coord=1,
         sources=[rec],
     )
-    inputs.source = source_mod.build_source_data(
-        gd, src_cfg, 0.0, 0.001, fd.rk_rhs_time
+    global_shape = (gd.global_ni, gd.global_nk)
+    if int(src_cfg.is_coord) == 0:
+        locs = source_mod.localize_sources_index(src_cfg, global_shape)
+    else:
+        locs = source_mod.gather_source_claims(
+            [source_mod.localize_sources_local(gd, src_cfg)],
+            len(src_cfg.sources),
+        )
+    inputs.source = source_mod.build_local_source_data(
+        gd, global_shape, locs, src_cfg, 0.0, 0.001, fd.rk_rhs_time
     ).to_dict()
     none = BoundarySideConfig(type="none")
     if pml:

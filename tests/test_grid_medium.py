@@ -17,7 +17,7 @@ from cgfd2d.io import media as media_io
 
 
 def make_inputs(gd):
-    if not gd.has_metric():
+    if gd.jac is None:
         grid_mod.calc_metric(gd)
     return SolverInputs.from_grid_and_fd(gd, fd_mod.build_fd_tables())
 

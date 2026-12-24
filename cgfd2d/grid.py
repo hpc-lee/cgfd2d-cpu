@@ -6,7 +6,7 @@ from typing import Dict, Optional
 
 import torch
 
-# Re-exported for the standalone prepare_physical_coordinates tool, which keeps
+# Re-exported for the standalone preprocess/prepare_physical_coordinates tool, which keeps
 # its existing cgfd2d.grid import path.
 from .locate import coord_to_local_index, depth_to_axis_values  # noqa: F401
 
@@ -49,6 +49,33 @@ def _symmetry_sides(v: torch.Tensor, ni: int, nk: int,
 def _symmetry(v: torch.Tensor, ni: int, nk: int) -> torch.Tensor:
     """Apply the ghost-cell geometric symmetry used throughout the solver."""
     return _symmetry_sides(v, ni, nk)
+def _mirror_symmetry_sides(v: torch.Tensor, ni: int, nk: int,
+                           physical=(True, True, True, True),
+                           offset: int = _NGHOSTS) -> torch.Tensor:
+    """Copy mirrored interior values into outer ghost cells."""
+    ni1 = nk1 = offset
+    ni2 = ni1 + ni - 1
+    nk2 = nk1 + nk - 1
+    nx = v.shape[1]
+    nz = v.shape[0]
+    left, right, bottom, top = physical
+    if left and ni1 > 0:
+        idx = torch.arange(ni1, device=v.device)
+        v[:, :ni1] = v[:, 2 * ni1 - idx]
+    if right and ni2 + 1 < nx:
+        idx = torch.arange(ni2 + 1, nx, device=v.device)
+        v[:, ni2 + 1:] = v[:, 2 * ni2 - idx]
+    if bottom and nk1 > 0:
+        idx = torch.arange(nk1, device=v.device)
+        v[:nk1, :] = v[2 * nk1 - idx, :]
+    if top and nk2 + 1 < nz:
+        idx = torch.arange(nk2 + 1, nz, device=v.device)
+        v[nk2 + 1:, :] = v[2 * nk2 - idx, :]
+    return v
+
+
+def _mirror_symmetry(v: torch.Tensor, ni: int, nk: int) -> torch.Tensor:
+    return _mirror_symmetry_sides(v, ni, nk)
 
 
 class Grid:
@@ -77,6 +104,7 @@ class Grid:
             self.global_nk = int(global_shape[1])
         self.mpi_rank = 0
         self.mpi_size = 1
+        self.mpi_launched = False
         self.npx = 1
         self.npz = 1
         self.neigh_x_low = -1
@@ -111,12 +139,6 @@ class Grid:
         self.xmax = float(self.x.max())
         self.zmin = float(self.z.min())
         self.zmax = float(self.z.max())
-
-    def has_metric(self) -> bool:
-        return all(
-            t is not None
-            for t in (self.jac, self.xi_x, self.xi_z, self.zeta_x, self.zeta_z)
-        )
 
 
 def _interior(v: torch.Tensor, ni: int, nk: int) -> torch.Tensor:
@@ -252,7 +274,7 @@ def calc_metric(grid: Grid, coef=None, indx=None) -> None:
         ("zeta_x", ztx_full),
         ("zeta_z", ztz_full),
     ):
-        _symmetry(arr, grid.ni, grid.nk)
+        _mirror_symmetry(arr, grid.ni, grid.nk)
         setattr(grid, name, arr)
 
 
@@ -390,7 +412,7 @@ def calc_metric_local(grid: Grid, x_pad: torch.Tensor, z_pad: torch.Tensor,
     for name, values in raw.items():
         arr = torch.zeros((grid.nz, grid.nx), dtype=torch.float32)
         arr[k_lo:k_hi + 1, i_lo:i_hi + 1] =             values[k_lo:k_hi + 1, i_lo:i_hi + 1]
-        _symmetry_sides(arr, grid.ni, grid.nk, grid.physical, offset=_NGHOSTS)
+        _mirror_symmetry_sides(arr, grid.ni, grid.nk, grid.physical, offset=_NGHOSTS)
         setattr(grid, name, arr)
 
 
@@ -416,7 +438,8 @@ def import_metric_local(grid: Grid, directory: str) -> None:
                 "Imported metric file shape does not match global grid shape"
             )
         arr[k0:k0 + reg.shape[0], i0:i0 + reg.shape[1]] = reg
-        _symmetry_sides(arr, grid.ni, grid.nk, grid.physical, offset=_NGHOSTS)
+        _mirror_symmetry_sides(arr, grid.ni, grid.nk, grid.physical,
+                               offset=_NGHOSTS)
         setattr(grid, name, arr)
 
 

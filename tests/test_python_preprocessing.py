@@ -118,11 +118,24 @@ class TestSourcePreprocessing(unittest.TestCase):
             sources=[rec],
         )
 
+
+    def _source_data(self, gd, cfg, fd):
+        global_shape = (gd.global_ni, gd.global_nk)
+        if int(cfg.is_coord) == 0:
+            locs = source_mod.localize_sources_index(cfg, global_shape)
+        else:
+            locs = source_mod.gather_source_claims(
+                [source_mod.localize_sources_local(gd, cfg)],
+                len(cfg.sources),
+            )
+        return source_mod.build_local_source_data(
+            gd, global_shape, locs, cfg, 0.0, 0.001, fd.rk_rhs_time
+        )
+
     def test_analytic_source_injection_arrays(self):
         gd = grid_mod.generate_cartesian(21, 11, 10.0, 10.0, 0.0, -100.0)
         fd = fd_mod.build_fd_tables()
-        data = source_mod.build_source_data(gd, self._src_cfg(), 0.0, 0.001,
-                                            fd.rk_rhs_time)
+        data = self._source_data(gd, self._src_cfg(), fd)
         self.assertEqual(data.total_number, 1)
         self.assertEqual(int(data.it_begin[0]), 0)
         self.assertEqual(int(data.it_end[0]), data.max_nt - 1)
@@ -143,8 +156,7 @@ class TestSourcePreprocessing(unittest.TestCase):
         cfg = self._src_cfg()
         cfg.in_num_source = 2
         cfg.sources.append(dict(cfg.sources[0], x=10000.0))
-        data = source_mod.build_source_data(gd, cfg, 0.0, 0.001,
-                                            fd.rk_rhs_time)
+        data = self._source_data(gd, cfg, fd)
         self.assertEqual(data.total_number, 1)
         self.assertEqual(data.skipped_source_indices, [1])
         self.assertEqual(data.si, [8])

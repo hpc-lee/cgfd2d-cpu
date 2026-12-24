@@ -10,9 +10,9 @@ import torch
 
 from .grid import Grid
 from .locate import coord_to_local_index
-from .numeric import f32
+from .numeric import f32, f32_add, f32_div, f32_mul, f32_sub
 
-PI_D = 3.14159265358979323846264338327950288419716939937510
+PI = math.pi
 
 
 @dataclass
@@ -67,26 +67,27 @@ def _t32(x) -> torch.Tensor:
 
 
 def _ricker(t: float, fc: float, t0: float) -> float:
-    t32 = _t32(t)
-    t0_32 = _t32(t0)
-    d = t32 - t0_32
-    u64 = d.to(torch.float64) * 2.0 * PI_D * float(_t32(fc))
-    u = u64.to(torch.float32).to(torch.float64)
-    v = (1.0 - u * u / 2.0) * torch.exp(-u * u / 4.0)
-    return float(v.to(torch.float32))
+    t = f32(t)
+    fc = f32(fc)
+    t0 = f32(t0)
+    d = f32_sub(t, t0)
+    u = f32(d * 2.0 * PI * fc)
+    uu = f32_mul(u, u)
+    v = (1.0 - uu / 2.0) * math.exp(-uu / 4.0)
+    return f32(v)
 
 
 def _ricker_deriv(t: float, fc: float, t0: float) -> float:
-    t32 = _t32(t)
-    t0_32 = _t32(t0)
-    d = t32 - t0_32
-    u64 = d.to(torch.float64) * 2.0 * PI_D * float(_t32(fc))
-    u = u64.to(torch.float32).to(torch.float64)
+    t = f32(t)
+    fc = f32(fc)
+    t0 = f32(t0)
+    d = f32_sub(t, t0)
+    u = f32(d * 2.0 * PI * fc)
     v = (
-        u * (-3.0 + 0.5 * u * u) * torch.exp(-u * u / 4.0) * PI_D
-        * float(_t32(fc))
+        u * (-3.0 + 0.5 * u * u) * math.exp(-0.25 * u * u) * PI
+        * fc
     )
-    return float(v.to(torch.float32))
+    return f32(v)
 
 
 def _sqrtf(x: float) -> float:
@@ -100,7 +101,7 @@ def _gauss(t: float, a: float, t0: float) -> float:
     d = t32 - t0_32
     num = -(d * d) / (a32 * a32)
     e = torch.exp(num.to(torch.float64))
-    denom = _t32(_sqrtf(f32(PI_D))) * a32
+    denom = _t32(_sqrtf(f32(PI))) * a32
     return float((e / denom.to(torch.float64)).to(torch.float32))
 
 
@@ -111,7 +112,7 @@ def _gauss_deriv(t: float, a: float, t0: float) -> float:
     d = t32 - t0_32
     num = -(d * d) / (a32 * a32)
     e = torch.exp(num.to(torch.float64))
-    denom = _t32(_sqrtf(f32(PI_D))) * a32
+    denom = _t32(_sqrtf(f32(PI))) * a32
     der = _t32(-2.0) * d / (a32 * a32)
     v = (e / denom.to(torch.float64)) * der.to(torch.float64)
     return float(v.to(torch.float32))
@@ -228,26 +229,6 @@ def gather_source_claims(parts, nsrc: int) -> Dict[str, List]:
         "sz_inc": sz_inc,
         "inside": inside,
     }
-
-
-def build_source_data(grid: Grid, src_cfg, t0: float, dt: float,
-                      rk_rhs_time: torch.Tensor,
-                      npoint_half_ext: int = 3) -> SourceData:
-    """Build source injection arrays on a full (serial) grid.
-
-    The full grid is treated as one local block and reuses the shared local
-    localization and array builder.
-    """
-    global_shape = (grid.global_ni, grid.global_nk)
-    if int(src_cfg.is_coord) == 0:
-        locs = localize_sources_index(src_cfg, global_shape)
-    else:
-        claims = localize_sources_local(grid, src_cfg)
-        locs = gather_source_claims([claims], len(src_cfg.sources))
-    return build_local_source_data(
-        grid, global_shape, locs, src_cfg, t0, dt, rk_rhs_time,
-        npoint_half_ext,
-    )
 
 
 def localize_sources_index(src_cfg, global_shape):
