@@ -7,6 +7,7 @@ import unittest
 import torch
 
 from cgfd2d import _core
+from cgfd2d.medium import build_medium as build_medium_py
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d import locate as locate_mod
@@ -33,7 +34,7 @@ def _make_simulation(steps=2, chunk_steps=2, outputs=False,
     fd = fd_mod.build_fd_tables()
     grid_mod.calc_metric(gd, fd.fdc_coef, fd.fdc_indx)
     inputs = SolverInputs.from_grid_and_fd(gd, fd)
-    md = _core.build_medium(inputs, {
+    md = build_medium_py(inputs, {
         "kind": 2, "visco_kind": 0, "nmaxwell": 0,
         "Qs_freq": 0.0, "refer_freq": 0.0, "min_freq": 0.0,
         "max_freq": 0.0, "input": "code", "equivalent_method": "loc",

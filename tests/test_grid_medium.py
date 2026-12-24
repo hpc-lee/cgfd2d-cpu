@@ -7,7 +7,7 @@ import warnings
 import numpy as np
 import torch
 
-from cgfd2d import _core
+from cgfd2d.medium import build_medium as build_medium_py
 from cgfd2d import config, solver
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
@@ -45,7 +45,7 @@ def build_medium(gd, **overrides):
             params["grid_file"], float(inputs.xmin), float(inputs.xmax),
             gxmin, gxmax,
         )
-    return _core.build_medium(inputs, params)
+    return build_medium_py(inputs, params)
 
 
 class TestGridMedium(unittest.TestCase):

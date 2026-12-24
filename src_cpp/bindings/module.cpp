@@ -119,13 +119,6 @@ PYBIND11_MODULE(_core, m) {
   m.doc() = "C++ kernels for the cgfd2d curvilinear-grid elastic wave solver";
   m.attr("ABI_VERSION") = kSimulationAbiVersion;
 
-  m.def("build_medium",
-        [](const py::object& inputs, const py::dict& params) {
-          py::object mod = py::module_::import("cgfd2d.medium");
-          return mod.attr("build_medium")(inputs, params);
-        },
-        py::arg("inputs"), py::arg("params"));
-
   py::class_<Simulation>(m, "Simulation")
       .def(py::init([](const py::object& inputs, const py::object& md_obj,
                        const py::dict& params, int abi_version) {

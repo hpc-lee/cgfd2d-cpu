@@ -8,7 +8,7 @@ import unittest
 
 import torch
 
-from cgfd2d import _core
+from cgfd2d.medium import build_medium as build_medium_py
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d.config.models import (
@@ -178,7 +178,7 @@ class TestLocalPreparation(unittest.TestCase):
             for method in ("loc", "har", "ari"):
                 p = dict(base_grid, equivalent_method=method)
                 p_full = attach_grid_model(full_inputs, p)
-                full_export = _core.build_medium(full_inputs, p_full).export()
+                full_export = build_medium_py(full_inputs, p_full).export()
                 for rank in range(4):
                     ix, iz = part.coords(rank)
                     gi0, gk0, lni, lnk = part.block(ix, iz)
@@ -192,7 +192,7 @@ class TestLocalPreparation(unittest.TestCase):
                     )
                     li = SolverInputs.from_grid_and_fd(lgd, tables)
                     p_local = attach_grid_model(li, p)
-                    le = _core.build_medium(li, p_local).export()
+                    le = build_medium_py(li, p_local).export()
                     for name in le:
                         sl = full_export[name][
                             gk0:gk0 + lnk, gi0:gi0 + lni
@@ -217,7 +217,7 @@ class TestLocalPreparation(unittest.TestCase):
             }
             p_full = dict(p)
             io_netcdf.attach_imported_medium_components(full_inputs, p_full)
-            full_export = _core.build_medium(full_inputs, p_full).export()
+            full_export = build_medium_py(full_inputs, p_full).export()
             for rank in range(4):
                 ix, iz = part.coords(rank)
                 gi0, gk0, lni, lnk = part.block(ix, iz)
@@ -232,7 +232,7 @@ class TestLocalPreparation(unittest.TestCase):
                 li = SolverInputs.from_grid_and_fd(lgd, tables)
                 p_local = dict(p)
                 io_netcdf.attach_imported_medium_components(li, p_local)
-                le = _core.build_medium(li, p_local).export()
+                le = build_medium_py(li, p_local).export()
                 for name in le:
                     sl = full_export[name][gk0:gk0 + lnk, gi0:gi0 + lni]
                     self.assertTrue(torch.equal(le[name], sl),

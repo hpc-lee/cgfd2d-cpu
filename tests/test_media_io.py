@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from cgfd2d import _core
+from cgfd2d.medium import build_medium as build_medium_py
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d.io import media as media_io
@@ -38,7 +38,7 @@ def _build_grid_medium(gd, path, **overrides):
         params["grid_file"], float(inputs.xmin), float(inputs.xmax),
         gxmin, gxmax,
     )
-    return _core.build_medium(inputs, params)
+    return build_medium_py(inputs, params)
 
 
 class TestMediaIO(unittest.TestCase):

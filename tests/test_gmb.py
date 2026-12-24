@@ -6,7 +6,7 @@ import unittest
 
 import torch
 
-from cgfd2d import _core
+from cgfd2d.medium import build_medium as build_medium_py
 from cgfd2d import fd as fd_mod
 from cgfd2d import grid as grid_mod
 from cgfd2d.gmb import compute_gmb_coefficients
@@ -24,7 +24,7 @@ class TestGMBCoefficients(unittest.TestCase):
             "Qs_freq": 1.0, "refer_freq": 5.0, "min_freq": 1.0,
             "max_freq": 15.0, "input": "code", "equivalent_method": "loc",
         }
-        md = _core.build_medium(inputs, params)
+        md = build_medium_py(inputs, params)
         coeffs = compute_gmb_coefficients(md, 5.0, 1.0, 15.0)
         nz, nx = md.raw_component("lambda").shape
         self.assertEqual(coeffs["lambda"].shape, (nz, nx))
