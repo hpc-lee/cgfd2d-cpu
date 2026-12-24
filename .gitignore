@@ -4,4 +4,5 @@ build/
 __pycache__/
 *.pyc
 dev/benchmark/output/
+output/
 dev/benchmark/logs/

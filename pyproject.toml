@@ -23,7 +23,7 @@ version = {attr = "cgfd2d._version.__version__"}
 [tool.ruff]
 line-length = 88
 target-version = "py38"
-exclude = ["build", "dev", "example"]
+exclude = ["build", "dev"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
