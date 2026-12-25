@@ -28,8 +28,17 @@ class TestFdTables(unittest.TestCase):
             [-1, 0, 1, 2, 3],
         )
         self.assertEqual(int(tables.pair_fdx_len[0, 0, 0]), 5)
-        self.assertAlmostEqual(
-            float(tables.pair_fdx_coef[0, 0, 0, 0]), -0.30874, places=6
+        expected = torch.tensor(
+            [-0.29164704779069994, -0.66674514216519998, 1.2501177132452999,
+             -0.33341180882999999, 0.041686285540599999],
+            dtype=torch.float32,
+        )
+        torch.testing.assert_close(
+            tables.pair_fdx_coef[0, 0, 0, :5], expected, rtol=0, atol=0
+        )
+        torch.testing.assert_close(
+            tables.pair_fdx_coef[0, 1, 0, :5], -expected.flip(0),
+            rtol=0, atol=0,
         )
         self.assertEqual(
             tables.pair_fdz_indx[0, 0, 3, :5].tolist(),
@@ -37,10 +46,31 @@ class TestFdTables(unittest.TestCase):
         )
         self.assertEqual(int(tables.pair_fdz_len[0, 0, 0]), 2)
         self.assertEqual(int(tables.pair_fdz_len[0, 0, 2]), 3)
+        torch.testing.assert_close(
+            tables.pair_fdz_coef[0, 0, 0, :2],
+            torch.tensor([-1.0, 1.0], dtype=torch.float32),
+            rtol=0, atol=0,
+        )
+        torch.testing.assert_close(
+            tables.pair_fdz_coef[0, 0, 2, :3],
+            torch.tensor([-7.0 / 6.0, 8.0 / 6.0, -1.0 / 6.0],
+                         dtype=torch.float32),
+            rtol=0, atol=0,
+        )
+        torch.testing.assert_close(
+            tables.pair_fdz_coef[0, 0, 3, :5], expected, rtol=0, atol=0
+        )
         self.assertEqual(
             tables.fdc_indx.tolist(), [-3, -2, -1, 0, 1, 2, 3]
         )
-        self.assertAlmostEqual(float(tables.fdc_coef[2]), -0.7709, places=6)
+        torch.testing.assert_close(
+            tables.fdc_coef,
+            torch.tensor(
+                [-0.02084, 0.1667, -0.7709, 0.0, 0.7709, -0.1667, 0.02084],
+                dtype=torch.float32,
+            ),
+            rtol=0, atol=0,
+        )
 
 
 class TestGridPreprocessing(unittest.TestCase):

@@ -109,19 +109,21 @@ The fourth pair of one-sided MacCormack derivative operators (selected
 cyclically by \texttt{it \% 4}, with the forward/backward orientation
 alternating at successive RK stages) uses the coefficient set
 \[
-  (-0.30874,\ -0.6326,\ 1.233,\ -0.3334,\ 0.04168)
+  \begin{aligned}
+  &(-0.29164704779069994,\ -0.66674514216519998,\ 1.2501177132452999,\\
+  &\quad -0.33341180882999999,\ 0.041686285540599999)
+  \end{aligned}
 \]
 in one orientation and its reverse-sign mirror
 \[
-  (-0.04168,\ 0.3334,\ -1.233,\ 0.6326,\ 0.30874)
+  \begin{aligned}
+  &(-0.041686285540599999,\ 0.33341180882999999,\ -1.2501177132452999,\\
+  &\quad 0.66674514216519998,\ 0.29164704779069994)
+  \end{aligned}
 \]
-in the opposite orientation, exactly as stored in
-\texttt{cgfd2d/fd.py}.  The CUDA version currently uses a different set,
-$(-0.29164704779069994$, $-0.66674514216519998$,
-$1.2501177132452999$, $-0.33341180882999999$,
-$0.041686285540599999)$, with the corresponding reverse-sign mirror.
-This program keeps its own coefficient set; the two versions currently use
-separate coefficient sets and have not been unified.
+in the opposite orientation, as stored in \texttt{cgfd2d/fd.py}.  These are
+the same full-precision DRP coefficients used by the CUDA version and the 3D
+C implementation in FP32; all versions use one aligned coefficient set.
 
 \section{Stability and time-step selection}
 

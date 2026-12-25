@@ -10,7 +10,6 @@ Acceptance target: both <= 5e-5; acceptance upper limit: both <= 1e-4.
 Usage:
     python dev/benchmark/compare_baselines.py REF_DIR NEW_DIR
     python dev/benchmark/compare_baselines.py --all \
-        --ref-root /path/to/reference_output \
         --new-root dev/benchmark/output --report dev/benchmark/COMPARISON.md
 """
 
@@ -161,11 +160,119 @@ def _decode_names(var) -> list:
     ]
 
 
+def _is_trace_nc_file(path: str) -> bool:
+    fn = os.path.basename(path)
+    if fn.endswith(".stations.nc"):
+        return True
+    try:
+        with Dataset(path, "r") as ds:
+            return "record" in ds.dimensions and "seq" in ds.variables
+    except OSError:
+        return False
+
+
+def _compare_trace_netcdf(ref_dir: str, new_dir: str):
+    """Compare NetCDF station/line traces component-wise."""
+    issues = []
+    rows = []
+    skip_vars = {"time", "station_name", "x", "z", "seq"}
+    new_nc = {
+        os.path.basename(p) for p in glob.glob(os.path.join(new_dir, "*.nc"))
+    }
+
+    def collect(label: str, ref_files: list):
+        stats_by_comp = {}
+        ok_by_comp = {}
+        notes_by_comp = {}
+        for ref_path in ref_files:
+            fn = os.path.basename(ref_path)
+            if fn not in new_nc:
+                issues.append(f"missing trace NetCDF {fn}")
+                continue
+            new_path = os.path.join(new_dir, fn)
+            with Dataset(ref_path, "r") as a, Dataset(new_path, "r") as b:
+                if list(a.dimensions) != list(b.dimensions):
+                    issues.append(
+                        f"{fn}: dimensions {list(a.dimensions)} != "
+                        f"{list(b.dimensions)}"
+                    )
+                if set(a.variables) != set(b.variables):
+                    issues.append(
+                        f"{fn}: variables {sorted(a.variables)} != "
+                        f"{sorted(b.variables)}"
+                    )
+                for name in sorted(a.variables):
+                    if name in skip_vars:
+                        continue
+                    ok = True
+                    notes = []
+                    if name not in b.variables:
+                        ok = False
+                        notes.append(f"missing variable {name}")
+                    else:
+                        va = a.variables[name]
+                        vb = b.variables[name]
+                        if va.dimensions != vb.dimensions:
+                            ok = False
+                            notes.append(
+                                f"{name}: dimensions {va.dimensions} != "
+                                f"{vb.dimensions}"
+                            )
+                        ra = np.asarray(va[:])
+                        rb = np.asarray(vb[:])
+                        if ra.shape != rb.shape:
+                            ok = False
+                            notes.append(
+                                f"{name}: shape {ra.shape} != {rb.shape}"
+                            )
+                        else:
+                            if ra.dtype != rb.dtype:
+                                ok = False
+                                notes.append(
+                                    f"{name}: dtype {ra.dtype} != {rb.dtype}"
+                                )
+                            stats_by_comp.setdefault(name, Stats()).add_array(
+                                ra, rb
+                            )
+                    ok_by_comp[name] = ok_by_comp.get(name, True) and ok
+                    if notes:
+                        notes_by_comp.setdefault(name, []).extend(
+                            f"{fn}: {note}" for note in notes
+                        )
+        for name in sorted(stats_by_comp):
+            notes = notes_by_comp.get(name, [])
+            issues.extend(notes)
+            rows.append({
+                "component": f"{label}: {name}",
+                "stats": stats_by_comp[name],
+                "structural_ok": ok_by_comp[name],
+                "note": "; ".join(notes),
+            })
+
+    ref_nc = sorted(glob.glob(os.path.join(ref_dir, "*.nc")))
+    station_refs = [
+        p for p in ref_nc if os.path.basename(p).endswith(".stations.nc")
+    ]
+    line_refs = [
+        p for p in ref_nc
+        if not os.path.basename(p).endswith(".stations.nc")
+        and _is_trace_nc_file(p)
+    ]
+    collect("Station", station_refs)
+    collect("Line", line_refs)
+    return issues, rows
+
+
 def _compare_station_line(ref_dir: str, new_dir: str):
-    """Compare reference SAC traces with new station/line NetCDF files."""
+    """Compare reference traces with new station/line NetCDF files.
+
+    Reference traces may be NetCDF files (CPU output) or legacy SAC files.
+    """
     issues = []
     rows = []
     ref_sacs = sorted(glob.glob(os.path.join(ref_dir, "*.sac")))
+    if not ref_sacs:
+        return _compare_trace_netcdf(ref_dir, new_dir)
     station_refs = []
     line_refs = []
     for path in ref_sacs:
@@ -299,21 +406,20 @@ def compare_case_dirs(ref_dir: str, new_dir: str):
     nc_new = sorted(
         os.path.basename(p) for p in glob.glob(os.path.join(new_dir, "*.nc"))
     )
-    trace_nc = set()
-    for fn in nc_new:
-        if fn.endswith(".stations.nc"):
-            trace_nc.add(fn)
-            continue
-        with Dataset(os.path.join(new_dir, fn), "r") as ds:
-            if "record" in ds.dimensions and "seq" in ds.variables:
-                trace_nc.add(fn)
-    generic_new = [fn for fn in nc_new if fn not in trace_nc]
-    if nc_ref != generic_new:
+    generic_ref = [
+        fn for fn in nc_ref
+        if not _is_trace_nc_file(os.path.join(ref_dir, fn))
+    ]
+    generic_new = [
+        fn for fn in nc_new
+        if not _is_trace_nc_file(os.path.join(new_dir, fn))
+    ]
+    if generic_ref != generic_new:
         nc_issues.append(
-            f"file set differs: missing={sorted(set(nc_ref)-set(generic_new))} "
-            f"extra={sorted(set(generic_new)-set(nc_ref))}"
+            f"file set differs: missing={sorted(set(generic_ref)-set(generic_new))} "
+            f"extra={sorted(set(generic_new)-set(generic_ref))}"
         )
-    for fn in nc_ref:
+    for fn in generic_ref:
         if fn not in generic_new:
             continue
         issues, rows = _compare_nc_file(
@@ -397,6 +503,16 @@ def _fmt(val: float) -> str:
     return f"{val:.6e}"
 
 
+def _display_path(path: str) -> str:
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    abs_path = os.path.abspath(path)
+    try:
+        rel = os.path.relpath(abs_path, repo_root)
+    except ValueError:
+        return path
+    return rel if not rel.startswith("..") else path
+
+
 def write_markdown_report(results, path: str, ref_root: str, new_root: str,
                           target: float, limit: float) -> None:
     lines = []
@@ -405,8 +521,8 @@ def write_markdown_report(results, path: str, ref_root: str, new_root: str,
     lines.append(
         f"- Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
     )
-    lines.append(f"- Reference root: `{ref_root}`")
-    lines.append(f"- Candidate root: `{new_root}`")
+    lines.append(f"- Reference root: `{_display_path(ref_root)}`")
+    lines.append(f"- Candidate root: `{_display_path(new_root)}`")
     lines.append("- Precision: FP32 single precision end-to-end")
     lines.append(
         "- Error measures per component: "
@@ -419,8 +535,8 @@ def write_markdown_report(results, path: str, ref_root: str, new_root: str,
         "Values > upper limit are FAIL."
     )
     lines.append(
-        "- Station/line traces are compared against reference SAC traces "
-        "and aggregated per component (`Station: <cmp>`, `Line: <cmp>`); "
+        "- Station/line traces are compared component-wise "
+        "(`Station: <cmp>`, `Line: <cmp>`); "
         "snapshot/geometry NetCDF rows are per variable."
     )
     lines.append("- All numbers below are computed by "
@@ -446,7 +562,8 @@ def write_markdown_report(results, path: str, ref_root: str, new_root: str,
         lines.append(f"## {res['case']}")
         lines.append("")
         lines.append(
-            f"Reference: `{res['ref_dir']}`  \nCandidate: `{res['new_dir']}`"
+            f"Reference: `{_display_path(res['ref_dir'])}`  \n"
+            f"Candidate: `{_display_path(res['new_dir'])}`"
         )
         lines.append("")
         rows = res["nc_rows"] + res["trace_rows"]
@@ -503,16 +620,13 @@ def _discover_cases(ref_root: str, new_root: str, pattern: str = None):
 def _resolve_ref_dir(ref_root: str, case: str) -> str:
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     local_dir = os.path.join(repo_root, "dev", "benchmark", "reference_output", case)
-    # The external --ref-root supplies b01-b09; p2_* cases use the locally
-    # stored reference outputs when present.
-    if case.startswith("p2_") and os.path.isdir(local_dir):
+    # Stored CPU reference outputs take precedence over any --ref-root.
+    if os.path.isdir(local_dir):
         return local_dir
     ref_dir = os.path.join(ref_root, case)
     if os.path.isdir(ref_dir):
         return ref_dir
-    if os.path.isdir(local_dir):
-        return local_dir
-    return ref_dir
+    return local_dir
 
 
 def main(argv=None) -> int:

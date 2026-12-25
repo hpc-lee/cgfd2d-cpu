@@ -13,8 +13,9 @@ package, CLI, examples, or unit tests.
   comparison set.
 - `assets/`: source, station, media, and imported-grid inputs used by the
   benchmark configurations.
-- `reference_output/`: locally stored precomputed reference outputs for the
-  `p2_*` cases.
+- `reference_output/`: stored CPU reference outputs for all active cases
+  (`b01`-`b09` and `p2_*`), generated with the aligned full-precision DRP
+  coefficients in `cgfd2d/fd.py`.
 - `compare_baselines.py`: comparison tool that reports per-component
   `max_abs / max|ref|` and relative L2 `||err||_2 / ||ref||_2` with target
   `<= 5e-5` and upper limit `<= 1e-4`.
@@ -29,20 +30,18 @@ Run from the repository root (all runs serial):
 ```bash
 python3 dev/benchmark/run_cases.py
 python3 dev/benchmark/compare_baselines.py --all \
-    --ref-root /path/to/reference_output \
     --new-root dev/benchmark/output \
     --report dev/benchmark/COMPARISON.md
 ```
 
-For `b01`-`b09`, provide the directory containing their precomputed reference
-outputs via `--ref-root`; the comparison tool falls back to
-`dev/benchmark/reference_output/<case>` for cases present there. The
-`--pattern` option can restrict comparison to a subset (for example
-`--pattern 'p2_*'` or `--pattern 'b0*'`).
+The default reference root is `dev/benchmark/reference_output`, which holds
+the stored outputs for all active cases. The `--pattern` option can restrict
+comparison to a subset (for example `--pattern 'p2_*'` or `--pattern
+'b0*'`).
 
 The acceptance criteria are FP32, target `<= 5e-5`, upper limit `<= 1e-4`;
 thresholds are never relaxed. Station and receiver-line traces are written as
-NetCDF and compared against the stored reference SAC waveform arrays.
+NetCDF and compared component-wise against the stored CPU reference traces.
 
 ## Cases not included
 
