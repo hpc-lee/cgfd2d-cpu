@@ -1,0 +1,89 @@
+#include "cgfd2d/boundary.hpp"
+
+#include <stdexcept>
+
+namespace cgfd2d {
+
+void Boundary::load(const Grid& gd, const BoundaryConfig& cfg,
+                    const BoundaryData& data, int aux_ncmp) {
+  nx = gd.nx;
+  nz = gd.nz;
+  is_enable_pml = 0;
+  is_enable_free = 0;
+  is_enable_ablexp = 0;
+  for (int idim = 0; idim < 2; idim++) {
+    for (int iside = 0; iside < 2; iside++) {
+      is_sides_pml[idim][iside] = cfg.sides[idim][iside].pml;
+      is_sides_free[idim][iside] = cfg.sides[idim][iside].free_surf;
+      if (is_sides_pml[idim][iside] == 1) is_enable_pml = 1;
+      if (is_sides_free[idim][iside] == 1) is_enable_free = 1;
+      if (cfg.sides[idim][iside].ablexp == 1) is_enable_ablexp = 1;
+    }
+  }
+
+  // Coefficients and side/block geometry were computed in Python.
+  for (int idim = 0; idim < 2; idim++) {
+    for (int iside = 0; iside < 2; iside++) {
+      PmlSide& ps = pml[idim][iside];
+      const PmlData& pd = data.pml[idim][iside];
+      ps.is_pml = pd.is_pml;
+      ps.num_layers = pd.num_layers;
+      ps.ni1 = pd.ni1;
+      ps.ni2 = pd.ni2;
+      ps.nk1 = pd.nk1;
+      ps.nk2 = pd.nk2;
+      ps.A = pd.A;
+      ps.B = pd.B;
+      ps.D = pd.D;
+      const size_t aux_siz_icmp =
+          static_cast<size_t>(ps.ni2 - ps.ni1 + 1) *
+          static_cast<size_t>(ps.nk2 - ps.nk1 + 1);
+      ps.aux_siz_ilevel = aux_siz_icmp * static_cast<size_t>(aux_ncmp);
+      ps.aux_pos.resize(static_cast<size_t>(aux_ncmp));
+      for (int icmp = 0; icmp < aux_ncmp; icmp++) {
+        ps.aux_pos[static_cast<size_t>(icmp)] =
+            static_cast<size_t>(icmp) * aux_siz_icmp;
+      }
+      ps.aux_var.assign(4 * ps.aux_siz_ilevel, 0.0f);
+      ps.pre_lvl = 0;
+      ps.end_lvl = 3;
+    }
+  }
+
+  for (int n = 0; n < 4; n++) {
+    blk[n] = data.blk[n];
+  }
+  ablexp_Ex = data.ablexp_Ex;
+  ablexp_Ez = data.ablexp_Ez;
+  vecVx2Vz = data.vecVx2Vz;
+  if (static_cast<int>(ablexp_Ex.size()) != nx ||
+      static_cast<int>(ablexp_Ez.size()) != nz) {
+    throw std::runtime_error("boundary ABLEXP mask size mismatch");
+  }
+  if (is_enable_free == 1 &&
+      static_cast<int>(vecVx2Vz.size()) != nx * 4) {
+    throw std::runtime_error("boundary free-surface matrix size mismatch");
+  }
+}
+
+void Boundary::apply_ablexp(float* w_end, int ncmp, size_t siz_icmp) {
+  const size_t siz_iz = static_cast<size_t>(nx);
+  for (int ivar = 0; ivar < ncmp; ivar++) {
+    float* W = w_end + static_cast<size_t>(ivar) * siz_icmp;
+    for (int n = 0; n < 4; n++) {
+      if (blk[n].enable == 1) {
+        for (int k = blk[n].nk1; k <= blk[n].nk2; k++) {
+          for (int i = blk[n].ni1; i <= blk[n].ni2; i++) {
+            size_t iptr = static_cast<size_t>(k) * siz_iz +
+                          static_cast<size_t>(i);
+            float mask = (ablexp_Ex[i] < ablexp_Ez[k]) ? ablexp_Ex[i]
+                                                       : ablexp_Ez[k];
+            W[iptr] *= mask;
+          }
+        }
+      }
+    }
+  }
+}
+
+} // namespace cgfd2d

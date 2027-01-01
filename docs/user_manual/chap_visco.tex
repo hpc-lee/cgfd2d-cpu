@@ -1,0 +1,193 @@
+\chapter{Viscoelastic Media}\label{chapter-visco}
+
+\section{Scope}
+
+Viscoelastic attenuation is selected with
+\texttt{medium.type = "viscoelastic\_iso"} and supports two attenuation
+models:
+\begin{itemize}
+  \item \textbf{Graves}: single quality-factor attenuation with quality
+        factor $Q_s$ and reference frequency \texttt{Qs\_freq};
+  \item \textbf{GMB}: generalized Maxwell body attenuation with quality
+        factors $Q_p$/$Q_s$ and a frequency-independent relaxation spectrum
+        approximated over \texttt{min\_frequency} to \texttt{max\_frequency}.
+\end{itemize}
+Five medium input methods are supported: \texttt{homogeneous}
+(scalar parameters in the configuration JSON), \texttt{import} (NetCDF),
+\texttt{grid} (\texttt{.md2grd}), \texttt{layer} (\texttt{.md2lay}), and
+\texttt{binfile} (raw float32 files).  For
+\texttt{grid} and \texttt{layer}, the main medium file has
+\texttt{elastic\_isotropic} format and the quality factors are supplied as
+auxiliary \texttt{one\_component} files through top-level
+\texttt{medium.Qp} and \texttt{medium.Qs}; for \texttt{binfile}, paths are
+given as \texttt{binfile.Qp}/\texttt{binfile.Qs} (or top-level
+\texttt{medium.Qp}/\texttt{medium.Qs}).  Raw binary input is interpolated
+with \texttt{loc} only.
+
+\section{Configuration}
+
+The configuration uses the general \texttt{medium} section plus a
+\texttt{viscoelastic} object:
+
+\begin{lstlisting}[caption={GMB viscoelastic medium configuration},
+label={lst_visco_gmb}]
+"medium": {
+  "type": "viscoelastic_iso",
+  "input": "homogeneous",
+  "rho": 1500.0,
+  "vp": 3000.0,
+  "vs": 2000.0,
+  "Qp": 80.0,
+  "Qs": 40.0,
+  "viscoelastic": {
+    "type": "gmb",
+    "Qs_freq": 1.0,
+    "number_of_maxwell": 2,
+    "reference_frequency": 5.0,
+    "min_frequency": 1.0,
+    "max_frequency": 15.0
+  }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Graves viscoelastic medium configuration},
+label={lst_visco_graves}]
+"medium": {
+  "type": "viscoelastic_iso",
+  "input": "homogeneous",
+  "rho": 1500.0,
+  "vp": 3000.0,
+  "vs": 2000.0,
+  "Qs": 20.0,
+  "viscoelastic": {
+    "type": "graves",
+    "Qs_freq": 1.0
+  }
+}
+\end{lstlisting}
+
+For GMB, \texttt{number\_of\_maxwell} must be in the range
+$2 \leq N \leq 10$, \texttt{reference\_frequency} must be positive,
+\texttt{min\_frequency}
+and \texttt{max\_frequency} must be positive with
+\texttt{min\_frequency <= max\_frequency}, and \texttt{Qs\_freq} must be
+positive.  For Graves, only \texttt{type} and \texttt{Qs\_freq} are
+accepted.
+
+\section{Medium arrays and relaxation coefficients}
+
+For \texttt{input = "homogeneous"}, the uniform elastic parameters
+($\rho$, $V_p$, $V_s$) and quality factors are specified directly as scalar
+fields in the \texttt{medium} section, as shown in
+Listings~\ref{lst_visco_gmb} and~\ref{lst_visco_graves}.
+
+For \texttt{input = "grid"} or \texttt{"layer"}, provide the main
+\texttt{elastic\_isotropic} file and auxiliary \texttt{one\_component}
+quality-factor files, for example:
+\begin{lstlisting}[caption={Viscoelastic grid input with auxiliary Q files},
+label={lst_visco_grid}]
+"medium": {
+  "type": "viscoelastic_iso",
+  "input": "grid",
+  "grid_file": "main.md2grd",
+  "Qp": "qp.md2grd",
+  "Qs": "qs.md2grd",
+  "equivalent_method": "loc",
+  "viscoelastic": {
+    "type": "gmb", "Qs_freq": 1.0, "number_of_maxwell": 2,
+    "reference_frequency": 5.0, "min_frequency": 1.0,
+    "max_frequency": 15.0
+  }
+}
+\end{lstlisting}
+For \texttt{binfile}, provide raw \texttt{rho}, \texttt{Vp},
+\texttt{Vs} files plus \texttt{Qp}/\texttt{Qs} files inside the
+\texttt{binfile} object; the same \texttt{loc}-only bilinear sampling as
+elastic binary media is used.
+
+For \texttt{input = "import"}, \texttt{medium.directory} must contain
+\texttt{media\_px0\_pz0.nc} with:
+\begin{itemize}
+  \item GMB: \texttt{rho}, \texttt{lambda}, \texttt{mu}, \texttt{Qp},
+        \texttt{Qs}, and \texttt{Ylam1}/\texttt{Ymu1}, \ldots,
+        \texttt{YlamN}/\texttt{YmuN} for $n = 1\ldots$ \texttt{nmaxwell};
+  \item Graves: \texttt{rho}, \texttt{lambda}, \texttt{mu}, and
+        \texttt{Qs}.
+\end{itemize}
+
+All arrays, including \texttt{Qp}, \texttt{Qs}, the relaxed moduli, and the
+GMB relaxation arrays \texttt{Ylam}/${}$\texttt{Ymu} and frequency list
+\texttt{wl}, are prepared in Python before time stepping.  The GMB coefficient
+computation follows the original FP32/double setup formulas: given reference
+frequency $\omega_r = 2\pi f_r$, frequency band
+$[\omega_{\min}, \omega_{\max}]$, and $2M-1$ log-spaced relaxation
+frequencies (for $M=$ \texttt{number\_of\_maxwell}), the code solves the
+least-squares system for the P and S relaxation strengths at each grid
+point, computes the unrelaxed moduli and reference projection $\theta_1$,
+$\theta_2$, and stores the resulting \texttt{lambda}, \texttt{mu},
+\texttt{Ylam}, \texttt{Ymu}, and \texttt{wl} in the Python medium.  The C++
+extension receives these arrays once; it performs only the per-step
+viscoelastic operator and memory-variable update.
+
+\section{Time stepping}
+
+The elastic isotropic velocity-stress update is used with the relaxed
+moduli.  At each step, GMB memory variables ($J_{xx}^n$, $J_{zz}^n$,
+$J_{xz}^n$ for $n=1\ldots M$) are updated from the elastic strain rates and
+relaxation frequencies and their stress contribution is subtracted from the
+stress rates.  For Graves attenuation the quality factor is applied through
+the exponential attenuation factor in the RK combination.  The viscoelastic
+operator is implemented in the C++ time-step kernels
+(\texttt{src\_cpp/solver/kernels.cpp} and
+\texttt{simulation\_rk.cpp}); all coefficient construction remains in
+Python.
+
+The elastic/PML/viscoelastic implementation follows the decoupled
+formulation of the 3D solver: PML auxiliary equations apply only to the
+five base velocity-stress components, while the GMB memory update and
+stress-rate correction are applied over the whole physical domain
+(including PML layers).  For GMB at a free top surface, the final stress
+on the surface row is projected onto the local tangent plane defined by
+the curvilinear metric, matching the 3D free-surface treatment.  ABLEXP
+sponge damping likewise acts on the five base components only.
+
+The stress memory variables increase the number of wavefield components to
+$5 + 3M$ for GMB (five elastic components plus three memory components per
+Maxwell element) and to 5 for Graves.  Station and receiver-line output files
+contain all wavefield components, including the GMB memory-variable traces
+(\texttt{Jxx1}, \texttt{Jzz1}, \texttt{Jxz1}, \ldots).  Snapshot
+velocity/stress fields use the five elastic components; snapshot strain
+conversion ($\texttt{save\_strain}$) follows the elastic isotropic formula,
+while station strain traces are written only for \texttt{elastic\_iso}
+stations.
+
+\section{Time-step stability}
+
+Time-step estimation includes the GMB relaxation strengthening:
+\[
+  V_{p,\mathrm{vis}} = V_p\left(1+\sqrt{M\,Y_{\max}}\right),
+  \qquad V_p \leftarrow \max(V_p, V_{p,\mathrm{vis}}),
+\]
+where $Y_{\max}$ is the maximum of all \texttt{Ylam} and \texttt{Ymu}
+components at the point.  The CFL estimate uses this enlarged wave speed,
+so GMB runs may require a smaller time step than the corresponding elastic
+model.  Graves runs use the elastic isotropic estimate.
+
+\section{Medium generation tools}
+
+Two example import-medium generators are provided:
+
+\begin{lstlisting}[language=bash,
+caption={Generate viscoelastic imported-medium directories},
+label={lst_prep_visco}]
+python3 preprocess/prep_medium/gen_visco_gmb_import.py
+python3 preprocess/prep_medium/gen_visco_graves_import.py
+\end{lstlisting}
+
+The scripts write \texttt{media\_px0\_pz0.nc} into
+\texttt{preprocess/prep\_medium/visco\_gmb\_import/} and
+\texttt{preprocess/prep\_medium/visco\_graves\_import/} for the 801$\times$601
+example grid.  Edit the grid and layer constants at the top of the scripts
+or write a custom NetCDF file with \texttt{cgfd2d.io.netcdf.write\_media\_file}.
+The same geometry and boundary options (CFSPML, ABLEXP, free surface,
+MPI decomposition, receiver lines, snapshots) apply to viscoelastic runs.
